@@ -1,0 +1,139 @@
+﻿organize_imperial_overseer_titles_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_knight_kneeling.dds"
+	}
+	desc = organize_imperial_overseer_titles_decision_desc
+	selection_tooltip = organize_imperial_overseer_titles_decision_tooltip
+	decision_group_type = imperial
+	sort_order = 120
+	is_shown = {
+		NOT = { has_character_flag = xibixibi }
+		highest_held_title_tier > tier_county
+		is_ai = no
+		top_liege != this
+		# [T61] 两条路径：① 还不是权臣（常规上位）；② 正坐在首辅位上（晋升权臣摄政）
+		OR = {
+			is_imperial_overseer_trigger = no
+			AND = {
+				is_diarch_of_target = top_liege
+				top_liege = {
+					has_diarchy_type = grand_secretariat
+				}
+			}
+		}
+	}
+	is_valid = {
+		# [T61] 已经是权臣摄政就没必要再点
+		NOT = {
+			AND = {
+				is_diarch_of_target = top_liege
+				top_liege = {
+					has_diarchy_type = imperial_overseer
+				}
+			}
+		}
+		OR = {
+			# [T61] 首辅天平满级 -> 晋升为权臣摄政（imperial_overseer）
+			custom_tooltip = {
+				text = organize_imperial_overseer_titles_decision.tt.become_overseer
+				AND = {
+					is_diarch_of_target = top_liege
+					top_liege = {
+						has_diarchy_type = grand_secretariat
+						diarchy_swing >= 100
+					}
+				}
+			}
+			sub_realm_size >= root.imperial_overseer_min_realm_size
+			sub_realm_size >= 40
+			AND = {
+				is_diarch_of_target = top_liege
+				top_liege = {
+					OR = {
+						has_diarchy_type = regency
+						oe_is_primeminister_diarchy_trigger = yes
+					}
+				}
+			}
+		}
+	}
+	effect = {
+		# [T61] 首辅 -> 权臣：切换摄政类型为 imperial_overseer，并把天平顶到满级。
+		#   set_diarchy_type 必须在**领主**作用域执行（与 vanilla
+		#   diarch_entrench_regency_interaction 的 on_accept 一致）。
+		if = {
+			limit = {
+				is_diarch_of_target = top_liege
+				top_liege = {
+					has_diarchy_type = grand_secretariat
+					diarchy_swing >= 100
+				}
+			}
+			# [T71 2026-10-29] 换类型后直接给 60 点天平（首辅全套权力在 0 档，
+			#   60 已同时解锁 tier 0/1/2/3 —— 傀儡地方官与傀儡朝臣立即可用，
+			#   只把傀儡皇帝(80)与弑君/继承(100)留作后续目标）。
+			top_liege = {
+				set_diarchy_type = imperial_overseer
+				set_diarchy_swing = 60
+			}
+			if = {
+				limit = { NOT = { has_trait = imperial_overseer } }
+				add_trait = imperial_overseer
+			}
+			add_character_flag = oe_overseer_seated
+			become_imperial_overseer_effect = yes
+		}
+		else = {
+			trigger_event = {
+				id = imperial_overseer.1000
+			}
+		}
+	}
+	cost = {
+		influence = {
+			value = 0
+			if = {
+				limit = {
+					government_has_flag = government_has_influence
+				}
+				add = 800
+			}
+		}
+		prestige = {
+			value = 0
+			if = {
+				limit = {
+					NOT = { government_has_flag = government_has_influence }
+				}
+				add = 800
+			}
+		}
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 36
+		empire = 36
+		hegemony = 0
+	}
+
+	ai_potential = {
+		# AI considers taking if their income exceeds their expenses * 1.4 (decision will reduce it by 20%).
+		highest_held_title_tier >= 3
+	}
+
+	ai_will_do = {
+		base = 0
+		modifier = {
+			factor = 0
+			highest_held_title_tier < 3 #Less than King
+		}
+		# If ai_zeal is 20 points higher than ai_greed, becomes 100% chance.
+		ai_value_modifier = {
+			ai_zeal = 5
+			ai_greed = -5
+		}
+	}
+}

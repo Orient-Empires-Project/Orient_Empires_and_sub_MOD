@@ -1,0 +1,24 @@
+﻿# [T57 2026-10-25] 亡者身份快照。
+#
+# 时机问题：on_death 触发时人物**仍被引擎判定为活着**（头衔尚未交割、关系尚未剥离），
+#   此时 set_dead_character_variable 未必生效。原版的处理办法是
+#   「on_death 里只做 gate，然后用 trigger_event = { on_action = ... days = 1 } 排到明天再写」：
+#     common/on_action/death.txt:2433
+#         if = {
+#             limit = { has_variable = pam_propagate_word_of_my_sainthood }
+#             trigger_event = { on_action = pam_propagate_word_of_my_sainthood_convert  days = 1 }
+#         }
+#         ... 该 action 的定义在 death.txt:2508，体内才 set_dead_character_variable
+#   这里照抄同一套：本 effect 只判定（is_independent_ruler 在 on_death 时仍有效，
+#   见 death.txt:1878 的同类用法），真正的写变量交给 1 天后的 oe_posthumous_mark_independent。
+#
+# 注意：1 天之后头衔已交割，is_independent_ruler 必然为假，所以判定**必须**留在 on_death 里。
+oe_posthumous_snapshot_effect = {
+	if = {
+		limit = { is_independent_ruler = yes }
+		trigger_event = {
+			on_action = oe_posthumous_mark_independent
+			days = 1
+		}
+	}
+}

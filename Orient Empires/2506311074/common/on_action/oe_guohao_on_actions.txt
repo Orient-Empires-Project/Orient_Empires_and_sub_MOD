@@ -1,5 +1,7 @@
-on_title_gain = {
+﻿on_title_gain = {
 	on_actions = {
+		# 台账先于开国判定（复国优先，NOR 互斥）
+		oe_empire_title_gain_bookkeep
 		miaohao_on_title_gain
 	}
 }
@@ -7,7 +9,12 @@ on_title_gain = {
 miaohao_on_title_gain = {
 	trigger = {
 		scope:title.tier >= tier_empire
-		NOT = { house = scope:title.previous_holder.house }
+		NOT = {
+			AND = {
+				exists = scope:title.previous_holder
+				house = scope:title.previous_holder.house
+			}
+		}
 		OR = {
 			scope:transfer_type = flag:created
 			scope:transfer_type = flag:usurped
@@ -15,7 +22,7 @@ miaohao_on_title_gain = {
 		}
 		#帝国升天朝不重复获得
 		NAND = {
-			scope:title.tier > tier_empire 
+			scope:title.tier > tier_empire
 			any_held_title = {
 				tier = tier_empire
 			}
@@ -23,33 +30,8 @@ miaohao_on_title_gain = {
 		}
 	}
 	effect = {
-		if = {
-			limit = {
-				highest_held_title_tier >= tier_empire
-				royal_members_trigger = yes ##前皇族
-				NOR = {
-					has_trait = founding_monarch
-					has_trait = restoration_monarch
-				}
-			}
-			add_trait = restoration_monarch
-		}
-		else_if = {
-			limit = {
-				highest_held_title_tier >= tier_empire
-				royal_members_trigger = no ##非皇族
-				NOT = { has_trait = founding_monarch }
-			}
-			father = {
-				if = {
-					limit = {
-						is_alive = no
-					}
-					add_trait = miaohao_gaozu
-				}
-			}
-			add_trait = founding_monarch
-		}
+		# 复国优先、开国兜底（与 bookkeep 互为兜底，NOR 互斥）
+		oe_empire_title_gain_traits_effect = { TITLE = scope:title }
 	}
 }
 
@@ -60,109 +42,192 @@ on_rank_up = {
 	}
 }
 
+# [T72 2026-11-07] 独立即位的选国号钩子。
+#   CK3 没有 on_independence，原生钩子是 on_vassal_change。
+#   依据（原版 common/on_action/title_on_actions.txt:4893-4896 的官方注释）：
+#     # A vassal changes their liege
+#     # root = vassal changing their status
+#     # scope:old_liege = the previous liege of the vassal
+#     # It is also fired for rulers gaining independence, those can be identified by checking current liege
+#   因此"刚刚独立"的判据 = 已是独立统治者 + 之前有 old_liege。
+#   ⚠ 该 on_action 对同一件事会同时落在「离开的封臣」和「旧领主」两侧，
+#    必须用 `NOT = { this = scope:old_liege }` 把"旧领主侧"排除，
+#    否则天朝皇帝每次掉一个封臣都会走一次选国号判定。
+on_vassal_change = {
+	on_actions = {
+		oe_guohao_on_become_independent
+	}
+}
+
+oe_guohao_on_become_independent = {
+	trigger = {
+		exists = scope:old_liege
+		NOT = { this = scope:old_liege }
+		is_independent_ruler = yes
+		highest_held_title_tier >= tier_kingdom
+		NOT = { has_character_flag = oe_ceremonial_liege_flag }
+		NOT = { has_character_flag = received_chinese_hegemonic_ascension_event }
+	}
+	effect = {
+		# 具体弹哪一条（王国 9006 / 帝国 9005 / 天下 9004）与去重、区域判定都交给统一入口
+		oe_guohao_fire_event_effect = yes
+	}
+}
+
 Guohao_on_action = {
 	effect = {
+		# [T44 2026-10-11] 记录"本次升格源自一个已有国号的王国"：供 oe_guohao_fire_event_effect 判断
+		#   AI 是否该弹选号事件（AI 由王国升帝国、且**原王国已有国号** -> 按 move_title_name_to 结算即可）。
+		#   必须在继承块**之前**记录：继承块会把该王国 reset_title_name 成默认名，之后就判不出来了。
+		#   本 effect 末尾会清掉该标记（帝国自身有无国号不参与判定）。
+		if = {
+			limit = {
+				is_ai = yes
+				scope:title ?= { tier >= tier_kingdom }
+				scope:title ?= { oe_title_has_guohao_trigger = yes }
+			}
+			add_character_flag = oe_guohao_named_src_kingdom
+		}
+		#   作用域(原版 title_on_actions.txt:4320-4322)：root = 升格角色；scope:title = 旧主头衔；root.primary_title = 新主头衔(帝国)
+		#   存档实证(用户 939.8.8 存档 2026-10-11 复检)确认两点：
+		#     ① set_title_name_dynamic 写的名字**算**自定义名(has_custom_title_name = yes)：
+		#        k_hedong 的名字来自 k_jin.txt:907.5.12 的动态调用，而被 has_custom_title_name
+		#        门槛保护的旧块在 939.4.5 确实执行了(move 王国名 + reset 王国)，故动态名不会被门槛挡住。
+		#     ② move_title_name_to **会覆盖**目标已有的名字：e_zhongyuan 的名称历史 =
+		#        923.11.18 唐 -> 939.4.5 晋(夺取当日的搬运) -> 939.4.7 dynn_title_tang(选国号事件又改成唐)。
+		#        所以"目标已有旧朝国号"并非搬运失败的原因；下面 ① 只是保险(顺带清掉旧号)，
+		#        ③ 是动态名万一搬不动时的兜底(k_hedong -> k_jin「晋」，同 01_oe_set_title_name_effect.txt
+		#        与 e_china.txt 历史线 937.1.11 的写法)。
+		#   真正会让"改成晋"落空的是**之后**的选国号事件链(Dynasty_Title.9004/9005)覆盖：
+		#        要让继承到的国号保留，需保证 9005 的"仍用旧号"分支是默认、且 9004 的"保持现国号"
+		#        选项不要因 9004 的门槛(capital_county.kingdom 已被本块 reset)而被隐藏。
+		#   注：has_custom_title_name = 该头衔的显示名是否已非默认名(动态名也算，见上①)；
+		#       这里只作"是否有国号可搬 / 是否已搬成"的判据，未改动任何既有判定。
+		#   本块取代原先的两块：原版派生的 tier/custom-name 块(门槛繁琐、且与下面那块动作重复)
+		#   + [GUAHAO-FIX] capital_county.kingdom 块(取源可能取错首都郡所在国、且从不 reset 源王国)。
+		#   AI 与玩家同样适用(原版块亦无 is_ai 门)。
 		if = {
 			limit = {
 				is_independent_ruler = yes
+				exists = scope:title
+				highest_held_title_tier >= tier_empire
+				root.primary_title = { tier >= tier_kingdom }
+				scope:title = { tier >= tier_kingdom }
+				NOT = { scope:title = root.primary_title }
 				OR = {
+					# 中华命名体系内的常规情形(与原版 on_rank_up 同口径)
 					tgp_use_chinese_naming_trigger = yes
-					primary_title = {
-						recent_history = {
-							type = conquest_populist
-							days = 1
-						}
-						previous_holder = {
-							tgp_use_chinese_naming_trigger = yes
-						}
-					}
+					# 河东->中原(936 剧本玩家路线)：不受当期政体旗标影响，必然生效
 					AND = {
-						exists = var:claimed_mandate_var
-						primary_title ?= title:h_china
+						scope:title = title:k_hedong
+						root.primary_title = title:e_zhongyuan
 					}
-				}
-				tgp_chinese_naming_tier_trigger = yes
-				
-				primary_title = {
-					tier >= tier_kingdom
-				}
-				scope:title ?= {
-					tier >= tier_duchy
 				}
 			}
+			scope:title = { save_scope_as = oe_guohao_src_kingdom }
+			# ① 源王国确有国号时才清目标的旧国号(避免把帝国名搬空)
+			if = {
+				limit = { scope:oe_guohao_src_kingdom = { oe_title_has_guohao_trigger = yes } }
+				root.primary_title = { reset_title_name = yes }
+			}
+			# ② 把王国国号搬到帝国
+			scope:oe_guohao_src_kingdom = {
+				move_title_name_to = root.primary_title
+			}
+			# ③ 动态名搬不动时的兜底：按王国固定国号显式命名(河东 -> 晋)
 			if = {
 				limit = {
-					scope:title ?= {
-						tier >= tier_kingdom
-						OR = {
-							has_custom_title_name = yes
-							is_titular = yes
-						}
-					}
-					OR = {	
-						primary_title ?= {
-							has_custom_title_name = no
-						}
-						primary_title.previous_holder.dynasty != root.dynasty
-					}
+					NOT = { root.primary_title = { oe_title_has_guohao_trigger = yes } }
+					scope:oe_guohao_src_kingdom = title:k_hedong
 				}
-				scope:title = {
-					move_title_name_to = root.primary_title
-					reset_title_name = yes
-				}
-				primary_title = {
-					set_color_from_title = scope:title
-				}
+				root.primary_title = { set_title_name = k_jin }
+			}
+			# ④ 仅当帝国确实拿到国号时才把旧王国恢复默认名(否则保持原状)
+			if = {
+				limit = { root.primary_title = { oe_title_has_guohao_trigger = yes } }
+				scope:oe_guohao_src_kingdom = { reset_title_name = yes }
+				root.primary_title = { set_color_from_title = scope:oe_guohao_src_kingdom }
 			}
 		}
 
+		# [T44] 兜底保险：若结算完毕帝国**仍未**拿到国号，就撤回标记，让选号事件照旧兜底
+		#   （例如继承块的门槛未成立、或搬运意外没生效）——避免 AI 帝国永远无名。
+		if = {
+			limit = {
+				has_character_flag = oe_guohao_named_src_kingdom
+				NOT = { root.primary_title = { oe_title_has_guohao_trigger = yes } }
+			}
+			remove_character_flag = oe_guohao_named_src_kingdom
+		}
+
+		# [GUAHAO-FIX] 独立 ruler 晋升到王国/帝国/天朝时，弹出选国号事件
+		if = {
+			limit = {
+				is_independent_ruler = yes
+				tgp_chinese_naming_tier_trigger = yes
+				# 改朝换代进行中由 tgp_claim_mandate_of_heaven_effect 收尾统一弹出，避免重复
+				NOT = { has_character_flag = received_chinese_hegemonic_ascension_event }
+				exists = scope:title
+				scope:title = {
+					tier >= tier_kingdom
+				}
+				primary_title = {
+					tier >= tier_kingdom
+				}
+			}
+			oe_guohao_fire_event_effect = yes
+		}
+
+		# [T44] 标记用完即清：必须放在选号事件判定**之后**（fire effect 正是靠它判断是否给 AI 弹选号）
+		remove_character_flag = oe_guohao_named_src_kingdom
+
 		#if = {
-			#limit = {
-				##liege = root
-				#is_independent_ruler = yes
-				#tgp_use_chinese_naming_trigger = yes
-				#OR = {
-					#highest_held_title_tier > tier_empire
-					##AND = {
-						##highest_held_title_tier >= tier_empire
-						##NOT = {
-							##government_has_flag = government_is_celestial
-						##}
-					##}
-					##AND = {
-						##highest_held_title_tier >= tier_kingdom
-						##is_independent_ruler = yes
-					##}
-				#}
-				#OR = {
-					#primary_title ?= {
-						#has_custom_title_name = no
-					#}
-					#NOT = { exists = primary_title.previous_holder }
-					#primary_title.previous_holder.dynasty != root.dynasty
-				#}
-			#}
-			#if = {
-				#limit = {
-					#is_ai = no
-				#}
-				#trigger_event = {
-					#id = Dynasty_Title.9004
-					##days = 1
-				#}
-			#}
-			#else = {
-				#trigger_event = {
-					#id = tgp_dynastic_cycle.9001
-					#days = 1
-				#}
-			#}
+		#limit = {
+		##liege = root
+		#is_independent_ruler = yes
+		#tgp_use_chinese_naming_trigger = yes
+		#OR = {
+		#highest_held_title_tier > tier_empire
+		##AND = {
+		##highest_held_title_tier >= tier_empire
+		##NOT = {
+		##government_has_flag = government_is_celestial
+		##}
+		##}
+		##AND = {
+		##highest_held_title_tier >= tier_kingdom
+		##is_independent_ruler = yes
+		##}
+		#}
+		#OR = {
+		#primary_title ?= {
+		#has_custom_title_name = no
+		#}
+		#NOT = { exists = primary_title.previous_holder }
+		#primary_title.previous_holder.dynasty != root.dynasty
+		#}
+		#}
+		#if = {
+		#limit = {
+		#is_ai = no
+		#}
+		#trigger_event = {
+		#id = Dynasty_Title.9004
+		##days = 1
+		#}
+		#}
+		#else = {
+		#trigger_event = {
+		#id = tgp_dynastic_cycle.9001
+		#days = 1
+		#}
+		#}
 		#}
 	}
 }
 
 #废帝标记 TODO
 #on_rank_down = {
-	#on_actions = {	
-	#}
+#on_actions = {
+#}
 #}

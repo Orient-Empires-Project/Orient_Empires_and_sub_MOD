@@ -1,0 +1,215 @@
+﻿# =============================================================================
+# [HEALTH 2026-10-06] 天朝任命制 appointment 类型 —— 原版结构 + mod 流官新增内容合并
+#
+# 背景: 原 mod 自建 chinese_bureaucracy 类型 + official_succession_law, 与原版
+#   celestial_appointment_succession_law 竞争; 现天朝域改用原版继承法, 原版法引用的
+#   三个 appointment_type 在此以「键级覆盖 + 内容并入」方式承载 mod 评分新增内容:
+#     - celestial_civic_governor    (celestial_appointment_succession_law)
+#     - celestial_military_governor (celestial_military_appointment_succession_law / grand_marshal title law)
+#     - celestial_minister          (celestial_ministry_appointment_succession_law)
+#
+# 合并口径(尽量保留 mod 新增内容, 原版结构与字段不动):
+#   * 保留原版全部字段与评分项 (allowed_candidate_tier; level = merit; cooldown; 原版 candidate_score)
+#   * 并入 mod 新增内容: 刑名/负特质、官职·庄园外加成、信仰敌意、民心/血统/影响力、
+#     契约与法律 flag(chinese_bureaucracy_* / bureaucratic_term_*)、指定述任、性别法调整(末尾)
+#   * 去重: ① mod 通用技能和(与原版技能项重叠)未并入; ② 部寺庄园加成(原版 minister 已有)未并入
+#   * 无效字段 allow_same_tier_candidates 未搬运(原版 allowed_candidate_tier = lower_or_equal 同义)
+#   * [v3.4 2026-10-08] civic/military 启用 keep_top_tier_titles_together = yes:
+#     多顶同层官位换人时由引擎一起交给主头衔继任者 (与修补层归并/玩家保护互补)
+# mod 专属政体/无DLC线仍走 official_succession_law + chinese_bureaucracy (保留未动)
+# =============================================================================
+
+celestial_civic_governor = {
+	allowed_candidate_tier = lower_or_equal
+	cooldown = yes
+
+	level = merit
+
+	candidate_score = {
+		value = {
+			add = appointment_score_base
+			add = appointment_score_civic
+			add = appointment_score_celestial
+			add = appointment_score_governor
+			add = appointment_score_non_military
+			# Age - With age comes experience. We provide a rather small bonus for the elderly, to exist as a potential tie-breaker.
+			if = { # Too old
+				limit = {
+					age >= retirement_age_1_value
+					tgp_is_above_retirement_age_trigger = { REALM_OWNER = root }
+				}
+				add = {
+					value = {
+						value = retirement_age_current_value
+						subtract = age
+						divide = 2
+						round = yes
+					}
+					desc = is_above_retirement_age_desc
+				}
+			}
+			else_if = { # Old and experienced
+				limit = {
+					age >= 40
+				}
+				add = {
+					value = 15
+					desc = old_age_desc
+				}
+			}
+			else_if = { # Too young
+				limit = {
+					age < 30
+				}
+				add = {
+					value = -10
+					desc = young_age_desc
+				}
+			}
+			
+			# Skills
+			add = {
+				value = learning
+				multiply = 0.5
+				round = yes
+				desc = "[learning_skill|E]"
+			}
+			add = {
+				value = diplomacy
+				multiply = 0.25
+				round = yes
+				desc = "[diplomacy_skill|E]"
+			}
+			add = {
+				value = stewardship
+				multiply = 0.25
+				round = yes
+				desc = "[stewardship_skill|E]"
+			}
+			
+			# Education traits
+			if = {
+				limit = {
+					OR = {
+						has_trait = education_diplomacy_5
+						has_trait = education_stewardship_5
+						has_trait = education_learning_5
+					}
+				}
+				add = {
+					value = 10
+					desc = has_rank_5_education_desc
+				}
+			}
+
+			# Piety level
+			if = {
+				limit = {
+					piety_level != 1
+				}
+				add = {
+					value = 10
+					multiply = {
+						value = piety_level
+						subtract = 1 # Baseline is at 1, so we want the bonus to start at 2
+					}
+					desc = PIETY_LEVEL_CONCEPT
+				}
+			}
+
+			add = appointment_score_final_factors
+
+			#皇族不当官
+			if = {
+				limit = {
+					top_liege ?= { culture = { has_cultural_parameter = patriarch_society } } #宗法传统细化
+					scope:title.holder.top_liege ?= { house = root.house }
+					scope:title.holder.top_liege ?= { has_realm_law_flag = chinese_bureaucracy_royal_banned } #禁止皇族当官	
+				}
+				add = {
+					value = -500
+					
+					desc = "imperial_same_house_desc"
+				}
+			}
+			#门第
+			if = {
+				limit = {
+					is_oe_aristocrat = yes
+					scope:title.holder ?= { has_realm_law_flag = chinese_bureaucracy_noble_family } #世族优先选官（cumulative 法律用 flag）
+				}
+				add = {
+					value = dynasty.dynasty_prestige_level
+					multiply = 20
+					desc = "[powerful_family_rating|E]"
+				}
+			}
+			if = {
+				limit = {
+					is_oe_aristocrat = no
+					scope:title.holder.top_liege ?= { has_realm_law_flag = chinese_bureaucracy_low_family } #扩大寒门选官 
+				}
+				add = {
+					value = 10
+					multiply = 20
+					# [STREAM-FUSION 2026-09-29] 去重: 同上, 寒门分不再乘候选人效率
+					desc = "chinese_bureaucracy_low_family"
+				}
+			}
+
+			# --- [STREAM-FUSION] 流官法律干预候选分数（official_law / bureaucratic_term_law）---
+			# official_law_3: 优先天子驾前（都城）
+			if = {
+				limit = {
+					scope:title.holder.top_liege ?= { has_realm_law_flag = chinese_bureaucracy_empire_courtier }
+					exists = location
+					location ?= { province_owner ?= scope:title.holder.top_liege }
+				}
+				add = {
+					value = 100
+					desc = "chinese_bureaucracy_empire_courtier"
+				}
+			}
+			# bureaucratic_term_law: 任期长 -> 现任连任加分；任期短 -> 现任减分（加快周转）
+			if = {
+				limit = {
+					scope:title.holder = root
+					scope:title.holder.top_liege ?= { has_realm_law_flag = bureaucratic_term_long }
+				}
+				add = {
+					value = 50
+					desc = "bureaucratic_term_long"
+				}
+			}
+			else_if = {
+				limit = {
+					scope:title.holder = root
+					scope:title.holder.top_liege ?= { has_realm_law_flag = bureaucratic_term_short }
+				}
+				add = {
+					value = -50
+					desc = "bureaucratic_term_short"
+				}
+			}
+		}
+	}
+}
+
+celestial_military_governor = {
+	default_candidates = { direct_landed_vassal holder_close_family }
+	allowed_candidate_tier = lower_or_equal
+	cooldown = yes
+	limit_to_de_jure = no
+
+	level = merit
+
+	candidate_score = {
+		value = {
+			add = appointment_score_base
+			add = appointment_score_military
+			add = appointment_score_celestial
+			add = appointment_score_governor
+			add = appointment_score_final_factors
+		}
+	}
+}

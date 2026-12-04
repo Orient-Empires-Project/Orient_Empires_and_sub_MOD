@@ -1,13 +1,6 @@
-﻿government_use_bureaucracy_trigger = { #什么是流官政体
-	OR = {
-		#government_has_flag = government_is_bureau
-		government_has_flag = government_use_bureaucracy
-		government_has_flag = government_has_merit
-
-		government_has_flag = government_has_county_tier_noble_families
-	}
-}
-
+﻿# [CULTURE-C2 2026-10-08] 原两个自建触发器(government_use_bureaucracy_flag_trigger / government_use_bureaucracy_trigger)
+#   已删除；调用点全部改用原版政体 flag：government_uses_celestial_bureaucracy / government_has_merit /
+#   government_has_county_tier_noble_families（军镇制已同时携带前两者）。
 is_legion_government_trigger = { #什么是军镇制/军制
 	OR = { 
 		government_has_flag = government_is_stratocratic
@@ -33,7 +26,7 @@ is_oe_imperial_government_trigger = { #什么是中华皇帝
 	is_landed = yes
 	top_liege = this
 	highest_held_title_tier >= tier_empire
-	government_use_bureaucracy_trigger = yes
+	government_has_flag = government_uses_celestial_bureaucracy
 	is_minister_trigger = no
 }
 is_oe_imperial_title_trigger = { #什么是中华帝国
@@ -66,18 +59,8 @@ is_royal_government_trigger = { #什么是皇室领地
 		}
 		AND = {
 			top_liege ?= { is_oe_imperial_government_trigger = yes }
-			has_title = title:k_chrysanthemum_throne
-		}
-		AND = {
-			top_liege ?= { is_oe_imperial_government_trigger = yes }
 			has_title = title:d_confucius
 		}
-		#has_primary_title = title:d_chinese_title_1
-		#has_primary_title = title:d_chinese_title_2
-		#has_primary_title = title:d_chinese_title_3
-		#has_primary_title = title:d_chinese_title_4
-		#has_primary_title = title:d_chinese_title_5
-		#has_primary_title = title:d_chinese_title_6
 	}
 }
 
@@ -85,7 +68,7 @@ is_royal_government_trigger = { #什么是皇室领地
 is_oe_imperial_court_trigger = { #什么是朝廷
 	exists = this
 	top_liege = this
-	government_use_bureaucracy_trigger = yes
+	government_has_flag = government_uses_celestial_bureaucracy
 	OR = {
 		is_oe_imperial_government_trigger = yes
 		highest_held_title_tier >= tier_kingdom
@@ -96,7 +79,7 @@ is_oe_imperial_court_trigger = { #什么是朝廷
 is_oe_imperial_official_trigger = { #不一定独立的朝廷
 	exists = this
 	is_landed = yes
-	government_use_bureaucracy_trigger = yes
+	government_has_flag = government_uses_celestial_bureaucracy
 	highest_held_title_tier >= tier_kingdom
 	is_minister_trigger = no
 }
@@ -105,7 +88,7 @@ is_oe_imperial_low_trigger = { #什么是非霸权的朝廷
 	exists = this
 	is_landed = yes
 	top_liege = this
-	government_use_bureaucracy_trigger = yes
+	government_has_flag = government_uses_celestial_bureaucracy
 	OR = {
 		highest_held_title_tier = tier_kingdom
 		highest_held_title_tier = tier_empire
@@ -145,9 +128,9 @@ is_oe_imperial_shangshu_trigger = { #什么是尚书
 		#has_council_position = councillor_canzhi
 		has_court_position = puye_1_court_position
 		has_court_position = puye_2_court_position
-		has_court_position = taishi_court_position
-		has_court_position = taifu_court_position
-		has_court_position = taibao_court_position
+		has_court_position = situ_court_position
+		has_court_position = sima_court_position
+		has_court_position = sikong_court_position
 		has_court_position = shaoshi_court_position
 		has_court_position = shaofu_court_position
 		has_court_position = shaobao_court_position
@@ -160,7 +143,7 @@ is_oe_landed_bureaucrat_trigger = { #什么是在职流官
 		top_liege != this
 		OR = {
 			government_has_flag = government_is_bureau
-			government_has_flag = government_use_bureaucracy
+			government_has_flag = government_uses_celestial_bureaucracy
 			government_has_flag = government_has_merit
 		}
 		#所有流官继承头衔
@@ -168,10 +151,11 @@ is_oe_landed_bureaucrat_trigger = { #什么是在职流官
 			has_realm_law_flag = celestial_bureaucrat
 			has_realm_law = official_succession_law
 			has_realm_law = admin_succession_law
+			has_realm_law = celestial_appointment_succession_law # [HEALTH 2026-10-06]
 		}	
 		#伯爵级以上
 		highest_held_title_tier >= tier_county
-		NOT = { has_trait = great_misit	}
+		NOT = { has_trait = imperial_overseer	}
 		NOR = {
 			vassal_contract_has_flag = heir_succession_rights_unlock
 			primary_title ?= { has_variable = titular_title }
@@ -181,13 +165,13 @@ is_oe_landed_bureaucrat_trigger = { #什么是在职流官
 
 is_prefect = { #什么是知州
 	top_liege != this
-	government_use_bureaucracy_trigger = yes
+	government_has_flag = government_uses_celestial_bureaucracy
 	highest_held_title_tier = tier_county
 }
 
 is_jiedushi = { #什么是节度使  is_governor
 	top_liege != this
-	government_use_bureaucracy_trigger = yes
+	government_has_flag = government_uses_celestial_bureaucracy
 	highest_held_title_tier = tier_duchy
 	#vassal_contract_has_flag = imperial_legion_2
 }
@@ -226,7 +210,7 @@ is_oe_illegal_criminal_trigger = {
 		}
 		AND = {
 			NOT = {
-				liege.faith = { has_doctrine = tenet_ritual_cannibalism }
+				liege.rite = { rite_has_tenet = tenet_ritual_cannibalism }
 			}
 			has_trait = cannibal
 		}
@@ -296,258 +280,31 @@ is_oe_available_ai_at_peace = {
 	is_available_for_activity_trigger = yes
 }
 
-#官资组升级判定
+#官资等级判定（= merit 等级）
+# [STREAM-FUSION 2026-09-29] 原为特质 lifestyle_bureaucrat 四条 track 的 XP 阈值(>15/>40/>70/=100/…),
+#   与原版 merit 等级重复; 现统一改用 merit_level —— 官资 = 功勋等级。
+# 说明: 数值档位参见 defines LEVELS_MERIT = { 100 1000 2000 3500 5500 8500 12000 17000 23000 }
 lifestyle_bureaucrat_1_trigger = {
-	has_trait = lifestyle_bureaucrat
-	NOR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value > 15
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value > 15
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value > 15
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value > 15
-		}
-	}
+	merit_level >= 1
 }
-
 lifestyle_bureaucrat_2_trigger = {
-	has_trait = lifestyle_bureaucrat
-	OR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value > 15
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value > 15
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value > 15
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value > 15
-		}
-	}
-	NOR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value > 40
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value > 40
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value > 40
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value > 40
-		}
-	}
+	merit_level >= 2
 }
-
 lifestyle_bureaucrat_3_trigger = {
-	has_trait = lifestyle_bureaucrat
-	OR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value > 40
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value > 40
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value > 40
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value > 40
-		}
-	}
-	NOR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value > 70
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value > 70
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value > 70
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value > 70
-		}
-	}
+	merit_level >= 3
 }
-
 lifestyle_bureaucrat_4_trigger = {
-	has_trait = lifestyle_bureaucrat
-	OR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value > 70
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value > 70
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value > 70
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value > 70
-		}
-	}
-	NOR = {
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value = 100
-		}
-	}
+	merit_level >= 4
 }
-
 lifestyle_bureaucrat_5_trigger = {
-	has_trait = lifestyle_bureaucrat
-	calc_true_if = {
-		amount = 1
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value = 100
-		}
-	}
+	merit_level >= 5
 }
-
 lifestyle_bureaucrat_6_trigger = {
-	has_trait = lifestyle_bureaucrat
-	calc_true_if = {
-		amount = 2
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value = 100
-		}
-	}
+	merit_level >= 6
 }
-
 lifestyle_bureaucrat_7_trigger = {
-	has_trait = lifestyle_bureaucrat
-	calc_true_if = {
-		amount >= 3
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = scholastics
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = accomplishments
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = seniority
-			value = 100
-		}
-		has_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value = 100
-		}
-	}
+	merit_level >= 7
 }
-
 #政区分等 - 同级分等 200-250
 bureaucrat_title_rank_1 = { #root = temp_holder/base
 	highest_held_title_tier = tier_barony
@@ -593,10 +350,10 @@ bureaucrat_title_rank_9 = {
 	top_liege = { highest_held_title_tier >= tier_empire }
 	OR = {
 		AND = {
-			highest_held_title_tier = tier_kingdom
+			highest_held_title_tier >= tier_kingdom
 			sub_realm_size >= 40
 		}
-		has_trait = great_misit
+		has_trait = imperial_overseer
 		AND = {
 			exists = top_liege
 			is_diarch_of_target = top_liege
@@ -612,7 +369,9 @@ bureaucrat_title_rank_9 = {
 #TO DO:流官管理 实职的最低品级，最低任期
 
 oe_kick_from_court_validity_trigger = {
-	is_busy_in_events_localised = yes
+	# T28: 'is_busy_in_events_localised' is not a trigger in 1.20 (neither vanilla nor mod defines it);
+	# disabling it - while unknown it made this whole validity trigger always false.
+	# is_busy_in_events_localised = yes
 	NOR = {
 		is_spouse_of = scope:actor
 		is_concubine_of = scope:actor
@@ -651,11 +410,11 @@ petition_top_liege_valid_trigger = {
 
 # 对摄政的忠诚度
 loyal_to_diarch = {
-	fellow_loyalty >= diarch_loyalty_visibly_loyal_threshold
+	diarch_loyalty_score_type_regency_value >= diarch_loyalty_visibly_loyal_threshold # T28 note: was 'fellow_loyalty' (undefined value)
 }
 
 disloyal_to_diarch = {
-	fellow_loyalty <= diarch_loyalty_visibly_disloyal_threshold
+	diarch_loyalty_score_type_regency_value <= diarch_loyalty_visibly_disloyal_threshold # T28 note: was 'fellow_loyalty' (undefined value)
 }
 
 loyal_to_emperor = {
@@ -707,7 +466,7 @@ granted_title_creation_right_trigger = {
 	trigger_if = {
 		limit = {
 			top_liege != this
-			liege ?= { government_allows = administrative }
+			liege ?= { government_has_mechanic = administrative }
 		}
 		custom_tooltip = {
 			text = vassal_contract_has_flag_title_creation_granted
@@ -780,13 +539,13 @@ is_oe_court_fashion_level_5_trigger = { #宫廷奢侈礼服
 	OR = {
 		AND = {
 			has_royal_court = yes
-			amenity_level = { type = court_fashion value = 5 }
+			amenity_level = { target = court_fashion value = 5 }
 		}
 		AND = {
 			exists = primary_spouse
 			primary_spouse = {
 				has_royal_court = yes
-				amenity_level = { type = court_fashion value = 5 }
+				amenity_level = { target = court_fashion value = 5 }
 			}	
 		}
 	}

@@ -8,31 +8,9 @@
 		hegemony = 0
 	}
 	picture = {
-		trigger = {
-			NOR = {
-				government_has_flag = government_is_tribal
-				government_has_flag = government_is_theocracy
-				top_liege ?= { government_has_flag = government_is_tribal }
-				top_liege ?= { government_has_flag = government_is_theocracy }
-			}
-			OR = {
-				culture = { has_cultural_pillar = heritage_byzantine }
-				top_liege ?= {
-					OR = {
-						culture = { has_cultural_pillar = heritage_byzantine }
-						capital_barony ?= title:b_constantinople
-						is_roman_emperor_primary_title_trigger = yes
-					}
-				}
-			}
-		}
-		reference = "gfx/interface/illustrations/decisions/ep3_cerimonial_decision.dds"
-	}
-	picture = {
 		reference = "gfx/interface/illustrations/decisions/decision_knight_kneeling.dds"
 	}
 	decision_group_type = major
-
 	cost = {
 		prestige = standard_activity_base_cost
 		gold = {
@@ -58,27 +36,25 @@
 			}
 		}
 	}
-
 	is_shown = {
 		is_landed = yes
-		primary_title.tier >= tier_county
-		top_liege != this
-		liege ?= { has_royal_court = yes }
-		has_dlc_feature = royal_court
 		OR = {
 			government_has_flag = government_is_feudal
 			government_has_flag = government_is_clan
-			government_has_flag = government_use_bureaucracy
+			government_has_flag = government_uses_celestial_bureaucracy
 			government_has_flag = government_is_ulus
 		}
+		liege ?= { has_royal_court = yes }
+		top_liege != this
+		primary_title.tier >= tier_county
 		NOT = { 
-			culture = { has_cultural_parameter = must_pledge_loyalty_to_liege }
-			liege = {
+			culture ?= { has_cultural_parameter = must_pledge_loyalty_to_liege }
+			liege ?= {
 				culture = { has_cultural_parameter = must_pledge_loyalty_to_liege }
 			}
 		}
+		has_dlc_feature = royal_court
 	}
-
 	is_valid = {
 		exists = liege
 		custom_tooltip = {
@@ -92,7 +68,6 @@
 			}
 		}
 	}
-
 	is_valid_showing_failures_only = {
 		is_available_adult = yes
 		liege ?= { is_available_adult = yes }
@@ -121,11 +96,11 @@
 			}
 		}
 	}
-
 	widget = {
 		gui = "decision_view_widget_pay_homage"
 		controller = decision_option_list_controller
 		decision_to_second_step_button = "PAY_HOMAGE_DECISION_NEXT_STEP_BUTTON"
+		show_from_start = yes
 
 		item = { # Submission
 			value = pay_homage_submission
@@ -218,7 +193,7 @@
 					}
 					add = 90
 				}
-
+				
 				if = { # Certain AI's really do not want increased obligations
 					limit = {
 						OR = {
@@ -255,7 +230,6 @@
 			}
 		}
 	}
-
 	effect = {
 		set_variable = {
 			name = homage_liege_scope
@@ -310,7 +284,7 @@
 					custom_tooltip = pay_homage_decision_effects_contract_gold
 				}
 				else = { custom_tooltip = pay_homage_decision_effects_contract_gold }
-			}			
+			}
 			hidden_effect = { set_subject_contract_modification_blocked = yes }
 		}
 		else = { # Submission
@@ -347,11 +321,25 @@
 			on_arrival_destinations = all_but_last
 		}
 	}
-	
 	ai_potential = {
+		liege ?= { has_royal_court = yes }
+		top_liege != this
+		OR = {
+			government_has_flag = government_is_feudal
+			government_has_flag = government_is_clan
+		}
 		is_at_war = no
+		NOT = {
+			liege = { has_variable = pay_homage_cooldown }
+		}
+		trigger_if = {
+			limit = {
+				has_variable = pay_homage_grace
+				exists = liege
+			}
+			NOT = { var:pay_homage_grace = liege }
+		}
 	}
-
 	ai_will_do = {
 		base = 0
 		modifier = {
@@ -392,4 +380,5 @@
 			}
 		}
 	}
+	sort_order = 20
 }

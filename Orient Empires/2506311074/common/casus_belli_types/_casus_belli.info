@@ -1,12 +1,14 @@
-key = {
+﻿key = {
 	group = key 	# Which CB group it belongs to. The group itself can define extra restrictions
+	icon = key 											# What icon to use. Optional; defaults to the CB key
 	
 	# These values are based on defines if *not* set in the CB itself
 	attacker_ticking_warscore_delay = { months = 12 }	# How much ticking War Score should be delayed before increasing for the Attacker
 	defender_ticking_warscore_delay = { months = 12 }	# How much ticking War Score should be delayed before increasing for the Defender
 	attacker_ticking_warscore = 0.1						# How much ticking warscore increases every day for the attacker
 	defender_ticking_warscore = 0.1						# How much ticking warscore increases every day for the Defender
-	attacker_wargoal_percentage = 0.75					# How much the Attacker need to occupy of a wargoal to gain ticking War Score
+	attacker_wargoal_percentage = 0.75					# How much the Attacker need to occupy of a wargoal to gain ticking War Score. 0.0 means "at least one occupation"
+	defender_wargoal_percentage = 0.75					# How much the Defender need to occupy of a wargoal to gain ticking War Score. 0.0 means "at least one occupation"
 	attacker_score_from_occupation_scale = 100			# War Score from occupation by the Attacker is modified by this value
 	defender_score_from_occupation_scale = 100			# War Score from occupation by the defender is modified by this value
 	attacker_score_from_battles_scale = 40				# War Score from battles won by the Attacker is modified by this value
@@ -18,12 +20,26 @@ key = {
 	full_occupation_by_defender_gives_victory = no 		# Full occupation by the defender won't automatically give 100% warscore
 	full_occupation_by_attacker_gives_victory = no 		# Full occupation by the attacker won't automatically give 100% warscore
 	landless_attacker_needs_armies = no 				# If set to no, being landless and having no armies doesn't automatically give the other side 100% warscore
+	allow_hostages = yes								# Controls if hostages can be used in peace negotiations. Defaults to yes
 
 	occupation_participation_mult = 1.0					# What to multiply occupation participation scoring by. Defaults to 1
 	siege_participation_mult = 1.0						# What to multiply siege participation scoring by. Defaults to 1
 	battle_participation_mult = 1.0						# What to multiply battle participation scoring by. Defaults to 1
 
-	cost = { gold = ... piety = ... prestige = ... }	# How much it costs to declare the war
+	cost = { gold = ... piety = ... prestige = ... }	# How much it costs to declare the war. Add a CB_BASE_COST desc key to the value if you have no conditions.
+
+	# same_faith_defenders_allowed_parameter (parameter list)
+	#
+	#	Casus Belli where Rulers of the defender Faith can join at the defender side
+	#	usually exclude this possibility if the attacker is from the same faith.
+	#	Additional defenders will be called even if the attacker is from the same faith when
+	#	the defender's government has any of the specified parameters.
+	#
+	same_faith_defenders_allowed_parameter = {
+		param_1
+		param_2
+		...
+	}
 
 	attacker_capital_gives_war_score = no 				# No warscore from attacker capital
 	defender_capital_gives_war_score = no 				# No warscore from defender capital
@@ -45,6 +61,8 @@ key = {
 	combine_into_one = yes				# If set, then we show all the instances of this CB (E.G., Holy War for X, Holy War for Y, Holy War for Z) as a single entry that lets you select between the different targets
 
 	# scope:attacker and scope:defender. root is the attacker
+	# Note that scope:defender may or may not be valid depending on how the trigger is tested, make accommodations to ensure the
+	# trigger works as intended no matter if defender exists or not
 	allowed_for_character = { ... }
 	allowed_for_character_display_regardless = { ... } # Failing this one won't prevent displaying the CB
 	# scope:attacker and scope:defender. root is the defender
@@ -59,7 +77,7 @@ key = {
 	is_allowed_claim_title = { ... }
 
 
-	target_titles = none/neighbor_land/neighbor_water/neighbor_land_or_water/de_jure_claim/title_claim/all # Determines what titles this CB can be used against. "none" if it targets a realm rather than a title
+	target_titles = none/neighbor_land/neighbor_land_or_water/neighbor_land_tributary/neighbor_land_or_water_tributary/de_jure/claim/independence_domain/all # Determines what titles this CB can be used against. "none" if it targets a realm rather than a title
 	target_title_tier = tier # If set, the CB can only be used against this tier of title
 	target_de_jure_regions_above = yes # If set, then the CB can target anyone who holds dejure land within a valid title, rather than just anyone who holds a valid title
 
@@ -71,7 +89,6 @@ key = {
 	my_war_name_base = string
 
 	truce_days = int
-	icon = path
 	ignore_effect = effect name # This kind of effect is skipped in the effects desc. Can be defined multiple times. E.G., ignore_effect = change_title_holder
 
 	on_primary_attacker_death = invalidate/inherit/inherit_faction
@@ -86,12 +103,26 @@ key = {
 	interface_priority = int # Determines the order it shows up in the list of CBs. The higher it is, the higher it shows up. Ties are broken by definition order
 
 	max_ai_diplo_distance_to_title = int # If the title is further away than this, the AI will never consider it
-	min_ai_score = int # Potential wars with score lower than this won't be declared
+
 	ai_only_against_liege = yes # If set, the AI will only check this CB against its liege
 	ai_only_against_neighbors = yes # If set, the AI will only check this CB against its land and sea neighbors
 	ai_can_target_all_titles = { # If used, the AI will use the scripted title target if it suceeds, otherwise neighbor_land_or_water
 		# Trigger, character scope
 	}
+	ai = no # If set, the AI will ignore this CB entirely
+
+	### Overlord join chance (fixed point between 0 and 1)
+	# How likely is it that the overlord will join their subject when unable to be called in immediately?
+	# The attacking AI will consider a weighted power of subject and overlord when evaluating whether to attack an unprotected subject
+	# 	giving the overlord this weight (0.4 = 40% of the power of the overlord, 60% of the power of the subject)
+	# a result of 0 implies that the AI doesn't believe the overlord will come in aid of the subject
+	# a result of 1 will make the AI evaluate the full strength of the overlord instead of just considering the subject's strength
+	#
+	# Scopes:
+	#	- root, attacker: the character evaluating the war declaration
+	#	- defender: the subject being targeted
+	#	- overlord: the overlord of the defender that would intervene
+	ai_overlord_defensive_power_impact = {}
 
 	white_peace_possible = no # If set to "no", white peaces can't happen; only victory, defeat, or invalidation
 	check_all_defenders_for_ticking_war_score = yes # If set to "yes", then we check land held by all defenders within the wargoal
@@ -100,10 +131,14 @@ key = {
 	gui_attacker_faith_might_join = yes # If set, we show a warning saying that others of the attacker's faith might join. Has no gameplay effect
 	gui_defender_faith_might_join = yes # If set, we show a warning saying that others of the defender's faith might join. Has no gameplay effect
 	defender_faith_can_join = yes # If set, the game will add defenders of the same faith if they fulfill the can_defensively_join_holy_war script rule, and holy_war_defensive_join_value is greater than zero for them
+	is_holy_war = yes/no # If yes, the CB is treated as a holy war for the declare-war UI (extra confirmation warning). Omitted defaults to no. Separate from defender_faith_can_join (same-faith auto-joiners) and is_great_holy_war (Great Holy War / crusade-style flow).
 	is_great_holy_war = yes # Is this a Great Holy War?
 	target_top_liege_if_outside_realm = no # Bypass checks that if you're not in a realm, you can only target the top liege. Only used by scripted wars, like Peasant Revolts; will not work in the UI
 
 	should_check_for_interface_availability = no # If set, we don't show check this CB when checking if you've got a CB available (E.G., using the trigger has_any_cb_on)
+
+	ai_score = { # Script value, standard war scopes. Added to the hard-coded scoring from titles, if there are any
+	}
 
 	ai_score_mult = { # Script value, standard war scopes. Multiplied with the scoring from titles
 	}

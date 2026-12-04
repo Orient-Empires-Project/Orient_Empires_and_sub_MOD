@@ -4,7 +4,7 @@
 		#remove_nickname = yes
 	#}
 	give_nickname = $SHIHAO$
-	set_dead_character_variable = { name = shihao value = flag:$SHIHAO$ }
+	set_dead_character_variable = { name = shihao value = flag:$SHIHAO$ years = 1000 } # [T41] 死者变量须带时长
 	house = {
 		add_to_variable_list = {
 			name = shihao_list target = flag:$SHIHAO$
@@ -14,7 +14,7 @@
 
 set_miaohao_effect = {
 	add_trait = miaohao_$MIAOHAO$
-	set_dead_character_variable = { name = mianhao value = flag:$MIAOHAO$ }
+	set_dead_character_variable = { name = mianhao value = flag:$MIAOHAO$ years = 1000 } # [T41] 死者变量须带时长
 	house = {
 		add_to_variable_list = {
 			name = miaohao_list target = flag:miaohao_$MIAOHAO$
@@ -22,23 +22,19 @@ set_miaohao_effect = {
 	}
 }
 
+# 开国/复国授予。开国=非皇族首登帝国位；复国=本家族（house/dynasty）曾持有该头衔后重取。
 add_mornach_trait = {
 	if = {
 		limit = {
 			highest_held_title_tier >= tier_empire
-			royal_members_trigger = yes ##前皇族
+			is_independent_ruler = yes
+			royal_members_trigger = no ##非皇族
+			NOT = { any_held_title = { tier > tier_empire } } ##未持天朝
+			NOT = { has_variable = oe_chaos_no_imperial_award } ##乱世安置窗口
 			NOR = {
 				has_trait = founding_monarch
 				has_trait = restoration_monarch
 			}
-		}
-		add_trait = restoration_monarch
-	}
-	else_if = {
-		limit = {
-			highest_held_title_tier >= tier_empire
-			royal_members_trigger = no ##非皇族
-			NOT = { has_trait = founding_monarch }
 		}
 		father = {
 			if = {
@@ -49,5 +45,124 @@ add_mornach_trait = {
 			}
 		}
 		add_trait = founding_monarch
+	}
+}
+
+# 复国授予（全库唯一 add_trait = restoration_monarch）。$TITLE$ = 本次取得的帝国级及以上头衔。
+# 资格四选一（均须本家族曾持有该头衔）：① house 持有期间被销毁；② house 历史持有台账；
+# ③ dynasty 历史持有台账；④ house 被异族夺占（previous_holder.house ≠ 本 house）。
+oe_try_restore_empire_title_effect = {
+	save_temporary_scope_as = oe_restore_actor
+	if = {
+		limit = {
+			is_independent_ruler = yes
+			highest_held_title_tier >= tier_empire
+			$TITLE$.tier >= tier_empire
+			# 仅首次登帝国位：已持其他帝国级及以上则不算（e_→e_ / e_↔h_）
+			NOT = { any_held_title = { tier >= tier_empire NOT = { this = $TITLE$ } } }
+			NOT = { has_variable = oe_chaos_no_imperial_award } ##乱世安置窗口
+			OR = {
+				house = {
+					is_target_in_variable_list = {
+						name = oe_destroyed_empire_titles
+						target = $TITLE$
+					}
+				}
+				house = {
+					is_target_in_variable_list = {
+						name = oe_history_empire_titles
+						target = $TITLE$
+					}
+				}
+				dynasty = {
+					is_target_in_variable_list = {
+						name = oe_history_empire_titles_dyn
+						target = $TITLE$
+					}
+				}
+				AND = {
+					house = {
+						is_target_in_variable_list = {
+							name = oe_lost_empire_titles
+							target = $TITLE$
+						}
+					}
+					NOT = {
+						$TITLE$.previous_holder ?= {
+							house = scope:oe_restore_actor.house
+						}
+					}
+				}
+			}
+			NOR = {
+				has_trait = founding_monarch
+				has_trait = restoration_monarch
+			}
+		}
+		scope:oe_restore_actor = { add_trait = restoration_monarch }
+	}
+}
+
+# 帝国级头衔取得时结算：复国优先、开国兜底（互斥）。$TITLE$ = 本次取得的头衔。
+oe_empire_title_gain_traits_effect = {
+	if = {
+		limit = {
+			is_independent_ruler = yes
+			$TITLE$.tier >= tier_empire
+			# 仅首次登帝国位：e_→e_ / e_↔h_ / 乱世安置窗口不授
+			NOT = { any_held_title = { tier >= tier_empire NOT = { this = $TITLE$ } } }
+			NOT = { has_variable = oe_chaos_no_imperial_award }
+		}
+		oe_try_restore_empire_title_effect = { TITLE = $TITLE$ }
+		add_mornach_trait = yes
+	}
+}
+
+# 帝国级头衔易手台账（on_title_gain；scope:title = 取得的头衔，root = 新持有者）：
+# 判复国 → 本 house/dynasty 重持则核销历史台账 → 原主 house 记入夺占台账。
+oe_empire_title_gain_bookkeep_effect = {
+	oe_try_restore_empire_title_effect = { TITLE = scope:title }
+	house ?= {
+		remove_list_variable = {
+			name = oe_lost_empire_titles
+			target = scope:title
+		}
+		remove_list_variable = {
+			name = oe_destroyed_empire_titles
+			target = scope:title
+		}
+		remove_list_variable = {
+			name = oe_history_empire_titles
+			target = scope:title
+		}
+	}
+	dynasty ?= {
+		remove_list_variable = {
+			name = oe_history_empire_titles_dyn
+			target = scope:title
+		}
+	}
+	scope:title.previous_holder ?= {
+		if = {
+			limit = {
+				NOT = { house = root.house }
+			}
+			house ?= {
+				if = {
+					limit = {
+						NOT = {
+							is_target_in_variable_list = {
+								name = oe_lost_empire_titles
+								target = scope:title
+							}
+						}
+					}
+					add_to_variable_list = {
+						name = oe_lost_empire_titles
+						target = scope:title
+					}
+				}
+			}
+		}
 	}
 }

@@ -1,4 +1,4 @@
-on_game_start_after_lobby = {
+﻿on_game_start_after_lobby = {
 	on_actions = {
 		oe_story_on_start
 	}
@@ -12,7 +12,7 @@ oe_story_on_start = {
 				add_realm_law_skip_effects = celestial_bureaucracy_3
 			}
 		}
-		
+
 		#历史摄政
 		#燕云台
 		if = {
@@ -155,7 +155,7 @@ oe_story_on_start = {
 				}
 			}
 			#李吉吉杀郭崇韬
-			#character:1412334 = {		
+			#character:1412334 = {
 			#add_opinion = {
 			#target = character:1401816
 			#modifier = insult_opinion
@@ -171,9 +171,12 @@ oe_story_on_start = {
 					modifier = set_me_aside_opinion
 					target = character:1401816
 				}
-				start_scheme = {
-					type = murder
-					target = character:1401816
+				if = { # [T41] 目标死亡时报 incompatible target
+					limit = { character:1401816 = { is_alive = yes } }
+					start_scheme = {
+						type = murder
+						target_character = character:1401816
+					}
 				}
 			}
 			character:1401816 = {
@@ -214,6 +217,43 @@ oe_story_on_start = {
 				designate_diarch = character:1404799
 				try_start_diarchy = regency
 				set_diarchy_swing = 90
+			}
+		}
+		#Ave Mujica 营地成员：无地冒险者营地无法用 employer 拉入，改用 add_courtier
+		if = {
+			limit = {
+				exists = character:easter_oblivionis
+				character:easter_oblivionis = { is_landless_adventurer = yes }
+			}
+			character:easter_oblivionis = {
+				if = {
+					limit = { exists = character:easter_doloris }
+					if = {
+						limit = { NOT = { character:easter_doloris = { is_courtier_of = prev } } }
+						add_courtier = character:easter_doloris
+					}
+				}
+				if = {
+					limit = { exists = character:easter_mortis }
+					if = {
+						limit = { NOT = { character:easter_mortis = { is_courtier_of = prev } } }
+						add_courtier = character:easter_mortis
+					}
+				}
+				if = {
+					limit = { exists = character:easter_timoris }
+					if = {
+						limit = { NOT = { character:easter_timoris = { is_courtier_of = prev } } }
+						add_courtier = character:easter_timoris
+					}
+				}
+				if = {
+					limit = { exists = character:easter_amoris }
+					if = {
+						limit = { NOT = { character:easter_amoris = { is_courtier_of = prev } } }
+						add_courtier = character:easter_amoris
+					}
+				}
 			}
 		}
 		#满江红
@@ -277,8 +317,8 @@ oe_story_on_start = {
 			#占婆朝贡
 			title:k_funan.holder = {
 				every_tributary = {
-					NOT = {
-						capital_province.kingdom = title:k_funan
+					limit = {
+						NOT = { capital_province.kingdom = title:k_funan }
 					}
 					start_tributary_interaction_effect = {
 						SUZERAIN = title:k_champa.holder
@@ -318,9 +358,12 @@ oe_story_on_start = {
 					modifier = set_me_aside_opinion
 					target = character:247726
 				}
-				start_scheme = {
-					type = murder
-					target = character:247726
+				if = { # [T41] 目标死亡时报 incompatible target
+					limit = { character:247726 = { is_alive = yes } }
+					start_scheme = {
+						type = murder
+						target_character = character:247726
+					}
 				}
 			}
 			title:e_persia.holder ?= {
@@ -337,7 +380,7 @@ oe_story_on_start = {
 				title:e_byzantium.holder ?= {
 					every_vassal = {
 						limit = {
-							government = feudal_government
+							has_government = feudal_government
 							capital_province = {
 								has_holding_type = castle_holding
 							}
@@ -370,6 +413,21 @@ oe_story_on_start = {
 		}
 		title:d_shogunate = {
 			if = { limit = { exists = holder holder = { NOT = { has_title = title:e_japan } } } holder = { add_pressed_claim = title:e_japan } }
+		}
+		# 终末地彩蛋：庄方宜 入 武陵(b_wuling) 领主宫廷；祀 入 桃源(b_taoyuan) 领主宫廷
+		title:b_taoyuan = {
+			if = {
+				limit = { exists = holder }
+				holder = {
+					if = {
+						limit = {
+							NOT = { character:easter_si = { is_courtier_of = prev } }
+							character:easter_si = { is_ruler = no }  # [T40] 该角色为统治者时 add_courtier 会被引擎拒绝
+						}
+						add_courtier = character:easter_si
+					}
+				}
+			}
 		}
 	}
 }
@@ -404,8 +462,8 @@ oe_story_on_death = {
 			}
 		}
 		#if = {
-			#limit = { has_title = title:d_incho } #销毁院厅
-			#destroy_title = title:d_incho
+		#limit = { has_title = title:d_incho } #销毁院厅
+		#destroy_title = title:d_incho
 		#}
 		if = {
 			limit = {
@@ -456,7 +514,7 @@ oe_story_on_death = {
 					title:e_minister_grand_marshal.holder = {
 						claim_fake_chinese_emperor_effect = yes
 						primary_title = {
-							set_title_name = root.capital_province.kingdom
+							set_title_name_dynamic = capital_kingdom_name # [T41] 原为数据函数串（非法 loc key）
 						}
 					}
 				}
@@ -542,26 +600,27 @@ oe_story_on_title_gain = {
 					scope:title = title:k_shu
 					root = character:1401816
 					title:e_minister_grand_marshal.holder ?= character:1401816
+					character:1401816 = { is_alive = yes } # [T41] 死者无法被设为目标
 					liege = primary_title.holder
 				}
 				#唐皇子谋杀西蜀军头
 				primary_title.holder.primary_heir = {
 					start_scheme = {
 						type = murder
-						target = title:e_minister_grand_marshal.holder
+						target_character = title:e_minister_grand_marshal.holder
 					}
 				}
 				primary_title.holder.primary_spouse = {
 					start_scheme = {
 						type = murder
-						target = title:e_minister_grand_marshal.holder
+						target_character = title:e_minister_grand_marshal.holder
 					}
 				}
 				primary_title.holder = {
 					random_close_family_member = {
 						start_scheme = {
 							type = murder
-							target = title:e_minister_grand_marshal.holder
+							target_character = title:e_minister_grand_marshal.holder
 						}
 					}
 				}
@@ -618,6 +677,28 @@ oe_story_on_title_gain = {
 				}
 				resolve_title_and_vassal_change = scope:change
 			}
+		}
+		#天净沙
+		if = {
+			limit = {
+				game_start_date = 936.9.15
+				OR = {
+					dynasty ?= dynasty:1000049854
+					dynasty ?= dynasty:1000048353
+				}
+				scope:title = title:e_zhongyuan
+			}
+			if = {
+				limit = {
+					title:e_zhongyuan.previous_holder = { is_alive = yes }
+				}
+				save_scope_as = attacker
+				title:e_zhongyuan.previous_holder = {
+					save_scope_as = defender
+				}
+				trigger_event = mandate.0004
+			}
+			trigger_event = mandate.0005
 		}
 	}
 }

@@ -6,177 +6,250 @@ create_noble_family_effect = {
 	debug_log = create_noble_family_title
 	save_scope_as = new_noble_family_holder
 	$GOVERNMENT_GIVER$ = { save_scope_as = government_giver }
-	hidden_effect = { # NF can only be held by house heads
-		if = { # Start by checking that we are not the house head already
-			limit = {
-				exists = house.house_head
-				NOT = { house.house_head = scope:new_noble_family_holder }
-			}
-			if = { # If not, let's see if it would be reasonable to become house head...
-				limit = {
-					house.house_head ?= {
-						is_ai = yes # Don't steal house head from a player
-						OR = {
-							# Within same realm but less important
-							AND = {
-								top_liege = scope:new_noble_family_holder.top_liege
-								OR = {
-									is_ruler = no
-									highest_held_title_tier < scope:new_noble_family_holder.highest_held_title_tier
-								}
-							}
-							# Wanderer
-							NOT = { exists = liege }
-						}
-					}
-				}
-				house = { set_house_head = scope:new_noble_family_holder }
-			}
-			else = { # ... Otherwise, we create a cadet branch
-				create_cadet_branch = {}
-			}
-		}
-	}
-	scope:government_giver = {
+	if = {
+		limit = { scope:government_giver ?= { government_allows = noble_families } }
 		if = {
 			limit = {
-				scope:new_noble_family_holder = {
+				is_ruler = no
+			}
+			if = {
+				limit = {
+					scope:government_giver = { is_ruler = yes }
+				}
+				scope:government_giver = {
+					if = {
+						limit = {
+							highest_held_title_tier <= tier_duchy
+						}
+						top_liege = {
+							save_scope_as = liege
+						}
+					}
+					else = {
+						save_scope_as = liege
+					}
+				}
+			}
+			else = {
+				liege_or_court_owner ?= {
+					save_scope_as = liege
+				}
+			}
+		}
+		hidden_effect = { # NF can only be held by house heads
+			if = { # Start by checking that we are not the house head already
+				limit = {
+					exists = house.house_head
+					NOT = { house.house_head = scope:new_noble_family_holder }
+					# [NF-HOUSE-FIX] 已持世族头衔(c_nf_)者已是宗族领袖：不再接任家主/不再分家
 					NOT = {
-						any_held_title = { is_noble_family_title = yes }
-					}
-				}
-			}
-			switch = {
-				trigger = has_government
-
-				japan_administrative_government = { # Japan has count level NFs
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = county
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = japan_administrative_government
-							save_scope_as = new_title
+						scope:new_noble_family_holder = {
+							any_held_title = { is_noble_family_title = yes }
 						}
 					}
 				}
-				japan_feudal_government = { # Japan has count level NFs
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = county
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = japan_feudal_government
-							save_scope_as = new_title
+				if = { # If not, let's see if it would be reasonable to become house head...
+					limit = {
+						house.house_head ?= {
+							is_ai = yes # Don't steal house head from a player
+							OR = {
+								# Within same realm but less important
+								AND = {
+									top_liege = scope:new_noble_family_holder.top_liege
+									OR = {
+										is_ruler = no
+										highest_held_title_tier < scope:new_noble_family_holder.highest_held_title_tier
+									}
+								}
+								# Wanderer
+								NOT = { exists = liege }
+							}
 						}
 					}
+					house = { set_house_head = scope:new_noble_family_holder }
 				}
-				celestial_government = { # China has different government
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = county
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = celestial_government
-							save_scope_as = new_title
-						}
-						trigger_event = {
-							id = tgp_china_career.0001
-							days = { 2 5 }
-						}
-					}
-				}
-				meritocratic_government = { # Meritocratic has different government
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = county
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = meritocratic_government
-							save_scope_as = new_title
-						}
-					}
-				}
-				steppe_admin_government = { # Steppe Admin has different government
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = county
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = steppe_admin_government
-							save_scope_as = new_title
-						}
-					}
-				}
-				# cfv
-				stratocratic_government = {
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = county
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = stratocratic_government
-							save_scope_as = new_title
-						}
-						trigger_event = {
-							id = tgp_china_career.0001
-							days = { 2 5 }
-						}
-					}
-				}
-				fallback = {
-					scope:new_noble_family_holder = {
-						give_noble_family_title = {
-							name = noble_family_name
-							tier = duchy
-							article = DEFAULT_TITLE_NAME_ARTICLE
-							government = administrative_government
-							save_scope_as = new_title
-						}
-					}
+				else = { # ... Otherwise, we create a cadet branch
+					create_cadet_house_with_name_effect = yes
 				}
 			}
 		}
-		scope:new_title.holder ?= {
-			save_scope_as = noble_family_head
-			scope:new_title = { set_coa = scope:noble_family_head.house }
-		}
-		custom_description = { text = create_noble_family_tt }
-
-		#Notifications
-		every_player = {
-			limit = {
-				top_liege = scope:new_noble_family_holder.top_liege
-				this != scope:new_noble_family_holder
-				# China has hundreds of Noble Families, it gets spammy
-				NOT = { government_allows = merit }
+		scope:government_giver = {
+			if = {
+				limit = {
+					scope:new_noble_family_holder = {
+						NOT = {
+							any_held_title = { is_noble_family_title = yes }
+						}
+					}
+					# [NF-DEDUP 2026-10-09] 家族级去重（上方闸已保证「自身已持恒不再创」，本闸只管家族层面）：house/dynasty 任一成员已持世族头衔则不再另创；豁免：独立统治者 与 分家新宗（决议/内部路径均留下 scope:new_house）
+					trigger_if = {
+						limit = {
+							scope:new_noble_family_holder = {
+								OR = {
+									government_has_flag = government_is_celestial
+									culture = { has_cultural_pillar = heritage_chinese }
+								}
+								NOT = { is_independent_ruler = yes }
+							}
+							NOT = { scope:new_house ?= { this = scope:new_noble_family_holder.house } }
+						}
+						scope:new_noble_family_holder = {
+							NOT = {
+								OR = {
+									house = {
+										any_house_member = {
+											any_held_title = { is_noble_family_title = yes }
+										}
+									}
+									dynasty = {
+										any_dynasty_member = {
+											any_held_title = { is_noble_family_title = yes }
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+				switch = {
+					trigger = has_government
+					japan_administrative_government = { # Japan has count level NFs
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = county
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = japan_administrative_government
+								save_scope_as = new_title
+							}
+						}
+					}
+					japan_feudal_government = { # Japan has count level NFs
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = county
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = japan_feudal_government
+								save_scope_as = new_title
+							}
+						}
+					}
+					celestial_government = { # China has different government
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = county
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = celestial_government
+								save_scope_as = new_title
+							}
+							trigger_event = {
+								id = tgp_china_career.0001
+								days = { 2 5 }
+							}
+						}
+					}
+					meritocratic_government = { # Meritocratic has different government
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = county
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = meritocratic_government
+								save_scope_as = new_title
+							}
+						}
+					}
+					steppe_admin_government = { # Steppe Admin has different government
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = county
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = steppe_admin_government
+								save_scope_as = new_title
+							}
+						}
+					}
+					# cfv (oe)
+					stratocratic_government = {
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = county
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = stratocratic_government
+								save_scope_as = new_title
+							}
+							trigger_event = {
+								id = tgp_china_career.0001
+								days = { 2 5 }
+							}
+						}
+					}
+					fallback = {
+						scope:new_noble_family_holder = {
+							give_noble_family_title = {
+								name = noble_family_name
+								tier = duchy
+								article = DEFAULT_TITLE_NAME_ARTICLE
+								government = administrative_government
+								save_scope_as = new_title
+							}
+						}
+					}
+				}
 			}
-			trigger_event = {
-				id = ep3_emperor_yearly.2410
-				days = 1
+			scope:new_title.holder ?= {
+				save_scope_as = noble_family_head
+				scope:new_title = { set_coa = scope:noble_family_head.house }
+				if = {
+					limit = {
+						is_landed = no
+						exists = scope:liege
+						scope:liege.highest_held_title_tier > highest_held_title_tier
+					}
+					create_title_and_vassal_change = {
+						type = swear_fealty
+						save_scope_as = change
+					}
+					change_liege = {
+						liege = scope:liege
+						change = scope:change
+					}
+					resolve_title_and_vassal_change = scope:change
+				}
+			}
+			custom_description = { text = create_noble_family_tt }
+
+			#Notifications
+			every_player = {
+				limit = {
+					top_liege = scope:new_noble_family_holder.top_liege
+					this != scope:new_noble_family_holder
+					# China has hundreds of Noble Families, it gets spammy
+					NOT = { government_allows = merit }
+				}
+				trigger_event = {
+					id = ep3_emperor_yearly.2410
+					days = 1
+				}
 			}
 		}
 	}
-
+	else = {
+		debug_log = "try create NF title but goverment does not allow"
+	}
 	debug_log_scopes = yes
 }
 
 admin_change_government_effect = {
-	# Make sure you only use this effect on characters you are sure should change government! Since we don't do any extended triggers here.
-	# For a consistent behaviour, this effect is based on "convert_whole_realm_to_feudalism_effect"
-	
-	# First, let's see if the character only has their noble family title - then we don't bother changing their government
-	# We only destroy the family title to make sure it doesn't linger
 	if = {
 		limit = {
-			is_landed = no
+			NOT = { government_allows = noble_families }
 			any_held_title = {
 				is_noble_family_title = yes
-			}
-			NOT = {
-				any_held_title = {
-					is_noble_family_title = no
-				}
 			}
 		}
 		every_held_title = {
@@ -187,78 +260,6 @@ admin_change_government_effect = {
 			prev = { destroy_title = scope:family_title }
 		}
 	}
-
-	### cfv OE
-	else_if = {
-		limit = {
-			top_liege != this
-			liege = { government_has_flag = government_is_celestial }
-		}
-		change_government = celestial_government
-	}
-	else_if = {
-		limit = {
-			top_liege != this
-			OR = {
-				liege = { government_has_flag = government_is_stratocratic }
-				liege = { government_has_flag = government_is_ulus }
-			}
-		}
-		change_government = stratocratic_government
-	}
-	
-	# If not, let's change the government type
-	# If liege has clan - Become clan!
-	else_if = {
-		limit = {
-			top_liege != this
-			OR = {
-				liege = { government_has_flag = government_is_clan }
-				AND = {
-					liege = { government_has_flag = government_is_tribal }
-					religion = religion:islam_religion
-				}
-			}
-		}
-		change_government = clan_government
-	}
-	# If liege has japanese feudal - Become japanese feudal!
-	else_if = {
-		limit = {
-			is_independent_ruler = no
-			OR = {
-				liege = { government_has_flag = government_is_japan_feudal }
-				AND = {
-					liege = { government_has_flag = government_is_japan_feudal }
-					NOT = { religion = religion:islam_religion }
-				}
-			}
-		}
-		change_government = japan_feudal_government
-	}
-	# If liege has feudal - Become feudal!
-	else_if = {
-		limit = {
-			top_liege != this
-			OR = {
-				liege = { government_has_flag = government_is_feudal }
-				AND = {
-					liege = { government_has_flag = government_is_tribal }
-					NOT = { religion = religion:islam_religion }
-				}
-			}
-		}
-		change_government = feudal_government
-	}
-	# 华夏传承独立转律令  （独立公爵级行政化？
-	else_if = {
-		limit = {
-			top_liege = this
-			culture = { has_cultural_pillar = heritage_chinese }
-		}
-		change_to_celes_government_effect = yes
-	}
-	# If you're an independent Muslim ruler - Become clan!
 	else_if = {
 		limit = {
 			top_liege = this
@@ -266,12 +267,52 @@ admin_change_government_effect = {
 		}
 		change_government = clan_government
 	}
-	# If you're an independent ruler with anything else - Become feudal!
+	else_if = {
+		limit = {
+			top_liege = this
+			faith = { religion_tag = islam_religion }
+		}
+		change_government = clan_government
+	}
+	else_if = {
+		limit = {
+			top_liege = this
+			faith = { religion_tag = islam_religion }
+		}
+		change_government = clan_government
+	}
+	else_if = {
+		limit = {
+			top_liege = this
+			faith = { religion_tag = islam_religion }
+		}
+		change_government = clan_government
+	}
+	else_if = {
+		limit = {
+			top_liege = this
+			faith = { religion_tag = islam_religion }
+		}
+		change_government = clan_government
+	}
+	else_if = {
+		limit = {
+			top_liege = this
+			faith = { religion_tag = islam_religion }
+		}
+		change_government = clan_government
+	}
+	else_if = {
+		limit = {
+			top_liege = this
+			faith = { religion_tag = islam_religion }
+		}
+		change_government = clan_government
+	}
 	else = { change_government = feudal_government }
-	
-	# Finally, let's double-check and see if there are any remaining family titles we should destroy
 	if = {
 		limit = {
+			NOT = { government_allows = noble_families }
 			any_held_title = {
 				is_noble_family_title = yes
 			}
@@ -287,16 +328,34 @@ admin_change_government_effect = {
 }
 
 ep3_become_landed_transfer_effect = {
-	hidden_effect = {
-		# Liquidate camp
-		$TITLE_RECEIVER$ = { laamp_clear_domicile_buildings_liquidator_effect = yes }
-	}
-	$TITLE_RECEIVER$ = {
+	$TITLE_RECEIVER$ = { save_scope_as = purchaser }
+	scope:purchaser = {
+		# LAAMP HANDLING
+		hidden_effect = {
+			if = {
+				limit = {
+					government_has_flag = government_is_landless_adventurer
+				}
+				set_variable = { # Used to prevent invalid NF creation
+					name = laamp_invasion_flag
+					value = scope:target
+					days = 1
+				}
+				save_temporary_scope_as = was_adventurer
+			}
+			else_if = {
+				limit = {
+					government_has_flag = government_is_merchant
+				}
+				save_temporary_scope_as = was_merchant
+			}
+		}
 		if = {
 			limit = { character:90028 ?= this }
 			custom_tooltip = ep3_story_cycle_harrying.3053.b.tt
 			add_character_flag = hereward_settled_flag
 		}
+		# TRACKING
 		set_variable = {
 			name = ascended_throne_reason
 			value = $REASON$
@@ -306,132 +365,80 @@ ep3_become_landed_transfer_effect = {
 			name = ascended_throne_value
 			value = $REASON$
 		}
-		set_variable = { # Used to prevent invalid NF creation
-			name = laamp_invasion_flag
-			value = scope:target
-			days = 1
-		}
 	}
+	# TRANSFER
 	create_title_and_vassal_change = {
 		type = $TYPE$
 		add_claim_on_loss = yes
 		save_scope_as = title_change
 	}
+	# SAVE PREVIOUS HOLDER
 	scope:target.holder ?= { save_scope_as = old_holder }
 	if = {
 		limit = { NOT = { exists = scope:old_holder } }
-		scope:target = {
+		scope:new_primary_title = {
 			ordered_de_jure_county = {
 				limit = { holder.top_liege = scope:defender.top_liege }
-				order_by = development_level
+				order_by = prosperity_level
 				holder = { save_scope_as = old_holder }
 			}
 		}
 	}
+	# SAVE SPECIAL GOVERNMENT OVERRIDES
 	scope:supporter ?= { save_scope_as = government_giver }
 	if = {
 		limit = { NOT = { exists = scope:government_giver } }
 		scope:old_holder = { save_scope_as = government_giver }
 	}
-	scope:government_giver ?= {
-		switch = {
-			trigger = government_has_flag
-			government_is_administrative = {
-				save_scope_value_as = { name = old_government value = flag:admin }
-			}
-			government_is_feudal = {
-				save_scope_value_as = { name = old_government value = flag:feudal }
-			}
-			government_is_clan = {
-				save_scope_value_as = { name = old_government value = flag:clan }
-			}
-			government_is_tribal = {
-				save_scope_value_as = { name = old_government value = flag:tribal }
-			}
-			government_is_republic = {
-				if = {
-					limit = {
-						scope:government_giver ?= { ep3_is_clan_inclined_trigger = yes }
-					}
-					save_scope_value_as = { name = old_government value = flag:clan }
-				}
-				else = {
-					save_scope_value_as = { name = old_government value = flag:feudal }
-				}
-			}
-			government_is_theocracy = {
-				if = {
-					limit = {
-						scope:government_giver ?= { ep3_is_clan_inclined_trigger = yes }
-					}
-					save_scope_value_as = { name = old_government value = flag:clan }
-				}
-				else = {
-					save_scope_value_as = { name = old_government value = flag:feudal }
-				}
-			}
-			government_is_wanua = {
-				save_scope_value_as = { name = old_government value = flag:wanua }
-			}
-			government_is_nomadic = {
-				save_scope_value_as = { name = old_government value = flag:nomad }
-			}
-			government_is_herder = {
-				save_scope_value_as = { name = old_government value = flag:nomad }
-			}
-			government_is_celestial = {
-				save_scope_value_as = { name = old_government value = flag:celestial }
-			}
-			government_is_stratocratic = {
-				save_scope_value_as = { name = old_government value = flag:stratocratic }
-			}
-			government_is_steppe_admin = {
-				save_scope_value_as = { name = old_government value = flag:steppe_admin }
-			}
-			government_is_meritocratic = {
-				save_scope_value_as = { name = old_government value = flag:meritocratic }
-			}
-			government_is_japan_administrative = {
-				save_scope_value_as = { name = old_government value = flag:japan_administrative }
-			}
-			government_is_japan_feudal = {
-				save_scope_value_as = { name = old_government value = flag:japan_feudal }
-			}
-			government_is_mandala = {
-				save_scope_value_as = { name = old_government value = flag:mandala }
-			}
-		}
+	scope:government_giver.government_type ?= {
+		save_scope_as = old_government
 	}
-	if = {
-		limit = {
-			NOT = { exists = scope:new_capital }
-		}
-		ordered_in_list = {
-			list = $TITLE_LIST$
-			limit = { tier = tier_county }
-			order_by = development_level
-			save_scope_as = new_capital
-		}
-	}
-	if = {
-		limit = {
-			NOT = { exists = scope:new_capital }
-		}
-		scope:new_primary_title ?= {
-			ordered_de_jure_county = {
-				limit = { holder = scope:defender }
-				alternative_limit = { holder.top_liege = scope:defender.top_liege }
-				order_by = development_level
-				save_scope_as = new_capital
-			}
-		}
-	}
+	# SAVE FUTURE PRIMARY TITLE
 	ordered_in_list = {
 		list = $TITLE_LIST$
 		order_by = tier
 		save_scope_as = new_primary_title
 	}
-	$TITLE_RECEIVER$ = {
+	# SAVE FUTURE CAPITAL
+	if = {
+		limit = { NOT = { exists = scope:new_capital } }
+		ordered_in_list = {
+			list = $TITLE_LIST$
+			limit = { tier = tier_county }
+			order_by = prosperity_level
+			save_scope_as = new_capital
+		}
+	}
+	if = {
+		limit = { NOT = { exists = scope:new_capital } }
+		scope:new_primary_title ?= {
+			ordered_de_jure_county = {
+				limit = { holder = scope:old_holder }
+				alternative_limit = { holder.top_liege = scope:old_holder.top_liege }
+				order_by = prosperity_level
+				save_scope_as = new_capital
+			}
+		}
+	}
+	# ENNOBLED PENALTIES
+	if = {
+		limit = {
+			$NEVER_ENNOBLED$ = flag:no
+			trigger_if = {
+				limit = { exists = scope:republic }
+				scope:republic = no
+			}
+		}
+		scope:purchaser = {
+			# TODO_GDP_CD: Should TITLE_RECEIVER be needed here?
+			ep3_become_landed_ennobled_penalty_effect = {
+				TITLE = scope:new_primary_title
+				TITLE_RECEIVER = scope:purchaser
+			}
+		}
+	}
+	# TRANSFER TITLES
+	scope:purchaser = {
 		if = {
 			limit = {
 				exists = scope:new_primary_title
@@ -443,7 +450,7 @@ ep3_become_landed_transfer_effect = {
 		else = {
 			scope:new_primary_title ?= {
 				change_title_holder_include_vassals = {
-					holder = $TITLE_RECEIVER$
+					holder = scope:purchaser
 					change = scope:title_change
 					take_baronies = no
 				}
@@ -498,7 +505,7 @@ ep3_become_landed_transfer_effect = {
 			NOT = { scope:new_primary_title ?= this }
 		}
 		change_title_holder_include_vassals = {
-			holder = $TITLE_RECEIVER$
+			holder = scope:purchaser
 			change = scope:title_change
 			take_baronies = no
 		}
@@ -513,6 +520,7 @@ ep3_become_landed_transfer_effect = {
 			save_scope_as = title_change
 		}
 	}
+	# SET VASSALAGE/INDEPENDENCE
 	if = {
 		limit = {
 			exists = scope:new_liege
@@ -524,7 +532,7 @@ ep3_become_landed_transfer_effect = {
 				}
 			}
 		}
-		$TITLE_RECEIVER$ = {
+		scope:purchaser = {
 			change_liege = {
 				liege = scope:new_liege
 				change = scope:title_change
@@ -536,64 +544,19 @@ ep3_become_landed_transfer_effect = {
 		becomes_independent = { change = scope:title_change }
 	}
 	resolve_title_and_vassal_change = scope:title_change
+	# Set government type
+	# Skip republics, gdp_found_a_republic_effect handles that path
 	if = {
 		limit = {
-			$REASON$ = flag:purchased
-			any_in_list = {
-				list = purchase_land_vassals_taken
-				always = yes
+			exists = scope:old_government
+			NOT = {
+				scope:republic ?= yes
 			}
 		}
-		create_title_and_vassal_change = {
-			type = $TYPE$
-			add_claim_on_loss = yes
-			save_scope_as = purchase_land_vassal_change
-		}
-		every_in_list = {
-			list = purchase_land_vassals_taken
-			change_liege = {
-				liege = $TITLE_RECEIVER$
-				change = scope:purchase_land_vassal_change
-			}
-		}
-		resolve_title_and_vassal_change = scope:purchase_land_vassal_change
-	}
-	# Because target may be either a title or a character, we check if a scope value has been set up in advance if this is being called from the Seize Realm scheme specifically
-	if = {
-		limit = { exists = scope:old_government_type }
-		scope:old_government_type = { save_scope_as = old_government }
-	}
-	# Set government type
-	if = {
-		limit = { exists = scope:old_government }
 		# We don't expect to actually trigger most of the below, as most are not valid targets to begin with, but all are included for completeness and mod support
 		switch = {
 			trigger = scope:old_government
-			flag:feudal = {
-				change_government = feudal_government
-			}
-			flag:republic = {
-				change_government = republic_government
-			}
-			flag:theocracy = {
-				change_government = theocracy_government
-			}
-			flag:clan = {
-				change_government = clan_government
-			}
-			flag:tribal = {
-				change_government = tribal_government
-			}
-			flag:wanua = {
-				change_government = wanua_government
-			}
-			flag:holy_order = {
-				change_government = holy_order_government
-			}
-			flag:administrative = {
-				change_government = administrative_government
-			}
-			flag:nomad = {
+			government_type:nomad_government = {
 				#Did you demand a herder's pastureland?
 				if = {
 					limit = {
@@ -606,16 +569,7 @@ ep3_become_landed_transfer_effect = {
 				}
 				change_government = nomad_government
 			}
-			flag:herder = {
-				change_government = herder_government
-			}
-			flag:celestial = {
-				change_government = celestial_government
-			}
-			flag:stratocratic = {
-				change_government = stratocratic_government
-			}
-			flag:mandala = {
+			government_type:mandala_government = {
 				if = {
 					limit = {
 						faith = { has_doctrine = doctrine_polytheist }
@@ -643,23 +597,25 @@ ep3_become_landed_transfer_effect = {
 					}
 				}
 				else = {
-					if = {
-						limit = { ep3_is_clan_inclined_trigger = yes }
-						change_government = clan_government
-					}
-					else = { change_government = feudal_government }
+					assign_feudal_governments_effect = yes
 				}
 			}
-			flag:steppe_admin = {
+			government_type:herder_government = {
+				change_government = herder_government
+			}
+			government_type:celestial_government = {
+				change_government = celestial_government
+			}
+			government_type:steppe_admin_government = {
 				change_government = steppe_admin_government
 			}
-			flag:meritocratic = {
+			government_type:meritocratic_government = {
 				change_government = meritocratic_government
 			}
-			flag:japan_feudal = {
+			government_type:japan_feudal_government = {
 				change_government = japan_feudal_government
 			}
-			flag:japan_administrative = {
+			government_type:japan_administrative_government = {
 				if = {
 					limit = {
 						scope:new_liege ?= { has_government = japan_administrative_government }
@@ -668,232 +624,29 @@ ep3_become_landed_transfer_effect = {
 				}
 				else = { change_government = feudal_government }
 			}
+			fallback = {
+				change_government = scope:old_government
+			}
 		}
 	}
 	# Otherwise we proceed as normal
-	else = {
-		$TITLE_RECEIVER$ = {
+	else_if = {
+		limit = { NOT = { scope:republic = yes } }
+		scope:purchaser = {
 			# Change our government according to the government of our liege.
-			## Nomad.
-			if = {
-				limit = {
-					OR = {
-						government_has_flag = government_is_nomadic
-						scope:new_liege ?= { government_has_flag = government_is_nomadic }
-						scope:old_government ?= flag:nomad
-						scope:new_capital.title_province = {
-							OR = {
-								has_holding_type = nomad_holding
-								has_holding_type = herder_holding
-							}
-						}
-					}
-				}
-				hidden_effect = {
-					every_held_title = {
-						limit = {
-							tier = tier_county
-							title_province = { has_holding_type = herder_holding }
-						}
-						title_province = { set_holding_type = nomad_holding }
-					}
-				}
-				change_government = nomad_government
-			}
-			## Soryo.
-			else_if = {
-				limit = {
-					OR = {
-						scope:new_liege ?= { government_has_flag = government_is_japan_feudal }
-						scope:old_government ?= flag:japan_feudal
-					}
-				}
-				change_government = japan_feudal_government
-			}
-			else_if = {
-				limit = {
-					OR = {
-						scope:new_liege ?= { government_has_flag = government_is_stratocratic }
-						scope:old_government ?= flag:stratocratic
-					}
-				}
-				change_government = stratocratic_government
-			}
-			## Administrative.
-			else_if = {
-				limit = {
-					OR = {
-						scope:old_government ?= flag:admin
-						scope:old_government ?= flag:celestial
-						scope:old_government ?= flag:steppe_admin
-						scope:old_government ?= flag:meritocratic
-						scope:old_government ?= flag:japan_administrative
-						scope:new_liege ?= { government_allows = administrative }
-					}
-				}
-				change_to_administrative_effect = yes
-			}
-			## Clan.
-			else_if = {
-				limit = {
-					OR = {
-						scope:new_liege ?= { government_has_flag = government_is_clan }
-						scope:old_government ?= flag:clan
-						AND = {
-							ep3_is_clan_inclined_trigger = yes
-							top_liege = this
-						}
-					}
-				}
-				change_government = clan_government
-			}
-			## Republic.
-			else_if = {
-				limit = {
-					scope:new_liege ?= { government_has_flag = government_is_republic }
-				}
-				if = {
-					limit = {
-						scope:new_liege ?= { ep3_is_clan_inclined_trigger = yes }
-					}
-					change_government = clan_government
-				}
-				else = { change_government = feudal_government }
-			}
-			## Tribal.
-			else_if = {
-				limit = {
-					OR = {
-						scope:new_liege ?= { government_has_flag = government_is_tribal }
-						scope:old_government ?= flag:tribal
-					}
-				}
-				change_government = tribal_government
-			}
-			## Wanua.
-			else_if = {
-				limit = {
-					OR = {
-						scope:new_liege ?= { government_has_flag = government_is_wanua }
-						scope:old_government ?= flag:wanua
-					}
-				}
-				change_government = wanua_government
-			}
-			## Mandala.
-			else_if = {
-				limit = {
-					OR = {
-						scope:new_liege ?= { government_has_flag = government_is_mandala }
-						#scope:old_government ?= flag:mandala
-						scope:target.holder = { government_has_flag = government_is_mandala }
-					}
-					faith = { has_doctrine = doctrine_polytheist }
-				}
-				change_government = mandala_government
-				#Sort out the House shenanigans
-				hidden_effect = {
-					if = {
-						limit = { is_house_head = no }
-						house = {
-							if = {
-								limit = {
-									house_head = {
-										is_landed = no
-										is_courtier_of = $TITLE_RECEIVER$
-									}
-								}
-								set_house_head = $TITLE_RECEIVER$
-							}
-						}
-					}
-					else = {
-						house ?= {
-							set_house_aspiration = { type = no_aspect }
-						}
-					}
-				}
-			}
-			## Else feudal.
-			else = {
-				change_government = feudal_government
-			}
-		}
-		# Ennobled adventurer penalties
-		if = {
-			limit = { $ENNOBLED_ADVENTURER$ = flag:yes }
-			if = {
-				limit = {
-					calc_true_if = {
-						amount = 3
-						prestige_level <= 3
-						scope:new_capital.culture ?= {
-							NOR = {
-								$TITLE_RECEIVER$.culture ?= this
-								$TITLE_RECEIVER$.primary_spouse.culture ?= this
-								$TITLE_RECEIVER$.primary_heir.culture ?= this
-							}
-						}
-						scope:new_capital.faith != faith
-					}
-				}
-				custom_tooltip = ep3_ennobled_adventurer_modifier_reason_3
-				add_character_modifier = {
-					modifier = ep3_ennobled_adventurer_modifier_3
-					years = 30
-				}
-				custom_tooltip = ep3_ennobled_adventurer_modifier_rules
-			}
-			else_if = {
-				limit = {
-					calc_true_if = {
-						amount = 2
-						prestige_level <= 3
-						scope:new_capital.culture ?= {
-							NOR = {
-								$TITLE_RECEIVER$.culture ?= this
-								$TITLE_RECEIVER$.primary_spouse.culture ?= this
-								$TITLE_RECEIVER$.primary_heir.culture ?= this
-							}
-						}
-						scope:new_capital.faith != faith
-					}
-				}
-				custom_tooltip = ep3_ennobled_adventurer_modifier_reason_2
-				add_character_modifier = {
-					modifier = ep3_ennobled_adventurer_modifier_2
-					years = 20
-				}
-				custom_tooltip = ep3_ennobled_adventurer_modifier_rules
-			}
-			else_if = {
-				limit = {
-					calc_true_if = {
-						amount = 1
-						prestige_level <= 3
-						scope:new_capital.culture ?= {
-							NOR = {
-								$TITLE_RECEIVER$.culture ?= this
-								$TITLE_RECEIVER$.primary_spouse.culture ?= this
-								$TITLE_RECEIVER$.primary_heir.culture ?= this
-							}
-						}
-						scope:new_capital.faith != faith
-					}
-				}
-				custom_tooltip = ep3_ennobled_adventurer_modifier_reason_1
-				add_character_modifier = {
-					modifier = ep3_ennobled_adventurer_modifier_1
-					years = 10
-				}
-				custom_tooltip = ep3_ennobled_adventurer_modifier_rules
-			}
+			assign_new_government_effect = yes
 		}
 	}
-	destroy_laamp_effect = { ADVENTURER = $TITLE_RECEIVER$ }
-	# Setup NF if valid
+	### CLEANUP LANDLESS
 	if = {
-		limit = { government_allows = noble_families }
+		limit = { exists = scope:was_adventurer }
+		destroy_laamp_effect = { ADVENTURER = scope:purchaser }
+	}
+	# When a merchant founds a republic, their company stays as the founding patrician family title
+	# gdp_found_a_republic_effect handles the full transition, so we do not destroy the company here
+	### Setup Admin NF if valid
+	if = {
+		limit = { government_has_mechanic = administrative }
 		give_new_noble_family_title_effect = yes
 	}
 }

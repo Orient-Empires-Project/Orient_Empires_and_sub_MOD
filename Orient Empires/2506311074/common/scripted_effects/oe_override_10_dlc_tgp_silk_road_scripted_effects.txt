@@ -1,0 +1,85 @@
+﻿# [T43] 覆盖原版 common/scripted_effects/10_dlc_tgp_silk_road_scripted_effects.txt 中的两个效果，
+#       仅增加 scope:huangdi 存在性守卫（原版在无天朝皇帝时——如 mod 五代书签 907.6-960.2——会报
+#       'Undefined event target huangdi' / 'Event target link scope returned an unset scope'）。
+#       效果正文与原版 1.20 完全一致，仅外加 if 守卫；原版更新时需同步本文件。
+#       来源：mod 运行日志 26 条 dynastic_cycle 报错中的 24 条（tgp_dynastic_cycle.txt:1848 / :75）。
+
+tgp_silk_road_china_consolidation_effect = {
+	# [T43] 原版无守卫：dynastic_cycle 的混沌阶段 on_start 在无天朝皇帝时(五代 907-960)会以空 scope:huangdi 调用本效果
+	if = {
+		limit = { exists = scope:huangdi }
+		situation:silk_road_situation ?= {
+			if = {
+				limit = { situation_has_catalyst = catalyst_silk_road_china_consolidation }
+				every_situation_sub_region = {
+					trigger_sub_region_catalyst = {
+						catalyst = catalyst_silk_road_china_consolidation
+						character = scope:huangdi
+					}
+				}
+			}
+		}
+	}
+}
+
+tgp_silk_road_china_stability_effect = {
+	# NO AUH
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			NOT = { exists = situation:dynastic_cycle }
+		}
+		if = {
+			limit = { # China is at Peace
+				situation_has_catalyst = catalyst_silk_road_china_no_war
+				title:h_china.holder = { is_at_war = no }
+			}
+			every_situation_sub_region = {
+				trigger_sub_region_catalyst = {
+					catalyst = catalyst_silk_road_china_no_war
+					character = title:h_china.holder
+				}
+			}
+		}
+		else_if = { # China is in Civil War
+			limit = {
+				situation_has_catalyst = catalyst_silk_road_china_civil_war
+				title:h_china.holder = { is_in_civil_war = yes }
+			}
+			every_situation_sub_region = {
+				trigger_sub_region_catalyst = {
+					catalyst = catalyst_silk_road_china_civil_war
+					character = title:h_china.holder
+				}
+			}
+		}
+	}
+	# AUH
+	else_if = {
+		limit = {
+			situation_has_catalyst = catalyst_silk_road_china_stability
+			situation:dynastic_cycle = {
+				OR = {
+					situation_current_phase = situation_dynastic_cycle_phase_stability
+					situation_current_phase = situation_dynastic_cycle_phase_stability_expansion
+					situation_current_phase = situation_dynastic_cycle_phase_stability_advancement
+				}
+			}
+		}
+		title:h_china = {
+			if = {
+				limit = { exists = holder }
+				holder = { save_scope_as = huangdi }
+			}
+			else = {
+				previous_holder = { save_scope_as = huangdi }
+			}
+		}
+		every_situation_sub_region = {
+			trigger_sub_region_catalyst = {
+				catalyst = catalyst_silk_road_china_stability
+				character = scope:huangdi
+			}
+		}
+	}
+}

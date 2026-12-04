@@ -1,0 +1,190 @@
+﻿# [T49 2026-10-25] 权臣专属傀儡获取交互（3 种）。
+#   每个交互只负责把对应**新类型**装进独立槽位（puppet:oe_puppet_*），
+#   完全不触碰原版 external_ruler_puppet / theological_agent_puppet。
+#   门槛与对应 puppet type 的 can_have 保持一致（梯级见 oe_overseer_tier_values.txt）。
+
+# ===== 傀儡皇帝（天平 swing 80 = power_level 080 档，T71 由 100 提前）=====
+oe_make_puppet_emperor_interaction = {
+	category = interaction_category_diplomacy
+	icon = external_ruler_puppet
+	interface_priority = 60
+	desc = oe_make_puppet_emperor_interaction_desc
+	cooldown_against_recipient = { years = 10 }
+
+	is_shown = {
+		is_imperial_overseer_trigger = yes
+		scope:recipient = {
+			is_ruler = yes
+			is_landed = yes
+			is_adult = yes
+			NOT = { is_clergy = yes }
+			NOT = { has_trait = incapable }
+			highest_held_title_tier >= tier_empire
+			this = scope:actor.liege
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		scope:actor = {
+			custom_tooltip = {
+				text = oe_puppet_diarchy_level_tt
+				liege ?= { has_diarchy_active_parameter = oe_unlock_puppet_emperor }
+			}
+			custom_tooltip = {
+				text = oe_puppet_slot_full_tt
+				NOT = { exists = puppet:oe_puppet_emperor }
+			}
+		}
+		scope:recipient = {
+			is_ai = yes
+			custom_tooltip = {
+				text = pam_recipient_already_puppet_tt
+				NOT = { exists = puppeteer }
+			}
+		}
+	}
+
+	on_accept = {
+		scope:actor = {
+			set_puppet = {
+				target = scope:recipient
+				type = oe_puppet_emperor
+			}
+			# [T65] 傀儡只能经本交互建立，建成后发一次提示
+			oe_overseer_puppet_notify_effect = {
+				TARGET = scope:recipient
+				KIND = emperor
+			}
+		}
+	}
+
+	ai_will_do = { base = 0 }
+}
+
+# ===== 傀儡内阁成员（天平 swing 60 = power_level 060 档）=====
+oe_make_puppet_minister_interaction = {
+	category = interaction_category_diplomacy
+	icon = external_ruler_puppet
+	interface_priority = 55
+	desc = oe_make_puppet_minister_interaction_desc
+	cooldown_against_recipient = { years = 5 }
+
+	is_shown = {
+		is_imperial_overseer_trigger = yes
+		scope:recipient = {
+			is_ruler = yes
+			is_landed = yes
+			is_adult = yes
+			NOT = { is_clergy = yes }
+			OR = {
+				has_title = title:e_minister_chancellor
+				has_title = title:e_minister_censor
+				has_title = title:e_minister_grand_marshal
+				has_title = title:e_minister_of_personnel
+				has_title = title:e_minister_of_revenue
+				has_title = title:e_minister_of_rites
+				has_title = title:e_minister_of_war
+				has_title = title:e_minister_of_justice
+				has_title = title:e_minister_of_works
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		scope:actor = {
+			custom_tooltip = {
+				text = oe_puppet_diarchy_level_tt
+				liege ?= { has_diarchy_active_parameter = oe_unlock_puppet_minister }
+			}
+			custom_tooltip = {
+				text = oe_puppet_slot_full_tt
+				NOT = { exists = puppet:oe_puppet_minister }
+			}
+		}
+		scope:recipient = {
+			is_ai = yes
+			top_liege = scope:actor.top_liege
+			custom_tooltip = {
+				text = pam_recipient_already_puppet_tt
+				NOT = { exists = puppeteer }
+			}
+		}
+	}
+
+	on_accept = {
+		scope:actor = {
+			set_puppet = {
+				target = scope:recipient
+				type = oe_puppet_minister
+			}
+			# [T65] 傀儡只能经本交互建立，建成后发一次提示
+			oe_overseer_puppet_notify_effect = {
+				TARGET = scope:recipient
+				KIND = minister
+			}
+		}
+	}
+
+	ai_will_do = { base = 0 }
+}
+
+# ===== 傀儡地方官（天平 swing 20 = power_level 020 档）=====
+oe_make_puppet_local_official_interaction = {
+	category = interaction_category_diplomacy
+	icon = external_ruler_puppet
+	interface_priority = 50
+	desc = oe_make_puppet_local_official_interaction_desc
+	cooldown_against_recipient = { years = 5 }
+
+	is_shown = {
+		is_imperial_overseer_trigger = yes
+		scope:recipient = {
+			is_ruler = yes
+			is_landed = yes
+			is_adult = yes
+			NOT = { is_clergy = yes }
+			NOT = { has_trait = incapable }
+			highest_held_title_tier >= tier_county
+			highest_held_title_tier <= tier_kingdom
+			top_liege = scope:actor.top_liege
+			this != scope:actor
+			this != scope:actor.top_liege
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		scope:actor = {
+			custom_tooltip = {
+				text = oe_puppet_diarchy_level_tt
+				liege ?= { has_diarchy_active_parameter = oe_unlock_puppet_local_official }
+			}
+			custom_tooltip = {
+				text = oe_puppet_slot_full_tt
+				NOT = { exists = puppet:oe_puppet_local_official }
+			}
+		}
+		scope:recipient = {
+			is_ai = yes
+			custom_tooltip = {
+				text = pam_recipient_already_puppet_tt
+				NOT = { exists = puppeteer }
+			}
+		}
+	}
+
+	on_accept = {
+		scope:actor = {
+			set_puppet = {
+				target = scope:recipient
+				type = oe_puppet_local_official
+			}
+			# [T65] 傀儡只能经本交互建立，建成后发一次提示
+			oe_overseer_puppet_notify_effect = {
+				TARGET = scope:recipient
+				KIND = local
+			}
+		}
+	}
+
+	ai_will_do = { base = 0 }
+}

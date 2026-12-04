@@ -1,4 +1,60 @@
-﻿namespace = oe_petition_liege
+﻿scripted_effect oe_petition_liege_0001_refuse_petitioner_effect = {
+	scope:petition_liege = { add_tyranny = petition_liege_refusal_tyranny_value }
+	scope:petition_vassal = {
+		if = {
+			limit = { is_ai = yes }
+			add_opinion = {
+				modifier = refusal_opinion
+				target = scope:petition_liege
+				opinion = -20
+			}
+		}
+		progress_towards_rival_effect = {
+			CHARACTER = scope:petition_liege
+			REASON = rival_petition_liege
+			OPINION = 0
+		}
+	}
+}
+
+scripted_trigger oe_needs_more_valid_compensation_options_trigger = {
+	calc_true_if = {
+		amount < 2
+		exists = scope:bribe_gold
+		exists = scope:bribe_factions
+		exists = scope:bribe_favor
+		exists = scope:bribe_contract
+	}
+}
+
+scripted_effect oe_petition_liege_0205_carry_out_effects_effect = {
+	# Pay the cost...
+	if = {
+		limit = { exists = scope:bribe_type }
+		if = {
+			limit = { scope:bribe_type = 0 }
+			scope:petition_vassal = {
+				remove_hook = { target = scope:petition_liege }
+			}
+		}
+		else_if = {
+			limit = { scope:bribe_type = 1 }
+			petition_liege_0101_petitioner_blocked_from_factions_effect = yes
+		}
+		else_if = {
+			limit = { scope:bribe_type = 2 }
+			petition_liege_0101_petitioner_pays_gold_bribe_effect = yes
+		}
+		else_if = {
+			limit = { scope:bribe_type = 3 }
+			petition_liege_0101_petitioner_gives_favor_hook_effect = yes
+		}
+	}
+	# ...then reap the benefits.
+	oe_petition_type_outcome_effect = yes
+}
+
+namespace = oe_petition_liege
 
 # 0001 -> liege decides whether or not to hear petition
 # 0009 -> vassal learns that liege refuses to hear petition (end)
@@ -46,7 +102,7 @@ oe_petition_liege.9000 = {
 			limit = {
 				trigger_if = { # 讨官
 					limit = { var:petition_type = flag:bureaucrat_position }
-					has_realm_law = official_succession_law
+					has_official_succession_law_trigger = yes
 				}
 				trigger_if = { # 请设军府
 					limit = { var:petition_type = flag:milita }
@@ -60,7 +116,7 @@ oe_petition_liege.9000 = {
 				trigger_if = { # 留后册命
 					limit = { var:petition_type = flag:heir_succession }
 					vassal_contract_has_flag = celestial_military_appointment
-					has_realm_law = official_succession_law
+					has_official_succession_law_trigger = yes
 					is_ai = no
 				}
 			}
@@ -175,7 +231,7 @@ oe_petition_liege.9001 = {
 		if = { # 
 			limit = {
 				NOT = { var:petition_type = flag:bureaucrat_position }
-				has_realm_law = official_succession_law
+				has_official_succession_law_trigger = yes
 				any_child = {
 					is_alive = yes
 					is_adult = yes
@@ -213,7 +269,7 @@ oe_petition_liege.9001 = {
 			limit = { 
 				NOT = { var:petition_type = flag:heir_succession }
 				vassal_contract_has_flag = celestial_military_appointment
-				has_realm_law = official_succession_law
+				has_official_succession_law_trigger = yes
 				is_ai = no
 			}
 			add_to_variable_list = {
@@ -262,7 +318,7 @@ oe_petition_liege.9001 = {
 				this = flag:bureaucrat_position
 			}
 			NOT = { var:petition_type = flag:bureaucrat_position }
-			has_realm_law = official_succession_law
+			has_official_succession_law_trigger = yes
 		}
 		set_variable = {
 			name = petition_type
@@ -364,7 +420,7 @@ oe_petition_liege.9001 = {
 				this = flag:heir_succession
 			}
 			NOT = { var:petition_type = flag:heir_succession }
-			has_realm_law = official_succession_law
+			has_official_succession_law_trigger = yes
 		}
 		set_variable = {
 			name = petition_type
@@ -398,32 +454,12 @@ oe_petition_liege.9100 = {
 		}
 		# remove variables and flags 
 		petition_liege_variable_cleanup_effect = yes
-	}
-	if = {
-		limit = { has_trait = lifestyle_bureaucrat }
-		add_trait_xp = {
-			trait = lifestyle_bureaucrat
-			track = sociability
-			value = { 3 5 }
-		}
-	}
-}
-
-scripted_effect oe_petition_liege_0001_refuse_petitioner_effect = {
-	scope:petition_liege = { add_tyranny = petition_liege_refusal_tyranny_value }
-	scope:petition_vassal = {
+		# [STREAM-FUSION 2026-09-29] 请愿事件给官资(merit)
+		# [ROUND-F 2026-09-29] 同时恢复人脉 track 经验(与 merit 并行)
 		if = {
-			limit = { is_ai = yes }
-			add_opinion = {
-				modifier = refusal_opinion
-				target = scope:petition_liege
-				opinion = -20
-			}
-		}
-		progress_towards_rival_effect = {
-			CHARACTER = scope:petition_liege
-			REASON = rival_petition_liege
-			OPINION = 0
+			limit = { has_trait = lifestyle_bureaucrat }
+			oe_merit_gain_effect = { VALUE = miniscule_merit_gain }
+			oe_bureaucrat_trait_xp_range_effect = { TRACK = sociability MIN = 3 MAX = 5 }
 		}
 	}
 }
@@ -521,15 +557,6 @@ oe_petition_liege.0009 = {
 }
 
 # Court Event: Liege Hears Request
-scripted_trigger oe_needs_more_valid_compensation_options_trigger = {
-	calc_true_if = {
-		amount < 2
-		exists = scope:bribe_gold
-		exists = scope:bribe_factions
-		exists = scope:bribe_favor
-		exists = scope:bribe_contract
-	}
-}
 
 oe_petition_liege.0101 = { #卡点
 	type = court_event
@@ -1139,32 +1166,6 @@ oe_petition_liege.0201 = {
 }
 
 # Court Event: Vassal Hears Liege's Counter-Offer
-scripted_effect oe_petition_liege_0205_carry_out_effects_effect = {
-	# Pay the cost...
-	if = {
-		limit = { exists = scope:bribe_type }
-		if = {
-			limit = { scope:bribe_type = 0 }
-			scope:petition_vassal = {
-				remove_hook = { target = scope:petition_liege }
-			}
-		}
-		else_if = {
-			limit = { scope:bribe_type = 1 }
-			petition_liege_0101_petitioner_blocked_from_factions_effect = yes
-		}
-		else_if = {
-			limit = { scope:bribe_type = 2 }
-			petition_liege_0101_petitioner_pays_gold_bribe_effect = yes
-		}
-		else_if = {
-			limit = { scope:bribe_type = 3 }
-			petition_liege_0101_petitioner_gives_favor_hook_effect = yes
-		}
-	}
-	# ...then reap the benefits.
-	oe_petition_type_outcome_effect = yes
-}
 
 oe_petition_liege.0205 = {
 	type = court_event
@@ -1424,7 +1425,6 @@ oe_petition_liege.0209 = {
 		trigger_event = oe_petition_liege.9100
 	}
 }
-
 
 # Court Event: Vassal Skillcheck Event
 oe_petition_liege.0401 = {

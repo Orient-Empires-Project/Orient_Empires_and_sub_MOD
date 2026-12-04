@@ -1,0 +1,260 @@
+﻿# [T51 2026-10-25] kingmaker_war 结算 · 胜者夺帝国 -> 贤能制仪式朝廷
+#   作用域：scope:attacker = 胜利者（礼仪摄政）；scope:defender = 失败者（礼仪领主）
+#   ① 胜利者独立（若尚为封臣）
+#   ② 失败者的帝国头衔改归胜利者；王国及以下领地一并交割（h_china 霸权除外）
+#   ③ 失败者获王朝式王国荣衔（礼仪领主），双向变量绑定并成为胜利者封臣
+#      —— 与原版朝鲜/日本仪式君主同款：administrative_ui_special_title / ceremonial_title
+#         + meritocratic_regency_succession_law
+#   ④ 胜利时 h_china 仍有主：旧帝加 shanghuang 特质，并在胜利者帝国首都头衔上登记
+#      var:taishanghuang，即「礼仪太上皇」。h_china 是霸权头衔，做不了帝国的封臣，
+#      故此分支只作礼仪登记，不夺其天子头衔。
+oe_kingmaker_victory_settlement_effect = {
+	scope:attacker = { save_temporary_scope_as = kingmaker_winner }
+	scope:defender = { save_temporary_scope_as = kingmaker_loser }
+
+	hidden_effect = {
+		# ---- ① 胜利者独立 ----
+		if = {
+			limit = {
+				scope:kingmaker_winner = {
+					is_independent_ruler = no
+				}
+			}
+			create_title_and_vassal_change = {
+				type = independency
+				save_scope_as = kingmaker_independence_change
+				add_claim_on_loss = no
+			}
+			scope:kingmaker_winner = {
+				becomes_independent = {
+					change = scope:kingmaker_independence_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:kingmaker_independence_change
+		}
+
+		# ---- ② 夺取失败者的帝国头衔与领地 ----
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = kingmaker_conquest_change
+			add_claim_on_loss = yes
+		}
+		# [T51b 2026-10-25] 先收集再转移：
+		#   在 every_held_title 迭代体内 change_title_holder 会改动正在遍历的集合，
+		#   轻则漏项、重则引擎断言。改成两步走（vanilla 交割头衔的通用写法）。
+		#   只夺「帝国 + 王国」：保留公国/伯爵领，使败者战后仍是**有地**的礼仪领主，
+		#   否则 change_liege 无地可依、封臣化会失败。
+		scope:kingmaker_loser = {
+			every_held_title = {
+				limit = {
+					tier >= tier_kingdom
+					# 天子（霸权）不随此战转移：胜者要立的是贤能制帝国，不是新天子
+					NOT = { this = title:h_china }
+					is_noble_family_title = no
+					is_landless_type_title = no
+				}
+				add_to_list = oe_kingmaker_seized_titles
+			}
+		}
+		scope:kingmaker_loser = {
+			every_in_list = {
+				list = oe_kingmaker_seized_titles
+				change_title_holder = {
+					holder = scope:kingmaker_winner
+					change = scope:kingmaker_conquest_change
+				}
+			}
+		}
+		resolve_title_and_vassal_change = scope:kingmaker_conquest_change
+		if = {
+			limit = { NOT = { scope:kingmaker_winner = { any_held_title = { tier >= tier_empire } } } }
+		}
+
+		# 胜利者的帝国头衔（此时应为最高头衔）
+		scope:kingmaker_winner = {
+			primary_title = { save_temporary_scope_as = kingmaker_regent_title }
+		}
+
+		# [T52b] 礼仪封臣标记：头衔变量（type = title 用）+ 角色 flag（type = character 用）
+		scope:kingmaker_regent_title = {
+			set_variable = {
+				name = oe_ceremonial_regent_flag
+				value = yes
+			}
+		}
+		scope:kingmaker_winner = {
+			add_character_flag = oe_ceremonial_regent_flag
+			oe_ceremonial_regent_flag_sync_effect = yes
+		}
+
+		# ---- ③ 失败者 -> 礼仪领主 ----
+		if = {
+			limit = {
+				scope:kingmaker_loser = {
+					is_alive = yes
+					NOT = { has_title = title:h_china }
+				}
+				scope:kingmaker_winner = {
+					is_independent_ruler = yes
+					primary_title.tier >= tier_empire
+				}
+			}
+			# 王朝式御座：命名沿用王朝 adjective（原版 MERITOCRATIC_CEREMONIAL_LIEGE_TITLE）
+			scope:kingmaker_winner = {
+				save_scope_as = founder
+				create_dynamic_title = {
+					tier = kingdom
+					name = oe_ceremonial_liege_title
+				}
+				scope:new_title = {
+					save_scope_as = kingmaker_ceremonial_title
+				}
+			}
+			create_title_and_vassal_change = {
+				type = created
+				save_scope_as = kingmaker_ceremonial_change
+				add_claim_on_loss = yes
+			}
+			scope:kingmaker_ceremonial_title = {
+				if = {
+					limit = { exists = scope:kingmaker_loser.house }
+					set_coa = scope:kingmaker_loser.house
+				}
+				set_definitive_form = yes
+				# [T52] 中式礼仪君主 flag（独占，避免落到越南/日本风味化）
+				set_variable = {
+					name = oe_ceremonial_liege_flag
+					value = yes
+				}
+				change_title_holder = {
+					holder = scope:kingmaker_loser
+					change = scope:kingmaker_ceremonial_change
+				}
+			}
+			# 角色侧 flag：flavorization(type = character) 匹配的是角色 flag
+			scope:kingmaker_loser = {
+				add_character_flag = oe_ceremonial_liege_flag
+			}
+			resolve_title_and_vassal_change = scope:kingmaker_ceremonial_change
+
+			# 御座单独按长子继承（原版仪式君主写法）
+			scope:kingmaker_ceremonial_title = {
+				if = {
+					limit = { NOT = { has_title_law = single_heir_succession_law } }
+					add_title_law = single_heir_succession_law
+				}
+			}
+
+			# 失败者成为胜利者的封臣（御座头衔已授予，故此时必然有地可封）
+			if = {
+				limit = {
+					scope:kingmaker_loser = {
+						is_alive = yes
+						is_landed = yes
+						NOT = { liege = scope:kingmaker_winner }
+					}
+				}
+				create_title_and_vassal_change = {
+					type = swear_fealty
+					save_scope_as = kingmaker_vassal_change
+					add_claim_on_loss = no
+				}
+				scope:kingmaker_loser = {
+					change_liege = {
+						liege = scope:kingmaker_winner
+						change = scope:kingmaker_vassal_change
+					}
+				}
+				resolve_title_and_vassal_change = scope:kingmaker_vassal_change
+			}
+
+			# 双向变量绑定：原版 ceremonial_liege 系列触发器全靠这对变量
+			scope:kingmaker_winner = {
+				primary_title = {
+					set_variable = {
+						name = administrative_ui_special_title
+						value = scope:kingmaker_ceremonial_title
+					}
+				}
+			}
+			# 反向绑定，供原版 tgp_destroy_ceremonial_liege_title_effect 校验
+			scope:kingmaker_ceremonial_title = {
+				set_variable = {
+					name = ceremonial_title
+					value = scope:kingmaker_regent_title
+				}
+			}
+
+			# [T52] 政体：**天朝制不改造**（允许天朝制直接承载礼仪领主/摄政）。
+			#   仅当胜者不是天朝时才转贤能制（让 meritocratic_regency_succession_law 有依托）。
+			if = {
+				limit = {
+					scope:kingmaker_winner = {
+						has_tgp_dlc_trigger = yes
+						NOT = { government_has_flag = government_is_celestial }
+					}
+				}
+				scope:kingmaker_winner = { change_government = meritocratic_government }
+			}
+			# 败者为礼仪领主：天朝制下一并保留原政体，避免无谓改造
+			if = {
+				limit = {
+					scope:kingmaker_loser = {
+						is_alive = yes
+						NOT = { government_has_flag = government_is_celestial }
+					}
+				}
+				scope:kingmaker_loser = { change_government = meritocratic_government }
+			}
+
+			# 摄政继承法：需 primary_title 已挂 administrative_ui_special_title
+			if = {
+				limit = {
+					scope:kingmaker_winner = {
+						has_tgp_dlc_trigger = yes
+						is_independent_ruler = yes
+						highest_held_title_tier = tier_empire
+						government_has_mechanic = administrative
+						government_allows = merit
+						NOT = { has_realm_law = meritocratic_regency_succession_law }
+						exists = primary_title.var:administrative_ui_special_title
+					}
+				}
+				scope:kingmaker_winner = {
+					add_realm_law_skip_effects = meritocratic_regency_succession_law
+				}
+			}
+		}
+
+		# ---- ④ 礼仪太上皇 ----
+		if = {
+			limit = {
+				exists = title:h_china.holder
+				title:h_china.holder = { this != scope:kingmaker_winner }
+			}
+			title:h_china.holder = {
+				save_scope_as = kingmaker_retired_emperor
+				if = {
+					limit = { NOT = { has_trait = shanghuang } }
+					add_trait = shanghuang
+				}
+				# [T51c] 角色侧登记：谁是他的"新君"（胜利者），供其它脚本/界面查询。
+				#   头衔侧的 var:taishanghuang 只表达"登记在哪个帝国"，这里表达"归属哪个皇帝"。
+				#   注意：h_china 是霸权头衔（顶层），太上皇无法成为帝国的封臣，
+				#   因此这里只做礼仪登记，不 change_liege、不夺其天子头衔。
+				set_variable = {
+					name = taishanghuang_of
+					value = scope:kingmaker_winner
+				}
+			}
+			scope:kingmaker_winner = {
+				primary_title = {
+					set_variable = {
+						name = taishanghuang
+						value = scope:kingmaker_retired_emperor
+					}
+				}
+			}
+		}
+	}
+}

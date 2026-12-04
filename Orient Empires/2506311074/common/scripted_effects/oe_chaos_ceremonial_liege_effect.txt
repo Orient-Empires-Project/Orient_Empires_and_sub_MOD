@@ -1,0 +1,151 @@
+﻿# [T48 2026-10-25] 乱世结算 · 权臣摄政 -> 礼仪体制
+#   [T71 2026-10-29] 用户裁定：
+#     ① **只有已存在权臣摄政（imperial_overseer）时才转换**；普通首辅（grand_secretariat）
+#        不触发，乱世照旧由旧皇帝自己拿伪帝国。
+#     ② 权臣成为礼仪摄政，**获得帝国头衔（e_）** —— 伪帝国直接转授给权臣；
+#     ③ 原皇帝退居**王国级「深宫」（k_）** —— 与天皇（k_chrysanthemum_throne 在 e_japan 之下）
+#        完全同构：天子虚衔比实际掌权者低一阶，才能合法做他的封臣。
+#   ⚠ 注意：`create_dynamic_title` 会把结果写进 `scope:new_title`，
+#     所以必须先转授伪帝国、再建深宫，否则 `scope:new_title` 会被覆盖。
+#   调用点：oe_override_10_dlc_tgp_dynastic_cycle_scripted_effects.txt 的 tgp_chaos_shattering_effect 末尾
+#   作用域：scope:old_emperor_temp = 皇帝；scope:oe_chaos_ceremonial_regent = 权臣
+#          scope:new_title = 伪帝国（此时仍挂在皇帝名下）
+oe_chaos_make_ceremonial_liege_effect = {
+	if = {
+		limit = {
+			exists = scope:oe_chaos_ceremonial_regent
+			exists = scope:new_title
+			exists = scope:old_emperor_temp
+			scope:oe_chaos_ceremonial_regent = {
+				is_alive = yes
+				is_landed = yes
+			}
+			NOT = { scope:oe_chaos_ceremonial_regent = scope:old_emperor_temp }
+		}
+		hidden_effect = {
+			scope:oe_chaos_ceremonial_regent = { save_scope_as = oe_chaos_regent_temp }
+
+			# ---- ① 伪帝国（e_）转授给权臣 ----
+			create_title_and_vassal_change = {
+				type = granted
+				save_scope_as = oe_chaos_cere_change
+				add_claim_on_loss = yes
+			}
+			scope:new_title = {
+				change_title_holder = {
+					holder = scope:oe_chaos_ceremonial_regent
+					change = scope:oe_chaos_cere_change
+				}
+				save_scope_as = oe_chaos_empire_title
+			}
+
+			# [T52b] 礼仪封臣标记（伪帝国 -> 权臣）
+			scope:oe_chaos_empire_title = {
+				set_variable = {
+					name = oe_ceremonial_regent_flag
+					value = yes
+				}
+			}
+			scope:oe_chaos_regent_temp = {
+				add_character_flag = oe_ceremonial_regent_flag
+			}
+
+			# ---- ② 皇帝的仪式头衔：王国级「深宫」k_ ----
+			scope:oe_chaos_regent_temp = {
+				create_dynamic_title = {
+					tier = kingdom
+					name = oe_ceremonial_liege_title
+				}
+				scope:new_title = {
+					# 用皇帝家族纹章，视觉上仍是"皇室"
+					if = {
+						limit = { scope:old_emperor_temp = { exists = house } }
+						set_coa = scope:old_emperor_temp.house
+					}
+					set_definitive_form = yes
+					# [T52] 中式礼仪君主 flag
+					set_variable = {
+						name = oe_ceremonial_liege_flag
+						value = yes
+					}
+					save_scope_as = oe_chaos_monarch_title
+					change_title_holder = {
+						holder = scope:old_emperor_temp
+						change = scope:oe_chaos_cere_change
+					}
+					# 深宫单独按长子继承（原版朝鲜/日本写法）
+					if = {
+						limit = { NOT = { has_title_law = single_heir_succession_law } }
+						add_title_law = single_heir_succession_law
+					}
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_chaos_cere_change
+
+			# ---- ③ 继承法与政体 ----
+			# [T52] 天朝制不改造：乱世正是"天朝制使用礼仪君主"的唯一场合。
+			#   只有非天朝（例如权臣原本是贤能制/封建）才需要转贤能制以挂摄政继承法。
+			scope:oe_chaos_regent_temp = {
+				if = {
+					limit = { NOT = { government_has_flag = government_is_celestial } }
+					change_government = meritocratic_government
+				}
+				if = {
+					limit = {
+						government_allows = merit
+						NOT = { has_realm_law = meritocratic_regency_succession_law }
+					}
+					add_realm_law_skip_effects = meritocratic_regency_succession_law
+				}
+			}
+
+			# ---- ④ 皇帝成为权臣的封臣（e_ 之下持 k_，层级合法）----
+			create_title_and_vassal_change = {
+				type = swear_fealty
+				save_scope_as = oe_chaos_vassal_change
+				add_claim_on_loss = no
+			}
+			scope:old_emperor_temp = {
+				change_liege = {
+					liege = scope:oe_chaos_regent_temp
+					change = scope:oe_chaos_vassal_change
+				}
+				# [T52] 皇帝保留天朝制（礼仪君主的合法性来自仍是天子，不该被改成贤能制）
+				#   角色侧 flag：flavorization(type = character) 靠它认出「天子」
+				add_character_flag = oe_ceremonial_liege_flag
+			}
+			resolve_title_and_vassal_change = scope:oe_chaos_vassal_change
+
+			# ---- ⑤ 绑定"仪式君主"变量（原版判据）----
+			scope:oe_chaos_regent_temp = {
+				primary_title = {
+					set_variable = {
+						name = administrative_ui_special_title
+						value = scope:oe_chaos_monarch_title
+					}
+				}
+			}
+			# 反向绑定：仪式头衔 var:ceremonial_title 指向摄政头衔。
+			#   原版 tgp_destroy_ceremonial_liege_title_effect 依赖这对双向变量来校验
+			#   "摄政头衔是否仍是顶层头衔 / 摄政是否仍是君主领主"，缺了会把仪式头衔判成孤悬而销毁。
+			scope:oe_chaos_monarch_title = {
+				set_variable = {
+					name = ceremonial_title
+					value = scope:oe_chaos_empire_title
+				}
+			}
+			# 权臣本人的首辅标记顺手清掉（diarchy 已随天朝灭亡）
+			if = {
+				limit = { scope:oe_chaos_regent_temp = { has_character_flag = oe_overseer_seated } }
+				scope:oe_chaos_regent_temp = { remove_character_flag = oe_overseer_seated }
+			}
+			# 全部易主/授衔完成后再同步两侧角色 flag
+			scope:oe_chaos_regent_temp = {
+				oe_ceremonial_regent_flag_sync_effect = yes
+			}
+			scope:old_emperor_temp = {
+				oe_ceremonial_regent_flag_sync_effect = yes
+			}
+		}
+	}
+}

@@ -144,17 +144,8 @@ oe_governor_resignation_title_transfer_effect = {
 				}
 			}
 			primary_title.current_heir = { save_scope_as = next_candidate }
-			every_vassal = {
-				limit = {
-					NOT = {
-						this = scope:next_candidate
-					}
-				}
-				change_liege = {
-					liege = scope:next_candidate
-					change = scope:change
-				}
-			}
+			# [CLEANUP] 原 every_vassal 改 liege 循环已删除:
+			#   紧随其后的 every_held_title + change_title_holder_include_vassals 已全量交接 vassal
 			every_held_title = {
 				limit = {
 					tier >= tier_county
@@ -197,14 +188,8 @@ oe_governor_resignation_title_transfer_effect = {
 					change = scope:change
 					take_baronies = no
 				}
-				every_direct_de_facto_vassal_title = {
-					limit = { holder = scope:resigner }
-					change_title_holder_include_vassals = {
-						holder = scope:next_candidate
-						change = scope:change
-						take_baronies = no
-					}
-				}
+				# [CLEANUP] 原 every_direct_de_facto_vassal_title(holder = resigner) 循环已删除:
+				#   其覆盖范围与下方 county fallback 相同
 			}
 			# Fallback for counties not held in de jure duchies
 			every_held_title = {
@@ -303,24 +288,51 @@ oe_governor_step_down_effect = {
 #设定流官任期
 set_bureaucrat_positioned_term_expectation_effect = {
 	if = {
-		limit = { top_liege ?= { has_realm_law_flag = bureaucratic_term_law_law_0 } }
+		limit = { top_liege ?= { has_realm_law = bureaucratic_term_law_0 } }
 		add_character_modifier = {
 			modifier = bureaucrat_positioned_term
 			years = 10
 		}
 	}
 	else_if = {
-		limit = { top_liege ?= { has_realm_law_flag = bureaucratic_term_law_law_1 } }
+		limit = { top_liege ?= { has_realm_law = bureaucratic_term_law_1 } }
 		add_character_modifier = {
 			modifier = bureaucrat_positioned_term
 			years = 6
 		}
 	}
 	else_if = {
-		limit = { top_liege ?= { has_realm_law_flag = bureaucratic_term_law_law_2 } }
+		limit = { top_liege ?= { has_realm_law = bureaucratic_term_law_2 } }
 		add_character_modifier = {
 			modifier = bureaucrat_positioned_term
 			years = 3
+		}
+	}
+}
+
+#添加流官特质经验（升迁时）
+# [STREAM-FUSION 2026-09-29] 就任官资增长 -> 给 merit: miniscule_merit_gain(10) × 州等(1-7)
+# [ROUND-F 2026-09-29] 恢复 scholastics track 经验(与 merit 并行, 州等越高越多)
+bureaucrat_add_rank_trait_xp_effect = {
+	if = {
+		limit = {
+			has_trait = lifestyle_bureaucrat
+		}
+		add_trait_xp = {
+			trait = lifestyle_bureaucrat
+			track = scholastics
+			value = {
+				value = 3
+				multiply = bureaucrat_title_rank_value
+			}
+		}
+		if = {
+			limit = { government_allows = merit }
+			change_merit = {
+				value = 0
+				add = miniscule_merit_gain
+				multiply = bureaucrat_title_rank_value
+			}
 		}
 	}
 }

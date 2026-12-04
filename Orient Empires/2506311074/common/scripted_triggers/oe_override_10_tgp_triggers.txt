@@ -1,8 +1,65 @@
 ﻿tgp_use_chinese_naming_trigger = {
 	primary_title.tier >= tier_kingdom
 	OR = {
-		government_has_flag = government_is_celestial
-		government_has_flag = government_has_merit
-		government_has_flag = government_use_bureaucracy
+		government_has_flag = government_uses_celestial_bureaucracy
+		# [T77-FIX 2026-10-30] tgp_has_cultural_naming_in_chinese 期望 culture 作用域；
+		#   本触发器在角色作用域被调用（title_on_actions on_vassal_change 等）→ 显式取 culture。
+		culture = { tgp_has_cultural_naming_in_chinese = yes }
+	}
+}
+
+# [GUAHAO-FIX-4] 覆写原版 tgp 命名触发器：标题作用域改用 title_capital_county
+# （原版把角色链接 capital_county 用在 landed_title 作用域，报 Wrong scope 且恒假，导致 120 次/局报错）
+tgp_has_unique_chinese_naming = {
+	OR = {
+		capital_county.title_province ?= { tgp_is_in_chinese_naming_region = yes }
+		scope:title.title_capital_county.title_province ?= { tgp_is_in_chinese_naming_region = yes }
+		AND = {
+			primary_title ?= title:h_china
+			# [T77-FIX 2026-10-31] 同上：该触发器在角色作用域调用，culture 触发器需显式取 culture。
+			culture = { tgp_has_cultural_naming_in_chinese = no }
+		}
+	}
+}
+
+tgp_chinese_naming_tier_trigger = {
+	save_temporary_scope_as = ruler_temp
+	OR = {
+		capital_county.title_province ?= { 
+			trigger_if = {
+				limit = {
+					geographical_region = tgp_county_chinese_naming_region
+				}
+				scope:ruler_temp.highest_held_title_tier >= tier_county
+			}
+			trigger_else_if = {
+				limit = {
+					geographical_region = tgp_duchy_chinese_naming_region
+				}
+				scope:ruler_temp.highest_held_title_tier >= tier_duchy
+			}
+			trigger_else = {
+				scope:ruler_temp.highest_held_title_tier >= tier_kingdom
+			}
+		}
+		scope:title ?= {
+			title_capital_county.title_province ?= { 
+				trigger_if = {
+					limit = {
+						geographical_region = tgp_county_chinese_naming_region
+					}
+					scope:ruler_temp.highest_held_title_tier >= tier_county
+				}
+				trigger_else_if = {
+					limit = {
+						geographical_region = tgp_duchy_chinese_naming_region
+					}
+					scope:ruler_temp.highest_held_title_tier >= tier_duchy
+				}
+				trigger_else = {
+					scope:ruler_temp.highest_held_title_tier >= tier_kingdom
+				}
+			}
+		}
 	}
 }

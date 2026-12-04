@@ -1,0 +1,63 @@
+﻿# [T47 2026-10-25] 权臣法：把"权臣当国"做成一条可见的中华内阁(grand_secretariat_laws)法令。
+#   职责分工：
+#     · 谁坐首辅位 = diarchy 类型的 candidate_score（权臣 +2000 > 三位大臣 +1000，见
+#       oe_override_00_primeministerships.txt）；
+#     · 本文件只负责"可见性"：让玩家在法令面板一眼看到当前是不是权臣当国，
+#       并在通过时立刻把权臣送上首辅位（designate + depose 的用法与原版三条 director 法令一致）。
+imperial_overseer_law = {
+	law_group_type = grand_secretariat_laws
+	index = 3
+
+	flag = imperial_overseer_law
+	can_have = {
+		has_title = title:h_china
+		government_has_flag = government_is_celestial
+	}
+
+	can_pass = {
+		any_vassal = {
+			is_imperial_overseer_trigger = yes
+		}
+		custom_tooltip = {
+			text = admin_law_cooldown_desc
+			NOT = { has_variable = admin_law_cooldown }
+		}
+	}
+
+	on_pass = {
+		hidden_effect = {
+			ordered_vassal = {
+				limit = { is_imperial_overseer_trigger = yes }
+				order_by = sub_realm_size
+				max = 1
+				save_scope_as = oe_imperial_overseer_director
+			}
+			if = {
+				limit = { exists = scope:oe_imperial_overseer_director }
+				designate_diarch = scope:oe_imperial_overseer_director
+			}
+			if = {
+				limit = { exists = diarch }
+				diarch = {
+					depose_diarch = yes
+				}
+			}
+			# designate/depose 之后由 diarchy succession 落座；这里再显式确保一次
+			# [T84-FIX 2026-11-01] on_pass 是 effect 作用域：any_vassal 是触发器，改用 every_vassal
+			every_vassal = {
+				limit = { is_imperial_overseer_trigger = yes }
+				hidden_effect = { become_imperial_overseer_diarchy_effect = yes }
+			}
+		}
+		## 与原版三条 director 法令相同的冷却
+		set_variable = {
+			name = admin_law_cooldown
+			years = 5
+		}
+	}
+
+	ai_will_do = {
+		# [T47b 2026-10-25] 用户裁定：权臣法**只有玩家能通过**，AI 一律不点。
+		base = 0
+	}
+}

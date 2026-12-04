@@ -1,0 +1,284 @@
+﻿# on overseer
+on_set_relation_imperial_overseer_liege = {
+	effect = {
+		remove_character_flag = xibixibi
+		add_trait = imperial_overseer
+		trigger_event = {
+			on_action = imperial_overseer_after_set
+			delayed = yes
+		}
+	}
+}
+
+imperial_overseer_after_set = {
+	trigger = {
+		exists = liege
+	}
+	effect = {
+		hm_set_special_overseer_port = yes
+		oe_add_overseer_swing_effect = { VALUE = oe_overseer_swing_realm_bonus }
+		become_imperial_overseer_diarchy_effect = yes
+
+		scope:target = {
+			every_relation = {
+				type = imperial_overseer
+				limit = {
+					OR = {
+						is_imperial_overseer_trigger = no
+						NOT = { is_vassal_of = prev }
+					}
+				}
+				remove_relation_imperial_overseer_liege = scope:target
+			}
+		}
+	}
+}
+
+# [T47 2026-10-25] 季度维护（原来**没有挂到任何 on_action**，是死代码）。
+#   两个修正：
+#   ① 删掉 `end_diarchy = yes` —— 它会把整个中华首辅 diarchy 拆掉（一旦
+#      参数生效，is_imperial_overseer_diarchy 对所有天朝帝国都为真，这条会误伤）。
+#      改为"人走位不空"：权臣失效时只把自己从首辅位撤下，diarchy 本身保留。
+#   ② [T71 2026-10-29] 影响力体系已废除：天平 swing 就是权臣的力量本身，
+#      季度只做关系清理与归位，**不再自行推动天平**（解锁完全由 swing 档位决定）。
+imperial_overseer_quarterly_pulse = {
+	effect = {
+		# 清理指向"已不是自己领主"的权臣关系
+		every_relation = {
+			type = imperial_overseer_liege
+			limit = {
+				NOT = {
+					ROOT = {
+						is_vassal_of = prev
+					}
+				}
+			}
+			remove_relation_imperial_overseer = ROOT
+		}
+		# 仍是权臣：确保自己坐在首辅位
+		if = {
+			limit = {
+				is_imperial_overseer_trigger = yes
+			}
+			hidden_effect = {
+				become_imperial_overseer_diarchy_effect = yes
+			}
+		}
+		else = {
+			if = { limit = { has_trait = imperial_overseer } remove_trait = imperial_overseer }
+			# 前权臣仍占着首辅位 -> 让位（用标记区分普通宰相，绝不误伤）
+			if = {
+				limit = {
+					has_character_flag = oe_overseer_seated
+					is_diarch = yes
+					liege ?= { oe_is_primeminister_diarchy_trigger = yes }
+				}
+				remove_character_flag = oe_overseer_seated
+				depose_diarch = yes
+			}
+		}
+	}
+	random_events = {
+		chance_to_happen = 5
+		1000 = 0
+		100 = imperial_overseer.0012
+		100 = imperial_overseer.0013
+		100 = imperial_overseer.0014
+		100 = imperial_overseer.0015
+		100 = imperial_overseer.0016
+		100 = imperial_overseer.0017
+		100 = imperial_overseer.0018
+		100 = imperial_overseer.0019
+		100 = imperial_overseer.0028
+		100 = imperial_overseer.0032
+		100 = imperial_overseer.0033
+	}
+}
+
+on_title_gain_inheritance = {
+	events = {
+		imperial_overseer.0026
+	}
+}
+on_birth_child = {
+	events = {
+		imperial_overseer.0020
+	}
+}
+on_marriage = {
+	events = {
+		imperial_overseer.0022
+	}
+}
+on_death = {
+	events = {
+		imperial_overseer.1010
+		imperial_overseer.1011
+	}
+}
+on_title_gain = {
+	on_actions = {
+		imperial_overseer_on_title_gain_effects
+	}
+}
+imperial_overseer_on_title_gain_effects = {
+	trigger = {
+		is_imperial_overseer_trigger = yes
+		scope:title.tier > tier_county
+		OR = {
+			scope:transfer_type = flag:created
+			scope:transfer_type = flag:usurped
+			scope:transfer_type = flag:conquest_claim
+		}
+	}
+	effect = {
+		send_interface_message = {
+			type = msg_chancellor_task_good
+			title = imperial_overseer.1009.t
+			desc = imperial_overseer.1009.desc
+			left_icon = root
+			right_icon = scope:title
+			oe_add_overseer_swing_effect = { VALUE = 3 }
+		}
+	}
+}
+
+on_join_war_as_secondary = {
+	on_actions = {
+		imperial_overseer_on_join_war_as_secondary
+	}
+}
+imperial_overseer_on_join_war_as_secondary = {
+	trigger = {
+		is_imperial_overseer_trigger = yes
+		scope:war = {
+			trigger_if = {
+				limit = {
+					primary_attacker = ROOT.liege
+				}
+				is_attacker = ROOT
+			}
+			trigger_else_if = {
+				limit = {
+					primary_defender = ROOT.liege
+				}
+				is_defender = ROOT
+			}
+			trigger_else = {
+				always = no
+			}
+		}
+	}
+	effect = {
+		oe_add_overseer_swing_effect = { VALUE = 5 }
+	}
+}
+
+on_war_started = {
+	on_actions = {
+		imperial_overseer_on_war_started
+	}
+}
+
+imperial_overseer_on_war_started = {
+	# [T47 2026-10-25] on_war_started 的 root 是 casus_belli；CB 已失效时（例如同一 tick 内被销毁）
+	#   会报 "untyped effect [ Scoped object is not valid. Type: casus_belli-... ]"。
+	#   用 trigger 先确认 CB 与相关 scope 仍有效，再执行下面的加战/通知逻辑。
+	trigger = {
+		exists = scope:war
+		exists = scope:attacker
+		exists = scope:defender
+	}
+	effect = {
+		scope:attacker = {
+			if = {
+				limit = {
+					is_imperial_overseer_trigger = yes
+					NOT = { scope:defender = scope:attacker.liege }
+					scope:defender = { top_liege = this }
+					NOT = { has_variable = imperial_overseer_war_manager_notjoin }
+					exists = scope:attacker.liege
+				}
+				scope:war = {
+					add_attacker = scope:attacker.liege
+				}
+			}
+		}
+		scope:defender = {
+			if = {
+				limit = {
+					any_vassal = {
+						has_relation_imperial_overseer_liege = scope:defender
+						this != scope:attacker
+					}
+				}
+				save_scope_as = imperial_overseer_liege
+				every_vassal = {
+					limit = {
+						has_relation_imperial_overseer_liege = scope:defender
+						this != scope:attacker
+					}
+					save_scope_as = imperial_overseer
+					trigger_event = {
+						id = imperial_overseer.1021
+					}
+				}
+			}
+		}
+		scope:attacker = {
+			if = {
+				limit = {
+					any_vassal = {
+						has_relation_imperial_overseer_liege = scope:attacker
+						this != scope:defender
+					}
+				}
+				save_scope_as = imperial_overseer_liege
+				every_vassal = {
+					limit = {
+						has_relation_imperial_overseer_liege = scope:attacker
+						this != scope:defender
+					}
+					save_scope_as = imperial_overseer
+					trigger_event = {
+						id = imperial_overseer.1020
+					}
+				}
+			}
+		}
+	}
+}
+
+on_vassal_change = {
+	on_actions = {
+		delay = { days = 2 }
+		imperial_overseer_on_vassal_change
+	}
+}
+
+imperial_overseer_on_vassal_change = {
+	trigger = {
+		has_trait = imperial_overseer
+		NOT = { has_relation_imperial_overseer_liege = liege }
+	}
+	effect = {
+		if = { limit = { has_trait = imperial_overseer } remove_trait = imperial_overseer }
+		# [T47 2026-10-25] 不再是权臣 -> 从首辅位让开（只动被本系统安置的人）
+		if = {
+			limit = {
+				has_character_flag = oe_overseer_seated
+				is_diarch = yes
+				liege_or_court_owner ?= { oe_is_primeminister_diarchy_trigger = yes }
+			}
+			remove_character_flag = oe_overseer_seated
+			depose_diarch = yes
+		}
+	}
+}
+
+# [T47 2026-10-25] 把季度维护真正挂上（原先完全没有调用方）
+quarterly_playable_pulse = {
+	on_actions = {
+		imperial_overseer_quarterly_pulse
+	}
+}

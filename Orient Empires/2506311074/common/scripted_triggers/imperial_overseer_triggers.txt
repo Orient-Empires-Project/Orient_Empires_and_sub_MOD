@@ -1,0 +1,79 @@
+﻿# great overseer
+is_imperial_overseer_trigger = {
+	# [T69-FIX 2026-10-26] 整理两处：
+	#   ① 原 trigger_if 体内「top_liege != this」与 limit「top_liege = this」自相矛盾
+	#      （实际语义 = 独立统治者恒假），改为显式 always = no；
+	#   ② trigger_else 的 custom_description 在「无领主角色」（廷臣 / 无地）求值时
+	#      object = liege 为 none，触发 has_trait「Wrong scope: none」；
+	#      加 exists = liege 守卫，无领主者直接判否。
+	trigger_if = {
+		limit = {
+			top_liege = this
+		}
+		always = no
+	}
+	trigger_else = {
+		trigger_if = {
+			limit = {
+				exists = liege
+			}
+			custom_description = {
+				text = has_relation_imperial_overseer_liege
+				object = liege
+				has_trait = imperial_overseer
+				has_relation_imperial_overseer_liege = liege
+			}
+		}
+		trigger_else = {
+			always = no
+		}
+		trigger_if = {
+			limit = {
+				is_hm_religion = no
+			}
+			exists = global_var:orient_empires_loaded
+		}
+	}
+}
+is_imperial_overseer_diarchy = {
+	OR = {
+		any_relation = {
+			type = imperial_overseer
+			is_imperial_overseer_trigger = yes
+		}
+        has_diarchy_type = imperial_overseer
+	}
+}
+can_use_imperial_overseer_interaction = {
+    scope:actor = {
+        is_vassal_of = scope:recipient
+        trigger_if = {
+            limit = {
+                is_imperial_overseer_trigger = no
+            }
+            os_can_use_imperial_overseer_interactin = yes
+        }
+    }
+}
+can_use_imperial_overseer_interaction_peer = {
+	scope:recipient = {
+		is_ruler = yes
+		top_liege != this
+	}
+    scope:actor = {
+        is_vassal_of = scope:recipient.liege
+        trigger_if = {
+            limit = {
+                is_imperial_overseer_trigger = no
+            }
+            os_can_use_imperial_overseer_interactin = yes
+        }
+    }
+}
+imperial_overseer_event_trigger = {
+	is_imperial_overseer_trigger = yes
+	is_available_adult = yes
+	liege = {
+		is_available_adult = yes
+	}
+}

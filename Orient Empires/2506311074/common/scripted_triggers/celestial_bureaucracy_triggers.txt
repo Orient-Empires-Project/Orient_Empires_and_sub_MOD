@@ -1,0 +1,53 @@
+﻿# =============================================================================
+# [CELESTIAL-BUREAUCRACY v3] 流官「换人后实际领地不变」修补 - 触发器 (2026-10-04 v3 重写)
+#
+# v2 缺陷（本次修复对象，详见 effects / on_actions 头部注释）：
+#   在 on_title_lost 当刻直接搬动头衔/改 liege，存在两个致命问题：
+#   (a) 结算顺序：该事件触发时引擎的领地再分配尚未结束，继任者可能还未落地
+#       (landless)。此时把封臣改隶继任者会命中原版 on_vassal_gained 的
+#       「EP3 LANDLESS CANNOT HAVE VASSALS」兜底（title_on_actions.txt）：
+#       封臣被上移，甚至被释放为独立
+#       => 测试反馈「非法理头衔及其持有者会变独立」。
+#   (b) 集合判据：当刻 every_direct_de_facto_vassal_title 已随引擎易主而变形，
+#       抓不准被抛出的集合；且单次去重变量只处理当天第一个公爵级损失。
+# v3 方案：换人当刻只做「登记快照」，次日（引擎结算结束后）再由隐藏事件修复。
+# =============================================================================
+
+# 会引发「官员换人」的转移类型（升迁/继任/卸任；继承线不处理，见 on_actions 注释）
+# 用 ?= 以兼容部分 on_action 不提供该 scope 的情况（原版同款写法）
+celestial_bureaucracy_transfer_trigger = {
+	OR = {
+		scope:transfer_type ?= flag:appointment
+		scope:transfer_type ?= flag:appointment_succession
+		scope:transfer_type ?= flag:stepped_down
+		scope:transfer_type ?= flag:abdication
+	}
+}
+
+# 是否为行政/官僚类统治者（无相应政府的环境下条件为假，补丁自然不生效，也不会报错）
+celestial_bureaucracy_admin_trigger = {
+	OR = {
+		government_has_mechanic = administrative
+		government_has_flag = government_uses_celestial_bureaucracy
+		government_has_flag = government_is_celestial
+	}
+}
+
+# 登记对象：存活、非独立的在任官员（独立君主自身的领地变动不走本修补）
+celestial_bureaucracy_registrable_trigger = {
+	is_alive = yes
+	is_independent_ruler = no
+	celestial_bureaucracy_admin_trigger = yes
+}
+
+# 归位适用性：低于继任者层级的合法世俗领地才操作。
+# 低于其层级 => 不会再次触发 admin_allows_holding_multiple_primary_tier_titles
+# 的引擎再分配（_governments.info:66-74）。
+celestial_bureaucracy_attachable_trigger = {
+	is_title_created = yes
+	tier >= tier_county
+	is_landless_type_title = no
+	is_noble_family_title = no
+	is_leased_out = no
+	tier < scope:celestial_bureaucracy_fix_target.highest_held_title_tier
+}

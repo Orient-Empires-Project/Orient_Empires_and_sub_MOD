@@ -1,0 +1,248 @@
+﻿# =============================================================================
+# [CELESTIAL-BUREAUCRACY v3] 流官「换人后实际领地不变」修补 - 挂点 (2026-10-04 v3 重写)
+#
+# 引擎事实 (game/common/governments/_governments.info:66-74):
+#   admin_allows_holding_multiple_primary_tier_titles 只在
+#   appointment / appointment_succession / stepped_down 三种转移时被检查;
+#   mod 的 celestial_government 该字段为 no => 官员换人时, 不在新官位
+#   法理内的原领地(非法理头衔及其持有者)会被引擎抛出/离体。
+#
+# 方案(登记 -> 次日修复):
+#   1) 换人当刻, 在三个挂点登记「原实际领地快照」(只登记, 绝不搬动):
+#      - on_primary_title_change: 主头衔切换(升迁起点) -> 开窗+快照+记官位
+#      - on_title_lost:           appointment 系头衔损失 -> 收集被抛出头衔
+#      - on_vassal_change:        旧封臣被移走/被释放为独立 -> 收集其领地
+#   2) 次日由隐藏事件 celestial_bureaucracy.0001 修复(引擎结算全部结束后):
+#      目标=原官位当前持有者(落地校验), 把清单内仍离体的头衔/封臣归位,
+#      保证继任前后实际领地范围不变; 找不到继任者则重试, 上限 2 次。
+#   —— 杜绝 v2 在结算中途移动, 触发原版 on_vassal_gained 的
+#      「EP3 LANDLESS CANNOT HAVE VASSALS」兜底(封臣被释放为独立)。
+#
+# v3.1 判据修正（2026-10-07，对应测试反馈：升迁后新领地封臣被划给旧头衔继任者）：
+#   on_vassal_change 新增「移入打标」：成为某官员封臣的角色打标
+#   celestial_bureaucracy_arrived（value=新领主，days=5）。
+#
+# v3.2 平级调动修正（2026-10-07，对应测试反馈：新任职主头衔的非法理封臣被划给
+#   旧主头衔持有者）：
+#   平级调动时新官位封臣可能在窗口打开前就完成移入 → v3.1 的窗口内打标错过时机，
+#   仍被当作旧官位离散划走。v3.2：
+#   ① 打标放宽为“不限窗口”（任何转入在任官员名下都记录），并新增
+#      celestial_bureaucracy_arrived_office：推断随哪个官位转入
+#      （新领主名下近2天内发生 appointment 系转移的公爵级以上头衔）；
+#   ② 归位时按官位归属分流：随卸任官位转入者 → 继任者；其余近期转入者
+#      （含推断失败）→ 回归本人（新官位领域）；
+#   ③ 移走收集不再按 arrived 排除（分流改由归位侧完成）。
+#
+# v3.3 多平级头衔修正（2026-10-08，对应测试反馈：第二公国级头衔的领地碎掉）：
+#   · 锚点 celestial_bureaucracy_office 改由 primary 钩子覆盖写入（=旧主头衔），
+#     不再受损失事件先后顺序影响（此前可能先记到第二头衔上）；
+#   · 同时登记 celestial_bureaucracy_left_office 标记（值=旧主头衔），表示
+#     “官员确已离任主官位”——修复侧仅在此标记存在时执行平级归并，避免
+#     “仅被调走一个头衔、其余头衔仍属本人”的场景被误归并；
+#   · 旧官位清单（损失侧登记）与归并逻辑见 effects
+#     （celestial_bureaucracy_offices + consolidate_office_effect）。
+#
+# 继承线(flag:inheritance)不处理: 前任已死, 次日事件不会在其身上执行;
+#   如日后需要, 应改挂到继任者侧另开一条线。
+#
+# 文件分工: 触发器 -> common/scripted_triggers/celestial_bureaucracy_triggers.txt
+#           效果   -> common/scripted_effects/celestial_bureaucracy_effects.txt
+#           事件   -> events/celestial_bureaucracy_events.txt
+# =============================================================================
+
+#on_title_lost = {
+#on_actions = {
+#celestial_bureaucracy_lost
+#}
+#}
+
+celestial_bureaucracy_lost = {
+	trigger = {
+		exists = scope:title
+		root = {
+			celestial_bureaucracy_registrable_trigger = yes
+			NOT = { has_variable = celestial_bureaucracy_repairing }
+		}
+		celestial_bureaucracy_transfer_trigger = yes
+		scope:title = {
+			tier >= tier_county
+			is_landless_type_title = no
+			is_noble_family_title = no
+		}
+	}
+	effect = {
+		celestial_bureaucracy_register_loss_effect = yes
+	}
+}
+
+#on_primary_title_change = {
+#on_actions = {
+#celestial_bureaucracy_primary
+#}
+#}
+
+celestial_bureaucracy_primary = {
+	trigger = {
+		exists = scope:previous_title
+		root = {
+			celestial_bureaucracy_registrable_trigger = yes
+			NOT = { has_variable = celestial_bureaucracy_repairing }
+		}
+		celestial_bureaucracy_transfer_trigger = yes
+		scope:previous_title = {
+			tier >= tier_county
+			is_landless_type_title = no
+			is_noble_family_title = no
+		}
+	}
+	effect = {
+		celestial_bureaucracy_open_window_effect = yes
+		# 旧主头衔=卸任官位; 记录为修复目标锚点
+		# [v3.3] 覆盖写入（不再“先到先得”）：保证多平级头衔时锚点=旧主头衔，
+		#   归位/归并目标 = 主头衔继任者；并登记“已离任主官位”标记作为归并开关。
+		if = {
+			limit = {
+				scope:previous_title = {
+					tier >= tier_duchy
+					NOT = { tgp_is_minister_title = yes }
+				}
+			}
+			set_variable = {
+				name = celestial_bureaucracy_office
+				value = scope:previous_title
+				days = 5
+			}
+			set_variable = {
+				name = celestial_bureaucracy_left_office
+				value = scope:previous_title
+				days = 5
+			}
+		}
+		celestial_bureaucracy_schedule_repair_effect = yes
+	}
+}
+
+#on_vassal_change = {
+#on_actions = {
+#celestial_bureaucracy_vassal_change
+#}
+#}
+
+# root = 改隶的封臣; scope:old_liege = 其原领主; 独立释放也会触发
+celestial_bureaucracy_vassal_change = {
+	trigger = {
+		exists = scope:old_liege
+		scope:old_liege = {
+			celestial_bureaucracy_admin_trigger = yes
+			is_alive = yes
+		}
+	}
+	effect = {
+		# [v3.2] 移入打标（放宽到不限窗口）：任何转入“在任官员”名下的封臣都记录
+		#   ① arrived = 新领主：归位时据此区分“近期转入”与“长期在册”；
+		#   ② arrived_office = 推断随哪个官位转入（新领主名下近2天内发生
+		#      appointment 系转移的公爵级以上头衔）。
+		#   归位侧分流：随卸任官位转入 → 归继任者；其余 → 回归本人（新官位）。
+		if = {
+			limit = {
+				exists = liege
+				liege = {
+					celestial_bureaucracy_registrable_trigger = yes
+					NOT = { has_variable = celestial_bureaucracy_repairing }
+				}
+			}
+			set_variable = {
+				name = celestial_bureaucracy_arrived
+				value = liege
+				days = 5
+			}
+			liege = {
+				random_held_title = {
+					limit = {
+						tier >= tier_duchy
+						is_landless_type_title = no
+						is_noble_family_title = no
+						NOT = { tgp_is_minister_title = yes }
+						OR = {
+							recent_history = { type = appointment days = 2 }
+							recent_history = { type = appointment_succession days = 2 }
+							recent_history = { type = granted days = 2 }
+							recent_history = { type = election days = 2 }
+							recent_history = { type = faction_demand days = 2 }
+							recent_history = { type = usurped days = 2 }
+							recent_history = { type = inheritance days = 2 }
+							recent_history = { type = abdication days = 2 }
+							recent_history = { type = stepped_down days = 2 }
+						}
+					}
+					save_temporary_scope_as = celestial_bureaucracy_arrived_office_temp
+				}
+			}
+			if = {
+				limit = { exists = scope:celestial_bureaucracy_arrived_office_temp }
+				set_variable = {
+					name = celestial_bureaucracy_arrived_office
+					value = scope:celestial_bureaucracy_arrived_office_temp
+					days = 5
+				}
+			}
+		}
+		if = {
+			# 窗口期内: 旧封臣被移走(含被释放为独立) -> 收集其领地
+			# （v3.2：不再按 arrived 排除；新官位/旧官位分流由次日归位侧完成）
+			limit = {
+				scope:old_liege = { has_variable = celestial_bureaucracy_win }
+				NOT = { scope:old_liege = { has_variable = celestial_bureaucracy_repairing } }
+				OR = {
+					root = { is_independent_ruler = yes }
+					root.top_liege = scope:old_liege.top_liege
+				}
+			}
+			root = {
+				celestial_bureaucracy_add_realm_titles_to_effect = { ANCHOR = scope:old_liege }
+			}
+		}
+		else_if = {
+			# 窗口尚未建立: 若这是 appointment 系换人且旧领主是在任官员, 立即开窗
+			limit = {
+				celestial_bureaucracy_transfer_trigger = yes
+				scope:old_liege = {
+					celestial_bureaucracy_registrable_trigger = yes
+					NOT = { has_variable = celestial_bureaucracy_win }
+				}
+				OR = {
+					root = { is_independent_ruler = yes }
+					root.top_liege = scope:old_liege.top_liege
+				}
+			}
+			scope:old_liege = { celestial_bureaucracy_open_window_effect = yes }
+			root = {
+				celestial_bureaucracy_add_realm_titles_to_effect = { ANCHOR = scope:old_liege }
+			}
+			scope:old_liege = { celestial_bureaucracy_schedule_repair_effect = yes }
+		}
+	}
+}
+
+
+on_vassal_change = {
+	on_actions = {
+		emperor_swear
+	}
+}
+
+emperor_swear = {
+	trigger = {
+		scope:old_liege = this
+		liege = title:h_china.holder
+		highest_held_title_tier = tier_empire
+	}
+	effect = {
+		every_held_title = {
+			limit = {
+				tier >= tier_kingdom
+			}
+			root = { destroy_title = prev }
+		}
+	}
+}

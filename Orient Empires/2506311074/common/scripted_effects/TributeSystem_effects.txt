@@ -1,227 +1,58 @@
-﻿#start_tributary_interaction_effect = {
-	#TRIBUTARY = $TRIBUTARY$
-	#SUZERAIN = $SUZERAIN$
-#}
-
-#$TRIBUTARY$ = {
-	#start_tributary = {
-		#contract_group = tributary_subjugated
-		#suzerain = $SUZERAIN$
-	#}
-#}
-
-
-
-############# TributeSystem_effects
+﻿############# TributeSystem_effects
 # by 往来天地间 WangLaiTianDiJian
 # TributeSystem
 #WLTDJ20220116
 
 #UPDATE 20230827
 
+# =============================================================================
+# [TRIBUTE-CLEANUP 2026-10-07] 朝贡建立/取消改用原版机制（类型精简后重写）:
+#   - 已废除: make_tributary/unset_tributary 包装、经验(trait_xp/change_tribute_exp)体系、
+#     供奉(patronage)/永久(permanent)/会盟(league)/羁縻(non_permanent) 类型
+#   - 建立 = 原版 start_tributary（契约组固定王化 tributary_civilized）
+#   - 取消 = 原版 end_tributary（调用点内联, 保留原 cancel_truce_both_ways 行为）
+#   - 按体制路由的场合仍走 start_tributary_interaction_effect（mod 精简覆盖版）
+# =============================================================================
 
-#通用架构
-make_tributary = {
-	$TRIBUTARY$ = {
-		start_tributary = {
-			contract_group = $TYPE$
-			suzerain = $SUZERAIN$
-		}
-	}
-	$TRIBUTARY$ = {
-		add_trait = tributary
-		change_tribute_exp_effect = { EXP = 5 }
-	}
-	$SUZERAIN$ = {
-		add_trait = oe_suzerain
-		change_tribute_exp_effect = { EXP = 2 }
-	}
-}
-######################################
-#Base Types
-make_tributary_non_permanent = {
-	make_tributary = {
-		TRIBUTARY = $TRIBUTARY$
-		SUZERAIN = $SUZERAIN$
-		TYPE = tributary_non_permanent
-	}
-}
-make_tributary_permanent = {
-	make_tributary = {
-		TRIBUTARY = $TRIBUTARY$
-		SUZERAIN = $SUZERAIN$
-		TYPE = tributary_permanent
-	}
-}
-
-make_tributary_subjugated = {
-	make_tributary = {
-		TRIBUTARY = $TRIBUTARY$
-		SUZERAIN = $SUZERAIN$
-		TYPE = tributary_subjugated
-	}
-}
-
-######################################
-
-#停止朝贡
-unset_tributary = {
-	suzerain = {
-		if = {
-			limit = { any_tributary = { count = 1 } }
-			remove_trait = oe_suzerain
-		}
-	}
-	$TRIBUTARY$ = {
-		cancel_truce_both_ways = suzerain
-		end_tributary = yes
-		remove_trait = tributary
-	}
-}
-
-#入贡
+#入贡（朝贡国 -> 宗主国；默认王化，选霸主选项时用霸主型）
 offer_tribute_effect = {
-	if = {
-		limit = {
-			scope:non_permanent_trib = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_non_permanent
-			TRIBUTARY = scope:actor
-			SUZERAIN = scope:recipient
+	scope:actor = {
+		if = {
+			limit = { scope:tributary_hegemony = yes }
+			start_tributary = {
+				contract_group = tributary_subjugated
+				suzerain = scope:recipient
+			}
 		}
-	}
-	else_if = {
-		limit = {
-			scope:permanent_trib = yes
-		}
-		make_tributary = {
-			TYPE = tributary_permanent
-			TRIBUTARY = scope:actor
-			SUZERAIN = scope:recipient
-		}		
-	}
-	else_if = {
-		limit = {
-			scope:tributary_hegemony = yes
-		}
-		make_tributary = {
-			TYPE = tributary_subjugated
-			TRIBUTARY = scope:actor
-			SUZERAIN = scope:recipient
-		}		
-	}
-	else_if = {
-		limit = {
-			scope:tributary_civilized = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_civilized
-			TRIBUTARY = scope:actor
-			SUZERAIN = scope:recipient
-		}
-	}
-	else_if = {
-		limit = {
-			scope:tributary_league = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_league
-			TRIBUTARY = scope:actor
-			SUZERAIN = scope:recipient
-		}
-	}
-	else_if = {
-		limit = {
-			scope:tributary_patronage = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_patronage
-			TRIBUTARY = scope:actor
-			SUZERAIN = scope:recipient
-		}
-	}
-	else = {
-		start_tributary_interaction_effect = {
-			SUZERAIN = scope:recipient
-			TRIBUTARY = scope:actor
+		else = {
+			start_tributary = {
+				contract_group = tributary_civilized
+				suzerain = scope:recipient
+			}
 		}
 	}
 }
 
-#要求入贡
+#要求入贡（宗主国 -> 朝贡国；默认王化，选霸主选项时用霸主型）
 demand_tribute_effect = {
-	if = {
-		limit = {
-			scope:non_permanent_trib = yes
+	scope:recipient = {
+		if = {
+			limit = { scope:tributary_hegemony = yes }
+			start_tributary = {
+				contract_group = tributary_subjugated
+				suzerain = scope:actor
+			}
 		}
-		make_tributary = {
-			TYPE = tributary_non_permanent
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
-		}
-	}
-	else_if = {
-		limit = {
-			scope:permanent_trib = yes
-		}
-		make_tributary = {
-			TYPE = tributary_permanent
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
-		}		
-	}
-	else_if = {
-		limit = {
-			scope:tributary_hegemony = yes
-		}
-		make_tributary = {
-			TYPE = tributary_subjugated
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
-		}		
-	}
-	else_if = {
-		limit = {
-			scope:tributary_civilized = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_civilized
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
-		}
-	}
-	else_if = {
-		limit = {
-			scope:tributary_league = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_league
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
-		}
-	}
-
-	else_if = {
-		limit = {
-			scope:tributary_patronage = yes
-		}	
-		make_tributary = {
-			TYPE = tributary_patronage
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
-		}
-	}
-	else = {
-		start_tributary_interaction_effect = {
-			SUZERAIN = scope:actor
-			TRIBUTARY = scope:recipient
+		else = {
+			start_tributary = {
+				contract_group = tributary_civilized
+				suzerain = scope:actor
+			}
 		}
 	}
 }
 
-
-#夺取朝贡国
+#夺取朝贡国（CB 胜利后更换宗主；保持原契约组）
 replace_suzerain_effect = {
 	$TRIBUTARY$ = {
 		suzerain = {
@@ -234,67 +65,34 @@ replace_suzerain_effect = {
 		switch = {
 			trigger = has_subject_contract_group
 
-			tributary_nomad = {
-				end_tributary = yes
-				start_tributary_interaction_effect = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ }
-			}
-
-			tributary_settled = {
-				end_tributary = yes
-				start_tributary_interaction_effect = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ }
-			}
-
-			tributary_subjugated = {
-				end_tributary = yes
-				start_tributary_interaction_effect = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ }
-			}
-
 			tributary_civilized = {
 				end_tributary = yes
-				make_tributary = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ TYPE = tributary_civilized }
+				start_tributary = { contract_group = tributary_civilized suzerain = $SUZERAIN$ }
 			}
-			tributary_league = {
+			tributary_steppe = {
 				end_tributary = yes
-				make_tributary = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ TYPE = tributary_league }
+				start_tributary = { contract_group = tributary_steppe suzerain = $SUZERAIN$ }
 			}
-			tributary_patronage = {
+			tributary_subjugated = {
 				end_tributary = yes
-				make_tributary = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ TYPE = tributary_patronage }
+				start_tributary = { contract_group = tributary_subjugated suzerain = $SUZERAIN$ }
 			}
-
-			tributary_non_permanent = {
+			tributary_nomadic = {
 				end_tributary = yes
-				make_tributary = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ TYPE = tributary_non_permanent }
+				start_tributary = { contract_group = tributary_nomadic suzerain = $SUZERAIN$ }
 			}
-			tributary_permanent = {
+			tributary_settled = {
 				end_tributary = yes
-				make_tributary = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ TYPE = tributary_permanent }
+				start_tributary = { contract_group = tributary_settled suzerain = $SUZERAIN$ }
+			}
+			fallback = {
+				end_tributary = yes
+				start_tributary = { contract_group = tributary_civilized suzerain = $SUZERAIN$ }
 			}
 		}
 		add_opinion = {
 			modifier = forced_tributary_opinion
 			target = $SUZERAIN$
 		}
-	}
-}
-
-#进贡
-pay_tribute_effect = {
-	#朝贡国
-	scope:actor = {
-		add_character_flag =  {
-			flag = payed_tribute
-			years = 3
-		}
-		reverse_add_opinion = {
-			target = scope:recipient
-			modifier = humbled_opinion
-			opinion = var:tributary_exp_gain
-		}
-		trigger_event = TributeSystem.1016  #选类型
-	}
-	#宗主国
-	scope:recipient = {
-		trigger_event = TributeSystem.1017 #选择赏赐规模，选择加点类型
 	}
 }

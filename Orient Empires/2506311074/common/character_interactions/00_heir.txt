@@ -17,31 +17,31 @@ designate_heir_interaction = {
 				oe_patriarch_society_heir_check = yes # cfv
 			}
 			scope:recipient = {
-				is_close_family_of = scope:actor # cfv is_child_of
+				is_close_family_of = scope:puppet_or_actor # cfv is_child_of
 			}
 		}
 		trigger_else = { # Everyone else also needs to gain access to this interaction
 			scope:recipient = {
-				is_child_of = scope:actor
+				is_child_of = scope:puppet_or_actor
 			}
 		}
 		NOR = {
-			scope:recipient = scope:actor.designated_heir
-			scope:recipient = scope:actor
+			scope:recipient = scope:puppet_or_actor.designated_heir
+			scope:recipient = scope:puppet_or_actor
 		}
 		
 		trigger_if = {
 			limit = {
-				scope:actor = { NOT = { primary_title = title:e_byzantium } }
+				scope:puppet_or_actor = { NOT = { primary_title = title:e_byzantium } }
 			}
 			custom_description = {
 				text = "dynasty_member_leads_election"
-				scope:actor = {
+				scope:puppet_or_actor = {
 					NAND = {
-						primary_title = {
+						primary_title ?= {
 							has_title_law_flag = elective_succession_law
 						}
-						dynasty = primary_heir.dynasty
+						dynasty ?= primary_heir.dynasty
 					}
 				}
 			}
@@ -51,15 +51,20 @@ designate_heir_interaction = {
 	cost = {
 		prestige = {
 			value = {
+				# this not initalized in GUI
 				if = {
-					limit = { 
-						scope:actor = { government_has_flag = government_is_mandala }
+					limit = { NOT = { exists = scope:puppet_or_actor } }
+					scope:actor = { save_temporary_scope_as = puppet_or_actor }
+				}
+				if = {
+					limit = {
+						scope:puppet_or_actor = { government_has_flag = government_is_mandala }
 					}
 					multiply = 0
 				}
 				else_if = {
 					limit = {
-						scope:actor = { government_has_flag = government_is_landless_adventurer }
+						scope:puppet_or_actor = { government_has_flag = government_is_landless_adventurer }
 					}
 					multiply = {
 						value = 0
@@ -70,8 +75,8 @@ designate_heir_interaction = {
 					add = {
 						if = {
 							limit = {
-								scope:actor = {
-									government_allows = administrative
+								scope:puppet_or_actor = {
+									government_has_mechanic = administrative
 									any_held_title = {
 										is_noble_family_title = yes
 									}
@@ -86,14 +91,23 @@ designate_heir_interaction = {
 					}
 				}
 			}
+			if = {
+				limit = { scope:puppet_or_actor != scope:actor }
+				multiply = 0
+			}
 		}
 		influence = {
 			value = {
 				add = 0
+				# this not initalized in GUI
+				if = {
+					limit = { NOT = { exists = scope:puppet_or_actor } }
+					scope:actor = { save_temporary_scope_as = puppet_or_actor }
+				}
 				if = {
 					limit = {
-						scope:actor = {
-							government_allows = administrative
+						scope:puppet_or_actor = {
+							government_has_mechanic = administrative
 							any_held_title = {
 								is_noble_family_title = yes
 							}
@@ -101,20 +115,33 @@ designate_heir_interaction = {
 					}
 					add = {
 						value = designate_heir_admin_influence_cost
-						desc = "[administrative_government|E]"
+						desc = "[government_bureaucratic_gov|E]"
 					}
 				}
+			}
+			if = {
+				limit = { scope:puppet_or_actor != scope:actor }
+				multiply = 0
 			}
 		}
 		piety = {
 			value = {
 				add = 0
+				# this not initalized in GUI
+				if = {
+					limit = { NOT = { exists = scope:puppet_or_actor } }
+					scope:actor = { save_temporary_scope_as = puppet_or_actor }
+				}
 				if = {
 					limit = {
-						scope:actor = { government_has_flag = government_is_mandala }
+						scope:puppet_or_actor = { government_has_flag = government_is_mandala }
 					}
 					add = designate_heir_cost
 				}
+			}
+			if = {
+				limit = { scope:puppet_or_actor != scope:actor }
+				multiply = 0
 			}
 		}
 	}
@@ -130,29 +157,30 @@ designate_heir_interaction = {
 					has_trait = order_member
 					has_trait = bastard
 				}
-				house ?= scope:actor.house
+				house ?= scope:puppet_or_actor.house
 			}
 		}
-		scope:actor = {
+		scope:puppet_or_actor = {
 			can_designate_heir_trigger = yes
 			trigger_if = {
 				limit = {
-					government_allows = administrative
+					government_has_mechanic = administrative
 					any_held_title = {
 						is_noble_family_title = yes
 					}
+					government_has_flag = government_has_influence
 				}
 				prestige >= designate_heir_admin_prestige_cost
 				influence >= designate_heir_admin_influence_cost
-				
+
 				custom_tooltip = {
 					text = valid_co_emperor_candidate_liege_trigger
-					scope:recipient.top_liege = scope:actor.top_liege
+					scope:recipient.top_liege = scope:puppet_or_actor.top_liege
 				}
 			}
 			trigger_else_if = {
 				limit = {
-					NOR = { 
+					NOR = {
 						government_has_flag = government_is_mandala
 						government_has_flag = government_is_landless_adventurer
 					}
@@ -175,9 +203,12 @@ designate_heir_interaction = {
 				}
 				piety >= designate_heir_cost
 			}
-			custom_tooltip = {
-				text = designate_heir_interaction.tt.currently_coruling
-				NOT = { has_diarchy_active_parameter = diarchy_is_co_rulership }
+			trigger_if = {
+				limit = { NOT = { scope:puppet_or_actor.primary_heir ?= scope:recipient } }
+				custom_tooltip = {
+					text = designate_heir_interaction.tt.currently_coruling
+					NOT = { has_diarchy_active_parameter = diarchy_is_co_rulership }
+				}
 			}
 		}
 	}
@@ -189,16 +220,20 @@ designate_heir_interaction = {
 	}
 
 	on_accept = {
-		scope:actor = {
+		scope:puppet_or_actor = {
 			send_interface_toast = {
 				type = event_toast_effect_neutral
 				title = designate_heir_interaction_notification
 
-				left_icon = scope:actor					
+				left_icon = scope:puppet_or_actor
 				right_icon = scope:recipient
 
 				set_designated_heir = scope:recipient
 			}
+		}
+		notify_puppeteer_of_outcome_effect = {
+			TYPE = event_toast_effect_neutral
+			TITLE = designate_heir_interaction_notification_puppeteer
 		}
 	}
 

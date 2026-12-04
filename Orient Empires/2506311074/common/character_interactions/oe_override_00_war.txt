@@ -6,23 +6,26 @@
 	interface_priority = 70
 	popup_on_receive = yes
 	pause_on_receive = no # this is handled by the interface instead
-
 	desc = declare_war_desc
-
 	is_shown = {
+		scope:recipient != scope:puppet_or_actor
+		# Only differs from puppet_or_actor on puppet actions; a puppet cannot be ordered to attack their own puppeteer
 		scope:recipient != scope:actor
 		scope:recipient = {
 			is_playable_character = yes
 		}
-		scope:actor = {
+		scope:puppet_or_actor ?= {
 			NOT = {
 				is_at_war_with = scope:recipient
 			}
+			trigger_if = {
+				limit = { government_has_flag = government_is_merchant }
+				has_any_display_cb_on = scope:recipient
+			}
 		}
 	}
-
 	is_valid_showing_failures_only = {
-		scope:actor = {
+		scope:puppet_or_actor = {
 			custom_tooltip = {
 				text = sworn_peace_tt
 				NOT = { has_character_flag = sworn_peace }
@@ -110,7 +113,7 @@
 		scope:actor = {
 			trigger_if = {
 				limit = {
-					NOT = { government_allows = administrative }
+					NOT = { government_has_mechanic = administrative }
 					liege ?= {
 						has_realm_law_flag = vassal_all_wars_banned_permanent
 						this != scope:actor
@@ -123,9 +126,9 @@
 			}
 			trigger_if = {
 				limit = {
-					government_allows = administrative
+					government_has_mechanic = administrative
 					top_liege = scope:recipient.top_liege
-					scope:recipient = { government_allows = administrative }
+					scope:recipient = { government_has_mechanic = administrative }
 					top_liege != scope:recipient
 					NOT = {
 						top_participant_group:dynastic_cycle ?= {
@@ -144,7 +147,7 @@
 			}
 			trigger_if = { # Admin - Laws only allow frontier and naval themes to declare war
 				limit = {
-					government_allows = administrative
+					government_has_mechanic = administrative
 					top_liege != this
 					top_liege = {
 						this != scope:recipient.top_liege
@@ -161,7 +164,7 @@
 			}
 			trigger_if = { # Admin - Laws only allow frontier and naval themes to declare war IF they have permission
 				limit = {
-					government_allows = administrative
+					government_has_mechanic = administrative
 					OR = {
 						vassal_contract_has_flag = admin_theme_frontier
 						vassal_contract_has_flag = admin_theme_naval
@@ -179,7 +182,7 @@
 			}
 			trigger_if = { # Admin - Laws prevent all vassals from declaring war
 				limit = {
-					government_allows = administrative
+					government_has_mechanic = administrative
 					OR = {
 						vassal_contract_has_flag = admin_theme_frontier
 						vassal_contract_has_flag = admin_theme_naval
@@ -235,16 +238,24 @@
 			}
 		}
 	}
-
 	has_valid_target_showing_failures_only = {
 		custom_description = {
 			text = "declare_war_hook_on_liege"
 			OR = {
-				war_declarer_needs_hook_on_liege = no
+				scope:puppet_or_actor = { war_declarer_needs_hook_on_liege = no }
 				always = scope:hook
 			}
 		}
-		scope:actor = {
+		trigger_if = {
+			limit = {
+				scope:puppet_or_actor = { gdp_is_protected_city_war_target_trigger = { TARGET = scope:recipient } }
+			}
+			custom_tooltip = {
+				text = declare_war_strong_hook_on_protected_city_tt
+				always = scope:hook
+			}
+		}
+		scope:puppet_or_actor = {
 			NOR = {
 				is_at_war_with = scope:recipient
 				custom_description = { #A vassal cannot go to war against someone their Liege is already at war with
@@ -257,15 +268,25 @@
 			}
 		}
 	}
-
 	send_options_exclusive = no
 	send_option = {
 		is_shown = {
-			war_declarer_needs_hook_on_liege = yes
+			scope:puppet_or_actor = {
+				OR = {
+					war_declarer_needs_hook_on_liege = yes
+					gdp_is_protected_city_war_target_trigger = { TARGET = scope:recipient }
+				}
+			}
 		}
 		is_valid = {
-			scope:actor = {
-				has_usable_hook = liege
+			scope:puppet_or_actor = {
+				trigger_if = {
+					limit = { gdp_is_protected_city_war_target_trigger = { TARGET = scope:recipient } }
+					has_strong_usable_hook = liege
+				}
+				trigger_else = {
+					has_usable_hook = liege
+				}
 			}
 		}
 		flag = hook
@@ -273,20 +294,27 @@
 		can_invalidate_interaction = yes
 	}
 	should_use_extra_icon = {
-		war_declarer_needs_hook_on_liege = yes
-		scope:actor = { has_usable_hook = liege }
+		scope:puppet_or_actor = {
+			trigger_if = {
+				limit = { gdp_is_protected_city_war_target_trigger = { TARGET = scope:recipient } }
+				has_strong_usable_hook = liege
+			}
+			trigger_else = {
+				war_declarer_needs_hook_on_liege = yes
+				has_usable_hook = liege
+			}
+		}
 	}
 	extra_icon = "gfx/interface/icons/character_interactions/hook_icon.dds"
-	
 	on_accept = {
-		scope:actor = {
+		scope:puppet_or_actor = {
 			#Feedback!
 			hidden_effect = {
 				send_interface_toast = {
 					type = event_toast_effect_neutral
 					title = declare_war_interaction_notification
 
-					left_icon = scope:actor					
+					left_icon = scope:puppet_or_actor
 					right_icon = scope:recipient
 
 					custom_tooltip = declare_war_interaction_notification_tooltip
@@ -327,7 +355,7 @@
 					NOT = { has_relation_rival = scope:recipient } #To enable really strange love stories
 					any_character_war = {
 						casus_belli = {
-							primary_attacker = scope:actor
+							primary_attacker = scope:puppet_or_actor
 							primary_defender = scope:recipient
 							any_target_title = { }
 						}
@@ -347,7 +375,7 @@
 					limit = {
 						any_character_war = {
 							primary_attacker = {
-								is_vassal_or_below_of = scope:actor
+								is_vassal_or_below_of = scope:puppet_or_actor
 								trigger_if = { #Ai should never invalidate a player's war!
 									limit = {
 										this = { is_ai = no }
@@ -362,7 +390,7 @@
 					every_character_war = {
 						limit = {
 							primary_attacker = {
-								is_vassal_or_below_of = scope:actor
+								is_vassal_or_below_of = scope:puppet_or_actor
 								trigger_if = { #Ai should never invalidate a player's war!
 									limit = {
 										this = { is_ai = no }
@@ -386,7 +414,7 @@
 							save_temporary_scope_as = attacked_vassal
 							any_character_war = {
 								casus_belli = {
-									primary_attacker = scope:actor
+									primary_attacker = scope:puppet_or_actor
 									primary_defender = scope:recipient
 									any_target_title = {
 										holder = {
@@ -405,7 +433,7 @@
 						limit = {
 							any_character_war = {
 								casus_belli = {
-									primary_attacker = scope:actor
+									primary_attacker = scope:puppet_or_actor
 									primary_defender = scope:recipient
 									any_target_title = {
 										holder = {
@@ -422,7 +450,7 @@
 							type = msg_war_declared_on_liege
 							title = declare_war_interaction_notification
 
-							left_icon = scope:actor					
+							left_icon = scope:puppet_or_actor
 							right_icon = scope:recipient
 
 							custom_tooltip = declare_war_interaction_notification_tooltip
@@ -430,7 +458,7 @@
 					}
 				}
 			}
-			
+
 			# If you are admin and had permission to start war, spend said permission
 			if = {
 				limit = {
@@ -438,8 +466,33 @@
 				}
 				remove_variable = admin_permission_to_declare_war
 			}
+
+			# If you are republic and had permission to start war, spend said permission
+			if = {
+				limit = {
+					has_variable = has_assembly_approval_declare_war
+				}
+				remove_variable = has_assembly_approval_declare_war
+			}
+		}
+		hidden_effect = {
+			if = {
+				limit = {
+					scope:is_puppet_action ?= yes
+				}
+				scope:actor = {
+					send_interface_toast = {
+						type = event_toast_effect_neutral
+						title = declare_war_interaction_notification
+
+						left_icon = scope:puppet_or_actor
+						right_icon = scope:recipient
+
+						custom_tooltip = declare_war_interaction_notification_tooltip
+					}
+				}
+			}
 		}
 	}
-	
 	auto_accept = yes
 }

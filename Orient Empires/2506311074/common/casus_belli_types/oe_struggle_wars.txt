@@ -405,32 +405,45 @@ kingmaker_war = {
 	}
 
 	allowed_against_character = {
-		# 中原皇子
-		exists = title:h_china.holder 
+		# [T51 2026-10-25] 结算改为「胜者夺帝国」，故目标必须是帝国头衔持有者；
+		#   天子（h_china）空缺的乱世开局也允许开战（617 长歌行即属此类）。
 		scope:defender = {
-			is_close_or_extended_family_of = title:h_china.holder
+			any_held_title = {
+				tier >= tier_empire
+			}
 		}
-		title:h_china.holder = {
-			OR = {
-				AND = {
-					is_at_war = yes
-					NOT = { location = capital_province }
-					any_heir = {
-						is_landed = yes
-					}
+		OR = {
+			AND = {
+				# 中原皇子
+				exists = title:h_china.holder
+				scope:defender = {
+					is_close_or_extended_family_of = title:h_china.holder
 				}
-				any_character_war = {
+				title:h_china.holder = {
 					OR = {
-						using_cb = revolt_independence_war
-						using_cb = unite_war
+						AND = {
+							is_at_war = yes
+							NOT = { location = capital_province }
+							any_heir = {
+								is_landed = yes
+							}
+						}
+						any_character_war = {
+							OR = {
+								using_cb = revolt_independence_war
+								using_cb = unite_war
+							}
+						}
 					}
 				}
 			}
+			# 乱世无天子
+			NOT = { exists = title:h_china.holder }
 		}
 	}
 
 	target_titles = all
-	target_title_tier = kingdom
+	target_title_tier = empire
 	target_de_jure_regions_above = yes
 	ignore_effect = change_title_holder
 
@@ -444,9 +457,16 @@ kingmaker_war = {
 	#		}
 	#	}
 
+	# [T51 2026-10-25] 原为「失败者是中华皇帝 -> 失效」，与 617 长歌行冲突：
+	#   该开局 h_china 无主，e_yongliang 持有者自成独立帝国，日结首个 tick 即命中此条件，
+	#   战争宣战次日被判无效。结算已改为「胜者夺帝国」，故只在对方失去帝号时失效。
 	should_invalidate = {
-		scope:defender = {
-			is_oe_imperial_government_trigger = yes
+		NOT = {
+			scope:defender = {
+				any_held_title = {
+					tier >= tier_empire
+				}
+			}
 		}
 	}
 
@@ -504,20 +524,12 @@ kingmaker_war = {
 	on_victory_desc = {
 		triggered_desc = {
 			trigger = {
-				scope:attacker = {
-					culture = { has_cultural_pillar = heritage_chinese }
-				}
+				exists = title:h_china.holder
+				title:h_china.holder = { this != scope:attacker }
 			}
-			desc = kingmaker_victoty
+			desc = kingmaker_victory_taishanghuang
 		}
-		triggered_desc = {
-			trigger = {
-				scope:attacker = {
-					NOT = { culture = { has_cultural_pillar = heritage_chinese } }
-				}
-			}
-			desc = kingmaker_victoty
-		}
+		desc = kingmaker_victoty
 	}
 
 	on_victory = {
@@ -529,64 +541,11 @@ kingmaker_war = {
 		#EP2 accolade glory gain for winning against higher ranked enemy
 		scope:attacker = { accolade_attacker_war_end_glory_gain_high_effect = yes }
 
-		create_title_and_vassal_change = {
-			type = independency
-			save_scope_as = indpendence_change0
-			add_claim_on_loss = no
-		}
-		scope:defender = {
-			becomes_independent = {
-				change = scope:indpendence_change0
-			}
-		}
-		scope:attacker = {
-			becomes_independent = {
-				change = scope:indpendence_change0
-			}
-		}
-		resolve_title_and_vassal_change = scope:indpendence_change0
+		# [T51 2026-10-25] 结算：胜者夺帝国 -> 贤能制帝国（礼仪摄政）；败者 -> 礼仪领主；
+		#   天子尚在时，旧帝登记为胜利者帝国的礼仪太上皇
+		custom_tooltip = kingmaker_settlement_tt
+		oe_kingmaker_victory_settlement_effect = yes
 
-		scope:attacker = {
-			trigger_event = mandate.0012
-		}
-		
-		#claim_fake_chinese_emperor_effect = yes
-
-		create_title_and_vassal_change = {
-			type = swear_fealty
-			save_scope_as = change
-			add_claim_on_loss = no
-		}
-		
-		scope:defender = {
-			every_held_title = {
-				limit = {
-					tier <= tier_kingdom
-				}
-				change_title_holder = {
-					holder = scope:attacker
-					change = scope:change
-				}
-			}
-			every_vassal = {
-				limit = {
-					this != scope:attacker
-					primary_title.tier < tier_kingdom
-					NOT = {
-						primary_title.tier = tier_barony
-					}
-				}
-				change_liege = {
-					liege = scope:attacker
-					change = scope:change
-				}
-			}
-		}
-		
-		resolve_title_and_vassal_change = scope:change
-
-		
-		
 		# Prestige level progress for the attacker
 		scope:attacker = {
 			add_prestige_experience = {

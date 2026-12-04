@@ -1,0 +1,302 @@
+﻿# [T49 2026-10-25] 权臣专属傀儡类型（3 种）—— 与权臣**摄政天平档位**绑定。
+#   重要：**不占用原版 external_ruler_puppet / theological_agent_puppet 槽位**，
+#   每种各占一个独立槽位（puppet:oe_puppet_*），因此权臣可同时控制：
+#   一位皇帝 + 一位内阁成员 + 一位地方官（原版各类型互不干扰）。
+#   注意：CK3 的 puppet:X 是**单个角色**的 scope link，所以每种类型同时只能傀儡 1 人。
+#   [T71 2026-10-29] 门槛改为纯天平档位，且建立傀儡**不花费**任何资源：
+#     皇帝 swing 80 ≥ 内阁 swing 60 ≥ 地方官 swing 20（越核心越晚解锁）。
+#   actions 一律复用原版动作包装器（common/puppets/actions/puppet_actions.txt），
+#   单项是否真的可用仍由底层交互/决议自己的 is_shown / is_valid 过滤，故这里"尽量多列"是安全的。
+
+# ===== ① 傀儡皇帝：最高门槛，最全权力（含战争、外交、继承、废立）=====
+oe_puppet_emperor = {
+	color = { 0.85 0.25 0.25 1 }
+	interaction = oe_make_puppet_emperor_interaction
+
+	can_have = {
+		can_have_puppets_trigger = yes
+		is_imperial_overseer_trigger = yes
+		liege ?= { has_diarchy_active_parameter = oe_unlock_puppet_emperor }
+	}
+
+	priority = {
+		value = 30
+		if = {
+			limit = { scope:puppet = { highest_held_title_tier >= tier_hegemony } }
+			add = 10
+		}
+	}
+
+	actions = {
+		# —— 战争与外交 ——
+		puppet_action_declare_war
+		puppet_action_grant_independence
+		puppet_action_demand_tributary
+		puppet_action_cease_paying_tribute
+		puppet_action_release_tributary
+		puppet_action_give_vassal_directive
+		# —— 权位与继承 ——
+		puppet_action_claim_throne
+		puppet_action_designate_theocratic_heir
+		puppet_action_increase_theocratic_heir_candidacy
+		puppet_action_demand_church_succession
+		# —— 金钱、把柄、宝物 ——
+		puppet_action_demand_payment
+		puppet_action_fabricate_hook
+		puppet_action_blackmail
+		puppet_action_demand_artifact
+		puppet_action_start_stealing_back_artifact
+		puppet_action_return_hostage
+		puppet_action_buy_claim
+		puppet_action_dynast_claim_title
+		puppet_action_strengthen_claim
+		puppet_action_sell_claim
+		puppet_action_hire_laamp_mercenaries
+		puppet_action_evict_adventurer
+		puppet_action_ce1_ask_to_promote_legend
+		puppet_action_purchase_truce
+		puppet_action_negotiate_alliance
+		puppet_action_perk_alliance
+		# —— 人身与宫廷 ——
+		puppet_action_give_gift
+		puppet_action_expose_secret
+		puppet_action_share_known_secrets
+		puppet_action_host_honored_guest
+		puppet_action_invite_to_activity
+		puppet_action_command_murder
+		puppet_action_command_abduct
+		puppet_action_command_befriend
+		puppet_action_command_seduce
+		puppet_action_command_court
+		puppet_action_command_sway
+		puppet_action_command_learn_language
+		puppet_action_command_study_faith
+		puppet_action_imprison
+		puppet_action_release_from_prison
+		puppet_action_pay_ransom
+		puppet_action_torture
+		puppet_action_castrate
+		puppet_action_blind
+		puppet_action_systematically_maim
+		puppet_action_challenge_to_trial_by_combat
+		puppet_action_make_concubine
+		puppet_action_divorce_character
+		puppet_action_divorce_character_house_head
+		puppet_action_divorce_character_rel_head
+		puppet_action_divorce_character_dynast_request
+		puppet_action_divorce_character_dynast_request_rel_head
+		puppet_action_pardon
+		puppet_action_convert_to_religion
+		puppet_action_demand_conversion
+		puppet_action_take_vows
+		puppet_action_take_monastic_vows
+		puppet_action_send_to_holy_order
+		puppet_action_monastic_donation
+		puppet_action_lease_monastic
+		puppet_action_declaration_of_repentance
+		puppet_action_literalist_debate
+		puppet_action_sway_ruler_to_my_rite
+		puppet_action_attempt_conversion_local_ruler
+		puppet_action_inspire_conversion
+		# —— 宗教（皇帝若是宗教领袖时可用）——
+		puppet_action_temporal_condemnation
+		puppet_action_select_ghw_beneficiary
+		puppet_action_ecclesiastic_incite_holy_war
+	}
+
+	asset = {
+		icon = "gfx/interface/icons/external_ruler_puppet.dds"
+		background = "gfx/interface/illustrations/council/bg_council_chancellor.dds"
+	}
+
+	animation = {
+		reference = "chancellor"
+	}
+}
+
+# ===== ② 傀儡内阁成员：宰相 / 枢密使 / 御史大夫 / 六部尚书 =====
+oe_puppet_minister = {
+	color = { 0.25 0.45 0.85 1 }
+	interaction = oe_make_puppet_minister_interaction
+
+	can_have = {
+		can_have_puppets_trigger = yes
+		is_imperial_overseer_trigger = yes
+		liege ?= { has_diarchy_active_parameter = oe_unlock_puppet_minister }
+	}
+
+	priority = {
+		value = 20
+		if = {
+			limit = { scope:puppet = { has_title = title:e_minister_chancellor } }
+			add = 15
+		}
+	}
+
+	actions = {
+		# 内阁能做的事：调度封臣、操纵人事与财政、构陷与逼婚，但**不能**代皇帝宣战或割地
+		puppet_action_give_vassal_directive
+		puppet_action_demand_payment
+		puppet_action_fabricate_hook
+		puppet_action_blackmail
+		puppet_action_demand_artifact
+		puppet_action_start_stealing_back_artifact
+		puppet_action_return_hostage
+		puppet_action_buy_claim
+		puppet_action_dynast_claim_title
+		puppet_action_strengthen_claim
+		puppet_action_sell_claim
+		puppet_action_hire_laamp_mercenaries
+		puppet_action_evict_adventurer
+		puppet_action_ce1_ask_to_promote_legend
+		puppet_action_purchase_truce
+		puppet_action_negotiate_alliance
+		puppet_action_perk_alliance
+		puppet_action_claim_throne
+		puppet_action_give_gift
+		puppet_action_expose_secret
+		puppet_action_share_known_secrets
+		puppet_action_host_honored_guest
+		puppet_action_invite_to_activity
+		puppet_action_command_murder
+		puppet_action_command_abduct
+		puppet_action_command_befriend
+		puppet_action_command_seduce
+		puppet_action_command_court
+		puppet_action_command_sway
+		puppet_action_command_learn_language
+		puppet_action_command_study_faith
+		puppet_action_imprison
+		puppet_action_release_from_prison
+		puppet_action_pay_ransom
+		puppet_action_torture
+		puppet_action_castrate
+		puppet_action_blind
+		puppet_action_systematically_maim
+		puppet_action_challenge_to_trial_by_combat
+		puppet_action_make_concubine
+		puppet_action_divorce_character
+		puppet_action_divorce_character_house_head
+		puppet_action_divorce_character_rel_head
+		puppet_action_divorce_character_dynast_request
+		puppet_action_divorce_character_dynast_request_rel_head
+		puppet_action_pardon
+		puppet_action_convert_to_religion
+		puppet_action_demand_conversion
+		puppet_action_take_vows
+		puppet_action_take_monastic_vows
+		puppet_action_send_to_holy_order
+		puppet_action_monastic_donation
+		puppet_action_lease_monastic
+		puppet_action_declaration_of_repentance
+		puppet_action_literalist_debate
+		puppet_action_sway_ruler_to_my_rite
+		puppet_action_attempt_conversion_local_ruler
+		puppet_action_inspire_conversion
+	}
+
+	asset = {
+		icon = "gfx/interface/icons/external_ruler_puppet.dds"
+		background = "gfx/interface/illustrations/council/bg_council_bishop.dds"
+	}
+
+	animation = {
+		reference = "chancellor"
+	}
+}
+
+# ===== ③ 傀儡地方官：皇帝的有地封臣 =====
+oe_puppet_local_official = {
+	color = { 0.30 0.65 0.35 1 }
+	interaction = oe_make_puppet_local_official_interaction
+
+	can_have = {
+		can_have_puppets_trigger = yes
+		is_imperial_overseer_trigger = yes
+		liege ?= { has_diarchy_active_parameter = oe_unlock_puppet_local_official }
+	}
+
+	priority = {
+		value = 10
+		if = {
+			limit = { scope:puppet = { highest_held_title_tier >= tier_duchy } }
+			add = 5
+		}
+	}
+
+	actions = {
+		# 地方官的战场与税赋
+		puppet_action_declare_war
+		puppet_action_demand_tributary
+		puppet_action_cease_paying_tribute
+		puppet_action_release_tributary
+		puppet_action_give_vassal_directive
+		puppet_action_grant_independence
+		puppet_action_claim_throne
+		puppet_action_demand_payment
+		puppet_action_fabricate_hook
+		puppet_action_blackmail
+		puppet_action_demand_artifact
+		puppet_action_start_stealing_back_artifact
+		puppet_action_return_hostage
+		puppet_action_buy_claim
+		puppet_action_dynast_claim_title
+		puppet_action_strengthen_claim
+		puppet_action_sell_claim
+		puppet_action_hire_laamp_mercenaries
+		puppet_action_evict_adventurer
+		puppet_action_ce1_ask_to_promote_legend
+		puppet_action_purchase_truce
+		puppet_action_negotiate_alliance
+		puppet_action_perk_alliance
+		puppet_action_give_gift
+		puppet_action_expose_secret
+		puppet_action_share_known_secrets
+		puppet_action_host_honored_guest
+		puppet_action_invite_to_activity
+		puppet_action_command_murder
+		puppet_action_command_abduct
+		puppet_action_command_befriend
+		puppet_action_command_seduce
+		puppet_action_command_court
+		puppet_action_command_sway
+		puppet_action_command_learn_language
+		puppet_action_command_study_faith
+		puppet_action_imprison
+		puppet_action_release_from_prison
+		puppet_action_pay_ransom
+		puppet_action_torture
+		puppet_action_castrate
+		puppet_action_blind
+		puppet_action_systematically_maim
+		puppet_action_challenge_to_trial_by_combat
+		puppet_action_make_concubine
+		puppet_action_divorce_character
+		puppet_action_divorce_character_house_head
+		puppet_action_divorce_character_rel_head
+		puppet_action_divorce_character_dynast_request
+		puppet_action_divorce_character_dynast_request_rel_head
+		puppet_action_pardon
+		puppet_action_convert_to_religion
+		puppet_action_demand_conversion
+		puppet_action_take_vows
+		puppet_action_take_monastic_vows
+		puppet_action_send_to_holy_order
+		puppet_action_monastic_donation
+		puppet_action_lease_monastic
+		puppet_action_declaration_of_repentance
+		puppet_action_literalist_debate
+		puppet_action_sway_ruler_to_my_rite
+		puppet_action_attempt_conversion_local_ruler
+		puppet_action_inspire_conversion
+	}
+
+	asset = {
+		icon = "gfx/interface/icons/external_ruler_puppet.dds"
+		background = "gfx/interface/illustrations/council/bg_council_chaplain.dds"
+	}
+
+	animation = {
+		reference = "chancellor"
+	}
+}

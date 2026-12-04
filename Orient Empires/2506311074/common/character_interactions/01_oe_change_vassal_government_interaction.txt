@@ -12,7 +12,7 @@ change_vassal_legion_interaction = {
 	is_shown = {
 		NOT = { scope:actor = scope:recipient }
 		scope:actor = {
-			government_use_bureaucracy_trigger = yes
+			government_has_flag = government_uses_celestial_bureaucracy
 			OR = {
 				highest_held_title_tier >= tier_kingdom
 				is_independent_ruler = yes
@@ -36,6 +36,14 @@ change_vassal_legion_interaction = {
 						target = scope:actor
 					}
 					change_government = stratocratic_government
+					if = {
+						limit = { liege = { government_has_flag = government_is_stratocratic } }
+						add_realm_law_skip_effects = legion_military_appointment_succession_law
+					}
+					else = {
+						add_realm_law_skip_effects = legion_succession_law
+					}
+
 				}
 			}
 		}
@@ -57,7 +65,7 @@ change_vassal_legion_interaction = {
 			}
 		}
 	}
-	#cooldown_against_recipient = { years = 2 } 
+	cooldown_against_recipient = { years = 2 }
 	ai_accept = {
 		base = 50
 		modifier = {
@@ -108,7 +116,11 @@ change_vassal_legion_interaction = {
 		modifier = {
 			add = 20
 			scope:actor = {
-				government_use_bureaucracy_trigger = yes
+				OR = {
+					government_has_flag = government_uses_celestial_bureaucracy
+					government_has_flag = government_has_merit
+					government_has_flag = government_has_county_tier_noble_families
+				}
 			}
 			desc = LIEGE_IS_IMPERIAL_REASON
 		}
@@ -178,7 +190,7 @@ change_vassal_bureau_interaction = {
 		NOT = { scope:actor = scope:recipient }
 		scope:actor = {
 			#culture = { has_cultural_pillar = heritage_chinese }	
-			government_use_bureaucracy_trigger = yes
+			government_has_flag = government_uses_celestial_bureaucracy
 			NOT = { is_legion_government_trigger = yes }
 			OR = {
 				highest_held_title_tier >= tier_kingdom
@@ -191,7 +203,7 @@ change_vassal_bureau_interaction = {
 		scope:recipient = {
 			holds_landed_title = yes
 			is_vassal_of = scope:actor
-			government_use_bureaucracy_trigger = yes
+			government_has_flag = government_uses_celestial_bureaucracy
 			is_legion_government_trigger = yes
 		}
 	}
@@ -211,24 +223,6 @@ change_vassal_bureau_interaction = {
 				}
 			}
 		}
-		scope:recipient = {
-			if = {
-				limit = { primary_title.tier = tier_kingdom }
-				primary_title = { save_scope_as = title }
-				if = {
-					limit = {
-						game_start_date > 975.1.1
-					}
-					set_song_administrative_kingdom_effect = yes
-				}
-				else_if = {
-					limit = {
-						game_start_date < 800.1.1
-					}
-					set_tang_administrative_kingdom_effect = yes
-				}
-			}
-		}
 	}
 	on_decline = {
 		scope:actor = {
@@ -243,7 +237,7 @@ change_vassal_bureau_interaction = {
 			}
 		}
 	}
-	#cooldown_against_recipient = { years = 1 } 
+	cooldown_against_recipient = { years = 1 }
 	ai_accept = {
 		base = 0
 		opinion_modifier = {
@@ -418,7 +412,11 @@ change_vassal_bureau_interaction = {
 		modifier = {
 			add = -20
 			scope:actor = {
-				government_use_bureaucracy_trigger = yes
+				OR = {
+					government_has_flag = government_uses_celestial_bureaucracy
+					government_has_flag = government_has_merit
+					government_has_flag = government_has_county_tier_noble_families
+				}
 			}
 			desc = LIEGE_IS_IMPERIAL_REASON
 		}
@@ -484,7 +482,7 @@ change_vassal_official_succession = {
 		NOT = { scope:actor = scope:recipient }
 		scope:actor = {
 			#culture = { has_cultural_pillar = heritage_chinese }
-			government_use_bureaucracy_trigger = yes
+			government_has_flag = government_uses_celestial_bureaucracy
 			OR = {
 				highest_held_title_tier >= tier_kingdom
 				is_legion_government_trigger = yes
@@ -497,16 +495,25 @@ change_vassal_official_succession = {
 		scope:recipient = {
 			holds_landed_title = yes
 			is_vassal_of = scope:actor
-			OR = {
-				government_use_bureaucracy_trigger = no
-				AND = {
-					government_use_bureaucracy_trigger = yes
-					NOR = {
-						has_realm_law_flag = appointment_type_succession
-						has_realm_law_flag = celestial_bureaucrat
-					}
-					#can_have_official_succession_law_trigger = yes
-				}
+			# [T53-BUGFIX 2026-10-25] 流官制只对能真正持有流官/任命继承法的封臣展示：
+			#   旧写法首个 OR 分支把非天朝官僚系政体（部落/封建/游牧/土著）也放进来，
+			#   但 oe_ensure_official_succession_law_effect 对它们为空操作
+			#   （official_succession_law.can_have 要求 government_uses_celestial_bureaucracy）
+			#   ⇒ 对部落制封臣点击后没有任何效果。现在直接挡在 is_shown 之外。
+			government_has_flag = government_uses_celestial_bureaucracy
+			NOR = {
+				has_realm_law_flag = appointment_type_succession
+				has_realm_law_flag = celestial_bureaucrat
+			}
+			# 对齐 can_have_official_succession_law_trigger 的其余前置，避免「能点但无效」
+			NOT = { primary_title = { has_variable = titular_title } }
+			NOT = { has_title = title:k_chrysanthemum_throne }
+			trigger_if = {
+				limit = { government_has_mechanic = administrative }
+				highest_held_title_tier <= tier_kingdom
+			}
+			trigger_else = {
+				highest_held_title_tier <= tier_duchy
 			}
 		}
 	}
@@ -519,9 +526,6 @@ change_vassal_official_succession = {
 						culture = { has_innovation = innovation_court_officials }
 					}
 					highest_held_title_tier = tier_kingdom
-					NOT = {
-						vassal_contract_has_flag = imperial_royal_1
-					}
 				}
 			}
 		}
@@ -544,7 +548,7 @@ change_vassal_official_succession = {
 						}
 					}
 					#change_to_celes_government_effect = yes
-					add_realm_law_skip_effects = official_succession_law
+					oe_ensure_official_succession_law_effect = yes
 				}
 			}
 		}
@@ -563,7 +567,7 @@ change_vassal_official_succession = {
 			}
 		}
 	}
-	#cooldown_against_recipient = { years = 1 } #未知的集中报错 缺少域
+	cooldown_against_recipient = { years = 1 }
 	ai_accept = {
 		base = -20
 		opinion_modifier = {
@@ -749,7 +753,11 @@ change_vassal_official_succession = {
 		modifier = {
 			add = -20
 			scope:actor = {
-				government_use_bureaucracy_trigger = yes
+				OR = {
+					government_has_flag = government_uses_celestial_bureaucracy
+					government_has_flag = government_has_merit
+					government_has_flag = government_has_county_tier_noble_families
+				}
 			}
 			desc = LIEGE_IS_IMPERIAL_REASON
 		}
@@ -800,6 +808,152 @@ change_vassal_official_succession = {
 	extra_icon = "gfx/interface/icons/character_interactions/hook_icon.dds"
 	send_options_exclusive = no
 }
+
+#册封藩王（封建制 -> 天朝制·藩·世袭）
+change_vassal_celestial_interaction = {
+	category = interaction_category_vassal
+	desc = change_vassal_celestial_interaction_desc
+	icon = icon_vassal
+	use_diplomatic_range = yes
+	common_interaction = no
+	interface_priority = 100
+	can_send_despite_rejection = yes
+	ai_maybe = yes
+	is_shown = {
+		NOT = { scope:actor = scope:recipient }
+		scope:actor = {
+			government_has_flag = government_uses_celestial_bureaucracy
+			# 世袭契约(heir_succession_rights)的 is_shown 要求「领主 = 最高领主」，否则授了也不显示
+			top_liege = this
+			OR = {
+				highest_held_title_tier >= tier_kingdom
+				is_independent_ruler = yes
+			}
+		}
+		scope:recipient = {
+			holds_landed_title = yes
+			is_vassal_of = scope:actor
+			government_has_flag = government_is_feudal
+		}
+	}
+	is_valid = {
+	}
+	on_accept = {
+		scope:actor = {
+			trigger_event = change_vassal_celestial_interaction.01
+			show_as_tooltip = {
+				scope:recipient = {
+					add_opinion = {
+						modifier = let_me_become_celestial_opinion
+						target = scope:actor
+					}
+					change_to_celes_government_effect = yes
+					if = {
+						limit = { government_has_flag = government_is_celestial }
+						# 藩 = celestial_provinces 第 6 档 celestial_province_principality（索引 5）
+						vassal_contract_set_obligation_level = {
+							type = celestial_provinces
+							level = 5
+						}
+					}
+					if = {
+						limit = { exists = vassal_contract_obligation_level:heir_succession_rights }
+						# 世袭罔替 = heir_succession_rights 第 2 档 heir_succession_rights_unlock（索引 1）
+						vassal_contract_set_obligation_level = {
+							type = heir_succession_rights
+							level = 1
+						}
+					}
+				}
+			}
+		}
+	}
+	on_decline = {
+		scope:actor = {
+			trigger_event = change_vassal_celestial_interaction.02
+			show_as_tooltip = {
+				add_opinion = {
+					modifier = rejected_my_order_opinion
+					target = scope:recipient
+				}
+				scope:recipient = {
+					add_opinion = {
+						modifier = let_me_become_celestial_opinion
+						target = scope:actor
+					}
+				}
+			}
+		}
+	}
+	cooldown_against_recipient = { years = 2 }
+	ai_accept = {
+		base = 30
+		modifier = {
+			add = 20
+			trigger_if = {
+				limit = {
+					scope:recipient.dynasty ?= {
+						any_dynasty_member = {
+							count >= 10
+							is_alive = yes
+						}
+					}
+				}
+				always = yes
+			}
+			desc = TEN_ALIVE_DYNASTY_MEMBER
+		}
+		opinion_modifier = {
+			who = scope:recipient
+			opinion_target = scope:actor
+			multiplier = 1.0
+			desc = AI_OPINION_REASON
+		}
+		modifier = {
+			scope:hook = yes
+			add = 30
+			desc = SCHEME_WEAK_HOOK_USED
+		}
+		modifier = {
+			add = -30
+			scope:recipient = {
+				is_powerful_vassal = yes
+			}
+			desc = VASSAL_IS_POWERFUL
+		}
+	}
+	ai_will_do = {
+		base = 30
+	}
+	auto_accept = {
+		OR = {
+			scope:recipient = {
+				is_imprisoned_by = scope:actor
+			}
+			custom_description = {
+				text = "spending_hook"
+				subject = scope:actor
+				object = scope:recipient
+				scope:hook = yes
+				scope:actor = { has_strong_hook = scope:recipient }
+			}
+		}
+	}
+	send_option = {
+		is_valid = {
+			scope:actor = {
+				has_usable_hook = scope:recipient
+			}
+		}
+		flag = hook
+		localization = SCHEME_HOOK
+	}
+	should_use_extra_icon = {
+		scope:actor = { has_usable_hook = scope:recipient }
+	}
+	extra_icon = "gfx/interface/icons/character_interactions/hook_icon.dds"
+	send_options_exclusive = no
+}
 #准许世袭制
 change_vassal_heir_succession = {
 	category = interaction_category_vassal
@@ -812,7 +966,7 @@ change_vassal_heir_succession = {
 	is_shown = {
 		NOT = { scope:actor = scope:recipient }
 		scope:actor = {
-			government_use_bureaucracy_trigger = yes
+			government_has_flag = government_uses_celestial_bureaucracy
 			OR = {
 				highest_held_title_tier >= tier_kingdom
 				is_independent_ruler = yes
@@ -821,7 +975,16 @@ change_vassal_heir_succession = {
 		scope:recipient = {
 			holds_landed_title = yes
 			is_vassal_of = scope:actor
-			has_realm_law_flag = appointment_type_succession
+			# [T53-CHAIN 2026-10-25] 「转为封建制」入口扩展：
+			#   ① 原版天朝任命制官员（appointment_type_succession）
+			#   ② mod 线流官（official_succession_law，flag = celestial_bureaucrat）
+			#   ③ 部落制封臣（新增：封建化链路第一步 部落 -> 封建）
+			OR = {
+				has_realm_law_flag = appointment_type_succession
+				has_realm_law_flag = celestial_bureaucrat
+				government_has_flag = government_is_tribal
+			}
+			NOT = { government_has_flag = government_is_feudal }
 		}
 	}
 	is_valid = {
@@ -832,13 +995,10 @@ change_vassal_heir_succession = {
 			trigger_event = change_vassal_heir_succession.01
 			show_as_tooltip = {
 				scope:recipient = {
-					change_government = stratocratic_government
-
-					vassal_contract_set_obligation_level = {
-						type = heir_succession_rights
-						level = 1
-					}
-					add_realm_law_skip_effects = legion_succession_law
+					change_government = feudal_government
+					# [T53-C1 2026-10-25] 封建头衔本就按封建继承法世袭；原先在此同授
+					# heir_succession_rights，但政体已切到 feudal（feudal_vassal 契约组无该义务）
+					# ⇒ 恒为空操作且与提示不符，已移除。
 				}
 			}
 		}
@@ -848,7 +1008,7 @@ change_vassal_heir_succession = {
 			trigger_event = change_vassal_heir_succession.02
 		}
 	}
-	#cooldown_against_recipient = { years = 2 } 
+	cooldown_against_recipient = { years = 2 }
 	ai_accept = {
 		base = 50
 		modifier = {
@@ -899,7 +1059,11 @@ change_vassal_heir_succession = {
 		modifier = {
 			add = 20
 			scope:actor = {
-				government_use_bureaucracy_trigger = yes
+				OR = {
+					government_has_flag = government_uses_celestial_bureaucracy
+					government_has_flag = government_has_merit
+					government_has_flag = government_has_county_tier_noble_families
+				}
 			}
 			desc = LIEGE_IS_IMPERIAL_REASON
 		}

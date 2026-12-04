@@ -6,7 +6,7 @@ oe_grant_minister_title_effect = {
 				has_title = title:$MINISTER_TITLE$
 			}
 		}
-		save_temporany_scope_as = holder
+		save_temporary_scope_as = holder
 		create_title_and_vassal_change = {
 			type = appointment
 			save_scope_as = change
@@ -17,7 +17,20 @@ oe_grant_minister_title_effect = {
 				holder = scope:holder
 				change = scope:change
 			}
-
+			# [T85 2026-11-10] 补任命继承法（新建/复活的 e 头衔原先只有历史文件里 867 年那次带法）
+			if = {
+				limit = {
+					NOT = { has_title_law = celestial_ministry_appointment_succession_law }
+					NOT = { has_title_law = celestial_grand_marshal_appointment_succession_law }
+				}
+				if = {
+					limit = { this = title:e_minister_grand_marshal }
+					add_title_law = celestial_grand_marshal_appointment_succession_law
+				}
+				else = {
+					add_title_law = celestial_ministry_appointment_succession_law
+				}
+			}
 		}
 		resolve_title_and_vassal_change = scope:change
 	}
@@ -40,6 +53,9 @@ oe_got_council_position_effect = {
 	#}
 }
 
+# [STREAM-FUSION 2026-09-29] 年度官资增长 -> 给 merit(每结算周期 +minor_merit_gain)
+# [ROUND-F 2026-09-29] 同时恢复随机 track 经验(与 merit 并行):
+#   新入仕(无特质) 随机一条 track +5~20; 已在任 +3~5
 bureaucrat_add_random_trait_xp_effect = {
 	if = {
 		limit = {
@@ -49,71 +65,26 @@ bureaucrat_add_random_trait_xp_effect = {
 			limit = { NOT = { has_trait = lifestyle_bureaucrat } }
 			add_trait = lifestyle_bureaucrat
 			random_list = {
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = scholastics
-						value = { 5 20 } 
-					}
-				}
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = accomplishments
-						value = { 5 20 } 
-					}
-				}
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = seniority
-						value = { 5 20 } 
-					}
-				}
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = sociability
-						value = { 5 20 } 
-					}
-				}
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = scholastics MIN = 5 MAX = 20 } }
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = accomplishments MIN = 5 MAX = 20 } }
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = seniority MIN = 5 MAX = 20 } }
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = sociability MIN = 5 MAX = 20 } }
 			}
 		}
 		else = {
 			random_list = {
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = scholastics
-						value = { 3 5 }
-					}
-				}
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = accomplishments
-						value = { 3 5 }
-					}
-				}
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = seniority
-						value = { 3 5 }
-					}
-				}
-				10 = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = sociability
-						value = { 3 5 }
-					}
-				}
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = scholastics MIN = 3 MAX = 5 } }
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = accomplishments MIN = 3 MAX = 5 } }
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = seniority MIN = 3 MAX = 5 } }
+				1 = { oe_bureaucrat_trait_xp_range_effect = { TRACK = sociability MIN = 3 MAX = 5 } }
 			}
 		}
+		oe_merit_gain_effect = { VALUE = minor_merit_gain }
 	}
 }
 
+# [STREAM-FUSION 2026-09-29] 已弃用（无调用方）：参数化 track 经验加成属旧官资体系。
+#   需要按数值给官资时请改用: oe_merit_gain_effect = { VALUE = ... }
 bureaucrat_add_number_trait_xp_effect = {
 	if = {
 		limit = { NOT = { has_trait = lifestyle_bureaucrat } }

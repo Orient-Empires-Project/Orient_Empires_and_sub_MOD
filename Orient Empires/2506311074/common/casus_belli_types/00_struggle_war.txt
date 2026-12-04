@@ -2,7 +2,7 @@
 	group = struggle
 	icon = struggle
 	combine_into_one = yes
-	interface_priority = 111
+	interface_priority = 79
 	should_show_war_goal_subview = yes
 	mutually_exclusive_titles = {
 		scope:attacker = {
@@ -12,17 +12,14 @@
 			}
 		}
 	}
-	
 	allowed_for_character = {
 		NOT = {
 			government_has_flag = government_is_landless_adventurer
 		}
 	}
-	
 	attacker_score_from_occupation_scale = 150
 	attacker_score_from_battles_scale = 150
 	defender_score_from_battles_scale = 150
-
 	allowed_against_character = {
 		OR = {
 			# Keep the CB if your house completed the Hostility ending
@@ -49,52 +46,29 @@
 
 		NOT = { scope:attacker = { any_liege_or_above = { this = scope:defender } } }
 	}
-	
 	target_titles = all
 	target_title_tier = county
 	ignore_effect = change_title_holder
 	defender_ticking_warscore = 0.125
 	attacker_ticking_warscore = 0.125
-
-	defender_score_from_battles_scale = 150
-	attacker_score_from_battles_scale = 150
-
 	ai_only_against_neighbors = yes
-	#ai_can_target_all_titles = { always = yes }
 	ai_score_mult = {
 		value = struggle_conquest_ai_score_value
 
 		add = frankokratia_leader_protection_value #Set back to 0. Declaring war on the frankokratia leader can really ruin the whole thing
 	}
-
 	valid_to_start = {
 		scope:target = {
 			is_landless_type_title = no
 			valid_struggle_cb_target_trigger = { CHARACTER = scope:attacker }
 		}
 	}
-
 	should_invalidate = {
-		NOT = {
-			any_in_list = {
-				list = target_titles
-				any_in_de_jure_hierarchy = {
-					tier >= tier_county
-					holder ?= {
-						OR = {
-							this = scope:defender
-							target_is_liege_or_above = scope:defender
-						}
-					}
-				}
-			}
-		}
+		war_should_invalidate_defender_lost_target_lands_trigger = yes
 	}
-
 	on_invalidated_desc = msg_county_conquest_war_invalidated_message
 	on_invalidated = {
 	}
-
 	cost = {
 		# Charge piety against same-faith opponents.
 		piety = {
@@ -123,9 +97,7 @@
 			multiply = common_cb_prestige_cost_multiplier_sans_struggles
 		}
 	}
-
 	on_declaration = { on_declared_war = yes }
-
 	on_victory_desc = {
 		first_valid = {
 			# We play a different version for OPMs...
@@ -150,7 +122,6 @@
 			desc = county_struggle_cb_victory_desc
 		}
 	}
-
 	on_victory = {
 		scope:attacker = { show_pow_release_message_effect = yes }
 
@@ -169,7 +140,9 @@
 			list = target_titles
 			custom_tooltip = CONQUEST_CB_TITLE
 
-			struggle_cb_title_transfer = yes
+			conquest_cb_title_transfer = {
+				RELIGIOUS_WAR = no
+			}
 		}
 		every_in_list = {
 			list = vassals_taken
@@ -218,7 +191,6 @@
 		#Mandalas gain or lose piety/devotion depending on Decree
 		mandala_war_victory_effects = yes
 	}
-
 	on_white_peace_desc = {
 		first_valid = {
 			triggered_desc = {
@@ -230,19 +202,14 @@
 			desc = county_struggle_cb_white_peace_desc
 		}
 	}
-
 	on_white_peace = {
-		scope:attacker = { show_pow_release_message_effect = yes }
+		on_white_peace_effect = yes
 		# Prestige loss for the attacker
 		scope:attacker = {
 			add_prestige = {
 				value = minor_prestige_value
 				multiply = -1.0
 			}
-			stress_impact = {
- 				ambitious = medium_stress_impact_gain
- 				arrogant = medium_stress_impact_gain
- 			}
 		}
 		# Allies on both sides get full prestige value for helping in the war, based on their war participation.
 		modify_allies_of_participants_fame_values = {
@@ -252,15 +219,7 @@
 			WINNER_ALLY_FAME_SCALE = 1
 			LOSER_ALLY_FAME_SCALE = 1
 		}
-		scope:defender = {
-			stress_impact = { arrogant = medium_stress_impact_gain }
-		}
-		add_truce_white_peace_effect = yes
-
-		# EP3: note gold gained from military assistance/join war contracts and their war contribution threshold
-		laamp_as_mercenary_payout_tooltip_effect = yes
 	}
-
 	on_defeat_desc = {
 		first_valid = {
 			triggered_desc = {
@@ -281,15 +240,10 @@
 			desc = county_struggle_cb_defeat_desc
 		}
 	}
-
 	on_defeat = {
-		scope:attacker = { show_pow_release_message_effect = yes }
-		
-		# Legitimacy
-		add_legitimacy_attacker_defeat_effect = yes
+		on_defeat_aggressive_war_effect = yes
 
-		scope:defender = { 
-			mandala_peacemaker_perk_serenity_effect = yes
+		scope:defender = {
 			#EP2 accolade glory gain for winning against higher ranked enemy
 			accolade_defender_war_end_glory_gain_high_effect = yes
 			# Prestige for Defender
@@ -297,7 +251,7 @@
 				PRESTIGE_VALUE = medium_prestige_value
 			}
 		}
-		
+
 		# Prestige loss for the attacker
 		scope:attacker = {
 			pay_short_term_gold_reparations_effect = {
@@ -316,35 +270,17 @@
 			WINNER_ALLY_FAME_SCALE = 1
 			LOSER_ALLY_FAME_SCALE = 1
 		}
-		add_truce_attacker_defeat_effect = yes
-		scope:attacker = { save_temporary_scope_as = loser }
-		on_lost_aggression_war_discontent_loss = yes
-
-		# EP3: note gold gained from military assistance/join war contracts and their war contribution threshold
-		laamp_as_mercenary_payout_tooltip_effect = yes
-
-		#Mandalas gain or lose piety/devotion depending on Decree
-		mandala_war_defeat_effects = yes
 	}
-
 	transfer_behavior = transfer
-
 	on_primary_attacker_death = inherit
 	on_primary_defender_death = inherit
-
 	attacker_allies_inherit = yes
 	defender_allies_inherit = yes
-
 	war_name = "STRUGGLE_WAR_NAME"
 	war_name_base = "STRUGGLE_WAR_NAME_BASE"
 	cb_name = "STRUGGLE_COUNTY_CB_NAME"
-
-	interface_priority = 79
-
 	use_de_jure_wargoal_only = yes
-
 	attacker_wargoal_percentage = 0.8
-	
 	max_defender_score_from_occupation = 150
 	max_attacker_score_from_occupation = 150
 }

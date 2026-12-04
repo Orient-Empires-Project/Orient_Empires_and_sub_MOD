@@ -1,0 +1,83 @@
+﻿# [ROUND-F3 2026-09-30] 乱世(无 h_china)开局兜底
+#   原版 game_start.txt 中若干部初始化只在 h_china 存在时执行;
+#   mod 有多个无 h_china 的乱世开局(907/925/936/947/956/975), 会缺失这些初始化, 在此补齐。
+#   仅在「无 h_china 持有者」时运行; 统一王朝时完全不动(仍由 vanilla 负责)。
+
+oe_hchina_absent_setup_on_action = {
+	effect = {
+		if = {
+			limit = {
+				has_tgp_dlc_trigger = yes
+				NOT = { exists = title:h_china.holder }
+			}
+			# ① 乱世诸帝(中华六分区帝国头衔持有者):
+			#    合法性 / ruler-designer 归一 / 中华式 diarchy / 教汉语 / 教育轨道切换
+			#    (vanilla L2477 / L7032 / L7168 / L7805 的 h_china 专属块)
+			title:e_zhongyuan.holder ?= { oe_luan_hegemon_setup_effect = yes }
+			title:e_liangyi.holder ?= { oe_luan_hegemon_setup_effect = yes }
+			title:e_jingyang.holder ?= { oe_luan_hegemon_setup_effect = yes }
+			title:e_yongliang.holder ?= { oe_luan_hegemon_setup_effect = yes }
+			title:e_lingnan.holder ?= { oe_luan_hegemon_setup_effect = yes }
+			title:e_andong.holder ?= { oe_luan_hegemon_setup_effect = yes }
+			# ② 非中华文化 merit 政体的科举标记兜底(仿 vanilla L4340 块; 中华文化者由 oe_merit_on_action 处理)
+			every_ruler = {
+				limit = {
+					government_has_flag = government_has_merit
+					NOR = {
+						culture = { has_cultural_pillar = heritage_chinese }
+						AND = {
+							has_council_position = councillor_court_chaplain
+							NOT = { has_title = title:e_minister_of_rites }
+						}
+						has_trait = devoted
+					}
+					is_faith_dominant_gender = yes
+				}
+				if = {
+					limit = { government_has_flag = government_is_celestial }
+					hidden_effect = { assign_completed_exams_based_on_merit_effect = yes }
+				}
+				else = {
+					hidden_effect = { meritocratic_assign_completed_exams_based_on_merit_effect = yes }
+				}
+			}
+			# ③ elder/disciple 师承名单(仿 vanilla L4365 生产 + L4442 配对)
+			every_ruler = {
+				limit = { government_allows = merit }
+				if = {
+					limit = {
+						top_liege = this
+						merit_level >= merit_level_expected_kingdom_value
+					}
+					add_to_list = elders
+				}
+				else_if = {
+					limit = { merit_level >= merit_level_expected_duchy_value }
+					add_to_list = elders
+				}
+				else = {
+					add_to_list = disciple
+				}
+			}
+			every_in_list = {
+				list = disciple
+				save_scope_as = disciple
+				random_in_list = {
+					list = elders
+					limit = {
+						top_liege = scope:disciple.top_liege
+						eligible_for_elder_trigger = { DISCIPLE = scope:disciple }
+					}
+					save_scope_as = elder
+				}
+				if = {
+					limit = { exists = scope:elder  this != scope:elder } # [T41] 不可与自己建立关系
+					random = {
+						chance = 65
+						set_relation_elder = scope:elder
+					}
+				}
+			}
+		}
+	}
+}

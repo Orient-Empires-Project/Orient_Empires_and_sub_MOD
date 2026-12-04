@@ -1,0 +1,96 @@
+﻿# [ROUND-F3 2026-09-30] 乱世(无 h_china)开局兜底
+#   原版 game_start.txt 中若干部初始化只在 h_china 存在时执行;
+#   mod 有多个无 h_china 的乱世开局(907/925/936/947/956/975), 会缺失这些初始化, 在此补齐。
+#   仅在「无 h_china 持有者」时运行; 统一王朝时完全不动(仍由 vanilla 负责)。
+
+# 乱世诸帝初始化(仿 vanilla game_start 的 h_china 专属块)
+# 调用语境: 乱世某"皇帝"(中华六分区帝国头衔持有者)角色 scope
+oe_luan_hegemon_setup_effect = {
+	# (vanilla L2477) 天命体系额外合法性: 稳定阶段 +4500, 否则 +3000
+	if = {
+		limit = {
+			situation:dynastic_cycle ?= {
+				OR = {
+					situation_current_phase = situation_dynastic_cycle_phase_stability_expansion
+					situation_current_phase = situation_dynastic_cycle_phase_stability_advancement
+				}
+			}
+		}
+		add_legitimacy = 4500
+	}
+	else = {
+		add_legitimacy = 3000
+	}
+	# (vanilla L7032) ruler designer 归一
+	if = {
+		limit = { is_from_ruler_designer = yes }
+		if = {
+			limit = { legitimacy < legitimacy_level_3 }
+			add_legitimacy = {
+				value = legitimacy_level_3
+				add = 100
+				subtract = legitimacy
+			}
+		}
+		if = {
+			limit = { has_royal_court = yes }
+			set_current_court_grandeur = court_grandeur_minimum_expected
+		}
+		add_prestige = 1000
+		add_piety = 500
+		change_influence = 1000
+		dynasty ?= { add_dynasty_prestige = 500 }
+	}
+	# (vanilla L7032) 中华式宰相 diarchy; 已有 diarchy 时 try_ 自动跳过
+	#try_start_diarchy = grand_secretariat
+	# (vanilla L7168) 教汉语: 其朝贡国 + 世族
+	every_tributary = {
+		tgp_learn_chinese_effect_game_start = yes
+		every_noble_family = {
+			holder ?= {
+				tgp_learn_chinese_effect_game_start = yes
+				house = {
+					every_house_member = {
+						tgp_learn_chinese_effect_game_start = yes
+					}
+				}
+			}
+		}
+	}
+	# (vanilla L7848) 教育轨道切换: 文职 -> 管理教育, 武职 -> 军事教育
+	every_vassal_or_below = {
+		limit = {
+			is_ai = yes
+			OR = {
+				is_governor = yes
+				tgp_is_any_minister = yes
+			}
+			trigger_if = {
+				limit = { has_trait_with_flag = civilian_province }
+				OR = {
+					vassal_contract_has_flag = celestial_military_appointment
+					vassal_contract_has_flag = meritocratic_military_appointment
+				}
+			}
+			trigger_else = {
+				OR = {
+					vassal_contract_has_flag = celestial_civil_appointment
+					vassal_contract_has_flag = meritocratic_civil_appointment
+				}
+			}
+		}
+		if = {
+			limit = { has_trait_with_flag = civilian_province }
+			set_variable = {
+				name = appointment_trait_override
+				value = trait:education_martial_1
+			}
+		}
+		else = {
+			set_variable = {
+				name = appointment_trait_override
+				value = trait:education_stewardship_1
+			}
+		}
+	}
+}

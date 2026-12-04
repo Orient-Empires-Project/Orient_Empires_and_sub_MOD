@@ -1,0 +1,183 @@
+﻿# [T73 2026-10-30 / 重排 2026-10-31] 权臣复位守卫（覆盖原版 on_diarch_change 的整块）。
+#   用户要求：不做整文件覆盖，文件名用 oe_override_，只复制 on_diarch_change。
+#   注意：引擎会把本块与原版 common/on_action/diarchy_on_action.txt 的同名 on_action 合并，
+#   报一条「There is more than one 'effect'… most recent」告警；本文件按文件名最后加载 → 使用本块。
+#   原版更新 diarchy_on_action.txt 时须重新拷贝 on_diarch_change 并重放守卫。
+
+on_diarch_change = {
+	on_actions = {
+		oe_on_diarch_change_effects
+	}
+}
+
+oe_on_diarch_change_effects = {
+	effect = {
+		# Save some scopes for easy loc.
+		save_scope_as = liege
+		diarch = {
+			save_scope_as = diarch
+			# And if you weren't the old diarch also, then you get the starting event.
+			if = {
+				limit = {
+					this != scope:old_diarch
+				}
+				trigger_event = diarchy.0021
+				# If appropriate, set the co-ruler flag.
+				trigger_event = {
+					id = diarchy.0023
+					days = 1
+				}
+			}
+		}
+		# First, check what kind of change we're dealing with.
+		## Death.
+		if = {
+			limit = { scope:reason = flag:death }
+			# Notify the liege.
+			send_interface_message = {
+				type = msg_mandate_results_neutral_text
+				title = on_diarch_change.notification.liege.death.t
+				left_icon = root.diarch
+				desc = on_diarch_change.notification.liege.death.desc
+			}
+			# Notify the liege's vassals.
+			every_vassal_or_below = {
+				send_interface_message = {
+					type = msg_mandate_results_neutral_text
+					title = on_diarch_change.notification.vassal.death.t
+					left_icon = root.diarch
+					desc = on_diarch_change.notification.vassal.death.desc
+				}
+			}
+		}
+		## Deposition.
+		else_if = {
+			limit = { scope:reason = flag:depose }
+			# Notify the liege.
+			send_interface_message = {
+				type = msg_mandate_results_neutral_text
+				title = on_diarch_change.notification.liege.deposition.t
+				left_icon = root.diarch
+				desc = on_diarch_change.notification.liege.deposition.desc
+			}
+			# Notify the liege's vassals.
+			every_vassal_or_below = {
+				send_interface_message = {
+					type = msg_mandate_results_neutral_text
+					title = on_diarch_change.notification.vassal.deposition.t
+					left_icon = root.diarch
+					desc = on_diarch_change.notification.vassal.deposition.desc
+				}
+			}
+		}
+		## Invalidation.
+		else_if = {
+			limit = { scope:reason = flag:invalid }
+			# Notify the liege.
+			send_interface_message = {
+				type = msg_mandate_results_neutral_text
+				title = on_diarch_change.notification.liege.invalidation.t
+				left_icon = root.diarch
+				desc = on_diarch_change.notification.liege.invalidation.desc
+			}
+			# Notify the liege's vassals.
+			every_vassal_or_below = {
+				send_interface_message = {
+					type = msg_mandate_results_neutral_text
+					title = on_diarch_change.notification.vassal.invalidation.t
+					left_icon = root.diarch
+					desc = on_diarch_change.notification.vassal.invalidation.desc
+				}
+			}
+		}
+		## Inheritance.
+		else_if = {
+			limit = { scope:reason = flag:inheritance }
+			# Notify the liege.
+			send_interface_message = {
+				type = msg_mandate_results_neutral_text
+				title = on_diarch_change.notification.liege.inheritance.t
+				left_icon = root.diarch
+				desc = on_diarch_change.notification.liege.inheritance.desc
+			}
+			# Notify the liege's vassals.
+			every_vassal_or_below = {
+				send_interface_message = {
+					type = msg_mandate_results_neutral_text
+					title = on_diarch_change.notification.vassal.inheritance.t
+					left_icon = root.diarch
+					desc = on_diarch_change.notification.vassal.inheritance.desc
+				}
+			}
+		}
+		## Fallback.
+		else = {
+			# Notify the liege.
+			send_interface_message = {
+				type = msg_mandate_results_neutral_text
+				title = on_diarch_change.notification.liege.fallback.t
+				left_icon = root.diarch
+				desc = on_diarch_change.notification.liege.fallback.desc
+			}
+			# Notify the liege's vassals.
+			every_vassal_or_below = {
+				send_interface_message = {
+					type = msg_mandate_results_neutral_text
+					title = on_diarch_change.notification.vassal.fallback.t
+					left_icon = root.diarch
+					desc = on_diarch_change.notification.vassal.fallback.desc
+				}
+			}
+		}
+		scope:old_diarch ?= {
+			# If scope:old_diarch is still around and was plotting a coup, clear their conspirator list.
+			diarch_clean_up_conspiracy_variables_effect = yes
+			# Reset the cooldown on the intro event.
+			if = {
+				limit = { is_alive = yes }
+				trigger_event = {
+					id = diarchy.0022
+					days = 1
+				}
+				# Remove any extravagance modifiers.
+				vizierate_remove_extravagance_modifiers_effect = yes
+				# Remove their co-ruler title.
+				remove_variable = use_co_ruler_title
+			}
+		}
+		# Invalidate grand weddings
+		invalidate_diarch_grand_wedding_effect = yes
+		# Make sure that the Grand Secretariat ends when Hegemony of China no longer exist
+		if = {
+			limit = {
+				has_diarchy_type = grand_secretariat
+				NOT = { has_title = title:h_china }
+			}
+			end_diarchy = yes
+		}
+		# [T73-FIX 2026-10-30] 权臣复位守卫：领主还有权臣时，首辅位必须是权臣。
+		#   （法令切换 / 指派 / 失效导致的换人都会被这一步纠正；2 天冷却防死循环）
+		if = {
+			limit = {
+				oe_is_primeminister_diarchy_trigger = yes
+				NOT = { diarch ?= { is_imperial_overseer_trigger = yes } }
+				any_vassal = { is_imperial_overseer_trigger = yes }
+				NOT = { has_character_flag = oe_overseer_reseat_cd }
+			}
+			add_character_flag = {
+				flag = oe_overseer_reseat_cd
+				days = 2
+			}
+			ordered_vassal = {
+				limit = { is_imperial_overseer_trigger = yes }
+				order_by = sub_realm_size
+				max = 1
+				save_scope_as = oe_overseer_to_seat
+			}
+			if = {
+				limit = { exists = scope:oe_overseer_to_seat }
+				set_diarch = scope:oe_overseer_to_seat
+			}
+		}
+		}
+}

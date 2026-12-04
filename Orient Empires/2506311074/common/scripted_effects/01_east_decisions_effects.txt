@@ -100,13 +100,24 @@ found_new_chinese_empire_effect = {
 		#}
 		#resolve_title_and_vassal_change = scope:title_change
 	#}
-	scope:old_empire = {
-		move_title_name_to = scope:new_empire
-		reset_title_name = yes
+	# [T72 2026-11-07] 国号承接：把**建国的那个王国**（scope:old_title，本 effect 第 13 行已保存）
+	#   的国号搬到新帝国上，并把该王国复位成默认名。
+	#   ⚠ 原代码写的是 `scope:old_empire` —— 该 scope 在本 effect 里**从未被 save**（只存在于
+	#     其它 effect 内部），所以整块是空转：王国继续显示「燕」，新帝国却没有国号，
+	#     随后 oe_guohao_fire_event_effect 又因为"手上某王国已有自定义名"而跳过 AI 抽号 ->
+	#     帝国永远无名。这正是「安禄山 751 持 k_youji 称帝后没有国号」的成因。
+	#   仅当建国王国确有国号时才搬运，否则保留帝国原本的名字。
+	if = {
+		limit = { scope:old_title ?= { oe_title_has_guohao_trigger = yes } }
+		scope:old_title = {
+			move_title_name_to = scope:new_empire
+			reset_title_name = yes
+		}
 	}
 
 	scope:founder = {
-		add_mornach_trait = yes
+		# 复国优先、开国兜底（互斥）
+		oe_empire_title_gain_traits_effect = { TITLE = scope:new_empire }
 		change_to_celes_government_effect = yes
 		house = { add_house_modifier = cust_dynasty }
 	}
@@ -498,7 +509,8 @@ found_steppe_chinese_empire_effect = {
 
 	root = {
 		add_pressed_claim = title:h_china
-		add_mornach_trait = yes
+		# 复国优先、开国兜底（互斥）
+		oe_empire_title_gain_traits_effect = { TITLE = scope:new_title }
 		spawn_army = {
 			uses_supply = no
 			inheritable = no
@@ -550,7 +562,6 @@ found_steppe_chinese_empire_effect = {
 
 
 create_tang_empire_scripted_effect = {
-	add_mornach_trait = yes
 	house = { add_house_modifier = e_tang }
 	primary_title = {
 		save_scope_as = old_title
@@ -567,6 +578,8 @@ create_tang_empire_scripted_effect = {
 		}
 	}
 	resolve_title_and_vassal_change = scope:title_change
+	# 复国优先、开国兜底（互斥）；授予置于头衔取得之后
+	oe_empire_title_gain_traits_effect = { TITLE = title:e_tang }
 	set_primary_title_to = title:e_tang
 	change_to_celes_government_effect = yes
 
@@ -671,7 +684,8 @@ build_han_empire_effect = {
 
 	root = {
 		add_pressed_claim = title:h_china
-		add_mornach_trait = yes
+		# 复国优先、开国兜底（互斥）
+		oe_empire_title_gain_traits_effect = { TITLE = title:e_han }
 		house = { add_house_modifier = e_han }
 		change_to_celes_government_effect = yes
 	}
@@ -1158,6 +1172,17 @@ replace_celestia_empire_effect = {
 
 	#destroy_title = title:h_china
 
+	# [GUAHAO-FIX] 持有权变更时先打标记，避免 on_rank_up / on_title_gain 重复弹出；收尾再统一分发
+	root = {
+		# [T72] oe_guohao_recent 现在按层级比较，99 = "本轮改朝换代已统一结算"，
+		#   保证易主过程中触发的 on_rank_up / on_title_gain 都不会抢跑（收尾会 remove 再统一分发）。
+		set_variable = {
+			name = oe_guohao_recent
+			value = 99
+			days = 2
+		}
+	}
+
 	create_title_and_vassal_change = {
 			type = usurped
 			save_scope_as = change
@@ -1172,11 +1197,14 @@ replace_celestia_empire_effect = {
 	resolve_title_and_vassal_change = scope:change
 
 	root = {
-		add_mornach_trait = yes
+		# 复国优先、开国兜底（互斥）
+		oe_empire_title_gain_traits_effect = { TITLE = title:h_china }
 		house = { add_house_modifier = cust_dynasty }
 		change_to_celes_government_effect = yes
+		remove_variable = oe_guohao_recent
+		# AI -> 原版 9000/9001（带国号倾向）；人类玩家 -> mod 事件
+		oe_guohao_fire_event_effect = yes
 	}
-	trigger_event = Dynasty_Title.9004
 }
 
 
@@ -1625,7 +1653,11 @@ found_western_protectorate_effect = {
 		every_in_de_jure_hierarchy = {
 			limit = {
 				tier = tier_kingdom
-				NOT = { target_is_de_jure_liege_or_above = title:h_china }
+				OR = {
+					target_is_de_jure_liege_or_above = title:h_china
+					target_is_de_jure_liege_or_above = title:h_china
+					target_is_de_jure_liege_or_above = title:h_china
+				}
 			}
 			set_de_jure_liege_title = title:e_longyou			
 		}
@@ -1686,17 +1718,283 @@ found_western_protectorate_effect = {
 	}
 }
 
-taichang_banner_effect = {
-	custom_description = {
-		text = taichang_banner_effect_desc
-		effect = {
-			if = {
-				limit = { scope:celestia = yes }
-				title:h_china = { set_coa = e_celestia }
+#重建安北都护府
+found_anbei_protectorate_effect = {
+	custom_tooltip = found_anbei_protectorate_effect_tooltip
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_anbei_protectorate = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
 			}
-			else_if = {
-				limit = { scope:xiyu = yes }
-				title:h_china = { set_coa = e_xiyu }
+			set_de_jure_liege_title = title:h_china
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		if = {
+			limit = { completely_controls = title:k_otuken }
+			title:k_otuken = { set_de_jure_liege_title = title:e_anbei_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_gobi }
+			title:k_gobi = { set_de_jure_liege_title = title:e_anbei_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_naimania }
+			title:k_naimania = { set_de_jure_liege_title = title:e_anbei_protectorate }
+		}
+
+		add_character_modifier = { modifier = oe_anbei_protectorate_modifier }
+	}
+}
+
+#重建安东都护府
+found_andong_protectorate_effect = {
+	custom_tooltip = found_andong_protectorate_effect_tooltip
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_andong_protectorate = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+			set_de_jure_liege_title = title:h_china
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		if = {
+			limit = { completely_controls = title:k_khitan }
+			title:k_khitan = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_shiwei }
+			title:k_shiwei = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_luzhen }
+			title:k_luzhen = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_raole }
+			title:k_raole = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_balhae }
+			title:k_balhae = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_liao }
+			title:k_liao = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_goguryeo }
+			title:k_goguryeo = { set_de_jure_liege_title = title:e_andong_protectorate }
+		}
+
+		add_character_modifier = { modifier = oe_andong_protectorate_modifier }
+	}
+}
+
+#重建安南都护府
+found_annan_protectorate_effect = {
+	custom_tooltip = found_annan_protectorate_effect_tooltip
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_annan_protectorate = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+			set_de_jure_liege_title = title:h_china
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		if = {
+			limit = { completely_controls = title:k_viet }
+			title:k_viet = { set_de_jure_liege_title = title:e_annan_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_champa }
+			title:k_champa = { set_de_jure_liege_title = title:e_annan_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_chenla }
+			title:k_chenla = { set_de_jure_liege_title = title:e_annan_protectorate }
+		}
+
+		add_character_modifier = { modifier = oe_annan_protectorate_modifier }
+	}
+}
+
+#重建条支都护府
+found_tiaozhi_protectorate_effect = {
+	custom_tooltip = found_tiaozhi_protectorate_effect_tooltip
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_tiaozhi_protectorate = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+			set_de_jure_liege_title = title:h_china
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		if = {
+			limit = { completely_controls = title:k_persia }
+			title:k_persia = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_khorasan }
+			title:k_khorasan = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_daylam }
+			title:k_daylam = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_makran }
+			title:k_makran = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_kabulistan }
+			title:k_kabulistan = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_mesopotamia }
+			title:k_mesopotamia = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_jazira }
+			title:k_jazira = { set_de_jure_liege_title = title:e_tiaozhi_protectorate }
+		}
+
+		add_character_modifier = { modifier = oe_tiaozhi_protectorate_modifier }
+	}
+}
+
+#重建拂林都护府
+found_fulin_protectorate_effect = {
+	custom_tooltip = found_fulin_protectorate_effect_tooltip
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_fulin_protectorate = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+			set_de_jure_liege_title = title:h_china
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		if = {
+			limit = { completely_controls = title:k_anatolia }
+			title:k_anatolia = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_rum }
+			title:k_rum = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_nikaea }
+			title:k_nikaea = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_pontus }
+			title:k_pontus = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_trebizond }
+			title:k_trebizond = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_ottoman }
+			title:k_ottoman = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_saruhan }
+			title:k_saruhan = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_karaman }
+			title:k_karaman = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_germiyan }
+			title:k_germiyan = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_mentese }
+			title:k_mentese = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_aydin }
+			title:k_aydin = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_candar }
+			title:k_candar = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_eretnid }
+			title:k_eretnid = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_tekke }
+			title:k_tekke = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_armenia }
+			title:k_armenia = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_old_armenia }
+			title:k_old_armenia = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_armenian_principality }
+			title:k_armenian_principality = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+		if = {
+			limit = { completely_controls = title:k_georgia }
+			title:k_georgia = { set_de_jure_liege_title = title:e_fulin_protectorate }
+		}
+
+		add_character_modifier = { modifier = oe_fulin_protectorate_modifier }
+	}
+}
+
+taichang_banner_effect = {
+	custom_tooltip = {
+		text = taichang_banner_{
+		if = {
+			limit = { scope:celestia = yes }
+			title:h_china = { set_coa = e_celestia }
+		}
+		else_if = {
+			limit = { scope:xiyu = yes }
+			title:h_china = {set_coa = e_xiyu }
 			}
 			else_if = {
 				limit = { scope:china = yes }
@@ -1712,16 +2010,16 @@ taichang_banner_effect = {
 
 song_clothing_effect = {
 	set_global_variable = {
-		name = chinese_fashion_change
-		value = 1
+		name = chinese_fashion
+		value = flag:song
 	}
 	set_global_variable = flag_song_clothing
 }
 
 tang_clothing_effect = {
-	if = {
-		limit = { exists = global_var:chinese_fashion_change }
-		remove_global_variable = chinese_fashion_change
+	set_global_variable = {
+		name = chinese_fashion
+		value = flag:tang
 	}
 	if = {
 		limit = { exists = global_var:flag_song_clothing }
@@ -1786,14 +2084,14 @@ tang_usurped_effect = {
 
 
 found_xixia_kingdom_effect = {
-	#custom_tooltip = create_new_kingdom
+	custom_tooltip = create_new_empire
 	show_as_tooltip = {
 		every_held_title = {
-			custom = create_title_every_held_duchy
+			custom = create_title_every_held_kingdom
 			limit = {
-				tier = tier_duchy
+				tier = tier_kingdom
 			}
-			custom_tooltip = create_custom_kingdom_de_jure_changes
+			custom_tooltip = create_custom_empire_de_jure_changes
 		}
 	}
 
@@ -1802,36 +2100,36 @@ found_xixia_kingdom_effect = {
 		primary_title = {
 			save_scope_as = old_title
 		}
-
-		title:k_xia = {
-			every_in_de_jure_hierarchy = {
-				limit = {
-					tier = tier_duchy
-				}
-				set_de_jure_liege_title = title:k_xia
-			}
+		create_dynamic_title = {
+			tier = empire
+			name = NEW_CREATED_TITLE_NAME
 		}
 		create_title_and_vassal_change = {
 			type = created
 			save_scope_as = title_change
 			add_claim_on_loss = yes
 		}
-		title:k_xia = {		
+		scope:new_title = {
+			set_title_name = dynn_title_xia
 			change_title_holder = {
 				holder = scope:founder
 				change = scope:title_change
 			}
 			set_capital_county = title:c_huaiyuan
-			#set_de_jure_liege_title = title:e_tibet
-			save_scope_as = new_title	
 		}
 		resolve_title_and_vassal_change = scope:title_change
 
-		set_primary_title_to = title:k_xia
 		set_realm_capital = title:c_huaiyuan
-		destroy_title = title:k_xia
 		destroy_title = title:k_guiyi
 
+		every_held_title = {
+			limit = {
+				tier = tier_kingdom
+			}
+			set_de_jure_liege_title = scope:new_title
+		}
+
+		set_primary_title_to = scope:new_title
 
 		trigger_event = major_decisions.1103
 
@@ -1851,12 +2149,85 @@ found_xixia_kingdom_effect = {
 	}
 
 	root = {
-		add_trait = founding_monarch
+		# 与复国互斥（已有任一特质则不重复授予）
+		if = {
+			limit = {
+				NOR = {
+					has_trait = founding_monarch
+					has_trait = restoration_monarch
+				}
+			}
+			add_trait = founding_monarch
+		}
 		add_prestige = 1000
 		add_piety = 1000
 	}
 }
 
+
+#创建大理帝国
+found_dali_empire_effect = {
+	custom_tooltip = create_new_empire
+	show_as_tooltip = {
+		every_held_title = {
+			custom = create_title_every_held_kingdom
+			limit = {
+				tier = tier_kingdom
+			}
+			custom_tooltip = create_custom_empire_de_jure_changes
+		}
+	}
+
+	hidden_effect = {
+		save_scope_as = founder
+		primary_title = {
+			save_scope_as = old_title
+		}
+		create_dynamic_title = {
+			tier = empire
+			name = NEW_CREATED_TITLE_NAME
+		}
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = title_change
+			add_claim_on_loss = yes
+		}
+		scope:new_title = {
+			set_title_name = dynn_title_dali
+			change_title_holder = {
+				holder = scope:founder
+				change = scope:title_change
+			}
+			set_capital_county = title:c_dali
+		}
+		resolve_title_and_vassal_change = scope:title_change
+
+		every_held_title = {
+			limit = {
+				tier = tier_kingdom
+			}
+			set_de_jure_liege_title = scope:new_title
+		}
+
+		set_primary_title_to = scope:new_title
+
+		trigger_event = major_decisions.1103
+	}
+
+	root = {
+		if = {
+			limit = {
+				NOR = {
+					has_trait = founding_monarch
+					has_trait = restoration_monarch
+				}
+			}
+			add_trait = founding_monarch
+		}
+		add_prestige = 1000
+		add_piety = 500
+	}
+}
 
 found_steppe_empire_effect = {
 	custom_tooltip = create_new_empire
@@ -2043,11 +2414,20 @@ oe_petition_type_outcome_effect = {
 					limit = { NOT = { has_trait = lifestyle_bureaucrat } }
 					add_trait = lifestyle_bureaucrat
 				}
+				# [STREAM-FUSION 2026-09-29] 门第加成给官资(merit)
+				# [ROUND-F 2026-09-29] 同时恢复 track 经验(原为 sociability 经验, 与 merit 并行)
 				else = {
-					add_trait_xp = {
-						trait = lifestyle_bureaucrat
-						track = sociability
-						value = dynasty.dynasty_prestige_level
+					oe_bureaucrat_trait_xp_effect = {
+						TRACK = sociability
+						VALUE = dynasty.dynasty_prestige_level
+					}
+					if = {
+						limit = { government_allows = merit }
+						change_merit = {
+							value = 0
+							add = miniscule_merit_gain
+							multiply = dynasty.dynasty_prestige_level
+						}
 					}
 				}
 				if = {
@@ -2124,7 +2504,8 @@ claim_fake_chinese_emperor_effect = {
 	root = {
 		add_pressed_claim = title:h_china
 
-		add_mornach_trait = yes
+		# 复国优先、开国兜底（互斥）
+		oe_empire_title_gain_traits_effect = { TITLE = scope:new_title }
 
 		add_character_modifier = {
 			modifier = claim_fake_chinese_emperor_modifier
@@ -2141,7 +2522,7 @@ claim_fake_chinese_emperor_effect = {
 	}
 
 	scope:new_title = {
-		#set_title_name = root.capital_province.kingdom
+		#set_title_name = root.capital_county.kingdom
 		set_coa = scope:old_title
 		set_color_from_title = scope:old_title
 		set_capital_county = scope:old_title.title_capital_county
@@ -2151,6 +2532,60 @@ claim_fake_chinese_emperor_effect = {
 	trigger_event = major_decisions.1103	
 }
 
+
+#创建大辽
+found_great_liao_empire_effect = {
+	custom_tooltip = create_new_empire
+	hidden_effect = {
+		primary_title = {
+			save_scope_as = old_title
+		}
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_great_liao = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+			save_scope_as = new_title
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		set_primary_title_to = scope:new_title
+
+		trigger_event = major_decisions.1103
+	}
+}
+
+#创建大金
+found_jin_empire_effect = {
+	custom_tooltip = create_new_empire
+	hidden_effect = {
+		primary_title = {
+			save_scope_as = old_title
+		}
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:e_jin = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+			save_scope_as = new_title
+		}
+		resolve_title_and_vassal_change = scope:change
+
+		set_primary_title_to = scope:new_title
+
+		trigger_event = major_decisions.1103
+	}
+}
 
 found_fake_chinese_kingdom_effect = {
 	custom_tooltip = create_new_kingdom
@@ -2243,5 +2678,13 @@ found_fake_chinese_kingdom_effect = {
 				trigger_event = major_decisions.1105
 			}
 		}
+	}
+}
+
+#合并中华与契丹帝国
+merge_cathay_empire_effect = {
+	if = {
+		limit = { has_title = title:e_cathay }
+		destroy_title = title:e_cathay
 	}
 }

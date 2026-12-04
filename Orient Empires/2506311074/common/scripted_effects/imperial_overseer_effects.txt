@@ -1,0 +1,59 @@
+﻿become_imperial_overseer_effect = {
+	set_relation_imperial_overseer_liege = liege
+}
+
+# [T47 2026-10-25] 权臣上台：让权臣直接坐上中华首辅（grand_secretariat diarch）。
+#   原为 000_oe_placeholder_effects.txt 里的空占位（= 权臣体系从来没真正接管首辅）。
+#   root = 权臣本人；liege = 被架空的皇帝。
+become_imperial_overseer_diarchy_effect = {
+	if = {
+		limit = {
+			is_imperial_overseer_trigger = yes
+			liege ?= {
+				oe_is_primeminister_diarchy_trigger = yes
+			}
+		}
+		add_character_flag = oe_overseer_seated
+		liege = {
+			if = {
+				limit = { NOT = { diarch ?= root } }
+				set_diarch = root
+			}
+		}
+		# [T65 2026-10-26] 不再自动傀儡化：傀儡只能由权臣互动
+		#   （oe_make_puppet_emperor / _minister / _local_official_interaction）逐个建立，
+		#   否则一上台就白送三种傀儡，等门槛形同虚设。
+	}
+}
+
+# 一次性通知（同一类傀儡只提示一次）。
+#   flag 后缀用 $KIND$（emperor / minister / local）而不是角色 scope ——
+#   scope 名里带冒号，拼进 flag 名会变成非法标识符。
+oe_overseer_puppet_notify_effect = {
+	if = {
+		limit = { NOT = { has_character_flag = oe_overseer_puppet_notified_$KIND$ } }
+		add_character_flag = oe_overseer_puppet_notified_$KIND$
+		send_interface_message = {
+			type = event_toast_effect_good
+			title = oe_overseer_puppet_established_title
+			desc = oe_overseer_puppet_established_desc
+			left_icon = root
+			right_icon = $TARGET$
+		}
+	}
+}
+
+
+# [T71 2026-10-29] 权臣「力量」直接就是**摄政天平的 swing**，不再有独立的影响力变量。
+#   root = 权臣本人；VALUE = 增加的 swing 点数（0-100 刻度，天平本身夹取）。
+#   只有当天平确实指到自己（imperial_overseer 摄政）时才生效。
+oe_add_overseer_swing_effect = {
+	if = {
+		limit = {
+			$VALUE$ > 0
+			is_diarch = yes
+			liege ?= { has_diarchy_type = imperial_overseer }
+		}
+		liege = { change_diarchy_swing = $VALUE$ }
+	}
+}
