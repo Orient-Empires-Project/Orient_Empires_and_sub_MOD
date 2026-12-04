@@ -6,3 +6,108 @@ struggle_can_access_unlocks_bargain_fealty_interaction_trigger = {
 		is_struggle_type = tartaria_struggle
 	}
 }
+
+# ---------------------------------------------------------------------------
+# 以下三个触发器覆盖原版 03_fp2_scripted_triggers.txt 的同名定义（基于 1.21）。
+# 原版只认伊比利亚局势的和解结局（fp2_ 全局变量和名单）；这里原样保留原版判断，
+# 另用 OR 加上塞上局势的和解结局（oe_ 全局变量和名单）。
+# ---------------------------------------------------------------------------
+
+# 和解结局：参与文化之间不能发动圣战
+are_holy_wars_disabled_by_struggle_conciliation_trigger = {
+	OR = {
+		AND = {
+			has_global_variable = fp2_struggle_conciliation_ending
+			any_in_global_list = {
+				variable = fp2_struggle_ending_culture_list
+				this = scope:attacker.culture
+			}
+			any_in_global_list = {
+				variable = fp2_struggle_ending_culture_list
+				this = scope:defender.culture
+			}
+		}
+		AND = {
+			has_global_variable = oe_struggle_conciliation_ending
+			any_in_global_list = {
+				variable = oe_struggle_ending_culture_list
+				this = scope:attacker.culture
+			}
+			any_in_global_list = {
+				variable = oe_struggle_ending_culture_list
+				this = scope:defender.culture
+			}
+		}
+	}
+}
+
+# 和解结局：发起方与接收方都属于和解一方（共同防御用）
+fp2_struggle_conciliation_recipient_actor_involved_trigger = {
+	OR = {
+		AND = {
+			has_global_variable = fp2_struggle_conciliation_ending
+			AND = {
+				scope:actor.capital_province = { geographical_region = world_europe_west_iberia }
+				scope:recipient.capital_province = { geographical_region = world_europe_west_iberia }
+				# Offer comes from an Involved culture/faith character
+				OR = {
+					any_in_global_list = {
+						variable = fp2_struggle_ending_faith_list
+						this = scope:actor.faith
+					}
+					any_in_global_list = {
+						variable = fp2_struggle_ending_culture_list
+						this = scope:actor.culture
+					}
+				}
+				# Recipient is from an Involved culture/faith
+				OR = {
+					any_in_global_list = {
+						variable = fp2_struggle_ending_faith_list
+						this = scope:recipient.faith
+					}
+					any_in_global_list = {
+						variable = fp2_struggle_ending_culture_list
+						this = scope:recipient.culture
+					}
+				}
+			}
+		}
+		AND = {
+			oe_struggle_conciliation_involved_character_trigger = { CHAR = scope:actor }
+			oe_struggle_conciliation_involved_character_trigger = { CHAR = scope:recipient }
+		}
+	}
+}
+
+# 和解结局：进攻方不属于和解一方（共同防御用）
+# 注意：调用处（00_alliance.txt 等）把它写成 AND = { 上一个 = no  NOT = { 本触发器 } }，
+# 原版这样写的结果是：和解结局之后，所有“进攻方不属于和解一方”的战争都会跳过“必须是盟友”的限制。
+# 塞上这一支因此加了“发起方与接收方都属于和解一方”的前提，只对和解双方生效。
+fp2_struggle_conciliation_scope_uninvolved_trigger = {
+	OR = {
+		AND = {
+			has_global_variable = fp2_struggle_conciliation_ending
+			OR = {
+				NOR = {
+					any_in_global_list = {
+						variable = fp2_struggle_ending_faith_list
+						this = $SCOPE$.faith
+					}
+					any_in_global_list = {
+						variable = fp2_struggle_ending_culture_list
+						this = $SCOPE$.culture
+					}
+				}
+				NOT = {
+					$SCOPE$.capital_province = { geographical_region = world_europe_west_iberia }
+				}
+			}
+		}
+		AND = {
+			oe_struggle_conciliation_involved_character_trigger = { CHAR = scope:actor }
+			oe_struggle_conciliation_involved_character_trigger = { CHAR = scope:recipient }
+			NOT = { oe_struggle_conciliation_involved_character_trigger = { CHAR = $SCOPE$ } }
+		}
+	}
+}

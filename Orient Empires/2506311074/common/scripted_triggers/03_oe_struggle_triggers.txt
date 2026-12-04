@@ -54,7 +54,7 @@ oe_tartaria_reclamation_vassalize_vassal_trigger = {
 
 fp2_struggle_secure_tartaria_foothold_tartaria_kingdom_trigger = {
 	tier = tier_kingdom
-	de_jure_liege = title:h_china
+	target_is_de_jure_liege_or_above = title:h_china
 	root = { completely_controls = prev }
 	save_temporary_scope_as = tartaria_kingdom_temp
 }
@@ -62,7 +62,7 @@ fp2_struggle_secure_tartaria_foothold_tartaria_kingdom_trigger = {
 fp2_struggle_secure_tartaria_foothold_outsider_kingdom_trigger = {
 	any_de_jure_county = {
 		any_title_to_title_neighboring_and_across_water_county = {
-			NOT = { empire = title:h_china }
+			NOT = { target_is_de_jure_liege_or_above = title:h_china }
 			kingdom.holder = root
 		}
 	}
@@ -130,5 +130,80 @@ oe_does_this_player_care_about_the_fate_of_tartaria = {
 			}
 		}
 		struggle:tartaria_struggle = { is_culture_involved_in_struggle = culture }
+	}
+}
+
+# 塞上局势以和解结束后，判断角色是否属于“和同为一家”的一方：
+# 文化在塞上结局名单内，且首都位于塞上或天下法理之内（结局要求持有天下，帝都可能不在塞上）
+oe_struggle_conciliation_involved_character_trigger = {
+	has_global_variable = oe_struggle_conciliation_ending
+	exists = $CHAR$.capital_county
+	any_in_global_list = {
+		variable = oe_struggle_ending_culture_list
+		this = $CHAR$.culture
+	}
+	$CHAR$.capital_county = {
+		OR = {
+			title_province = { geographical_region = world_struggle_tartaria }
+			target_is_de_jure_liege_or_above = title:h_china
+		}
+	}
+}
+
+# 家族持有塞上征服结局三个方略之一的修正（house 作用域）
+oe_struggle_hostility_house_trigger = {
+	OR = {
+		has_house_modifier = oe_struggle_hostility_house_military_modifier
+		has_house_modifier = oe_struggle_hostility_house_jimi_modifier
+		has_house_modifier = oe_struggle_hostility_house_combined_modifier
+	}
+}
+
+# 划界而治岁贡：可作受贡方（character 作用域，需要 scope:oe_tribute_payer；是否为皇帝由调用处判断）
+oe_struggle_compromise_tribute_receiver_candidate_trigger = {
+	is_independent_ruler = yes
+	primary_title = { is_mercenary_company = no }
+	NOT = { is_at_war_with = scope:oe_tribute_payer }
+	any_realm_county = {
+		any_neighboring_county = {
+			holder ?= { top_liege = scope:oe_tribute_payer }
+		}
+	}
+}
+
+# 划界而治岁贡是否仍然有效（需要 scope:oe_tribute_payer、scope:oe_tribute_receiver）
+oe_struggle_compromise_tribute_valid_trigger = {
+	exists = scope:oe_tribute_payer
+	exists = scope:oe_tribute_receiver
+	NOT = { scope:oe_tribute_payer = scope:oe_tribute_receiver }
+	scope:oe_tribute_payer = {
+		is_independent_ruler = yes
+		NOT = { is_at_war_with = scope:oe_tribute_receiver }
+	}
+	scope:oe_tribute_receiver = { is_independent_ruler = yes }
+}
+
+# 划界而治决议提示用：结局时能否缔结岁贡（root = 结局发起人；发起人若还不是皇帝，会在结局时建国）
+oe_struggle_compromise_tribute_possible_trigger = {
+	exists = title:h_china.holder
+	title:h_china.holder = {
+		is_independent_ruler = yes
+		save_temporary_scope_as = oe_tribute_payer
+	}
+	OR = {
+		AND = {
+			NOT = { this = scope:oe_tribute_payer }
+			oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
+		}
+		AND = {
+			this = scope:oe_tribute_payer
+			struggle:tartaria_struggle = {
+				any_involved_ruler = {
+					NOT = { this = scope:oe_tribute_payer }
+					highest_held_title_tier >= tier_empire
+					oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
+				}
+			}
+		}
 	}
 }

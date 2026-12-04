@@ -376,7 +376,7 @@ oe_struggle_ending_kingdom_counter_value = {
 	every_held_title = {
 		limit = {
 			tier = tier_kingdom
-			de_jure_liege = title:h_china
+			target_is_de_jure_liege_or_above = title:h_china
 			root = { completely_controls = prev }
 		}
 		add = 1
@@ -397,7 +397,7 @@ struggle_tartaria_ending_compromise_decision_region_owned_value = {
 
 struggle_tartaria_ending_compromise_decision_independent_counter_value = {
 	value = 0
-	struggle:iberian_struggle = {
+	struggle:tartaria_struggle = {
 		every_involved_ruler = {
 			limit = {
 				this != root
@@ -425,6 +425,30 @@ struggle_tartaria_ending_compromise_decision_opinion_value = {
 	value = 60
 }
 
+# 好感或强把柄计数（决议提示里引用，原先缺定义；条件与决议一致）
+struggle_tartaria_ending_compromise_decision_opinion_counter_value = {
+	value = 0
+	struggle:tartaria_struggle = {
+		every_involved_ruler = {
+			limit = {
+				this != root
+				top_liege = this
+				primary_title = { is_holy_order = no }
+				primary_title = { is_mercenary_company = no }
+				save_temporary_scope_as = this_character
+				OR = {
+					root = { has_strong_hook = scope:this_character }
+					opinion = {
+						target = root
+						value >= struggle_tartaria_ending_compromise_decision_opinion_value
+					}
+				}
+			}
+			add = 1
+		}
+	}
+}
+
 ### Conciliation
 
 # Counter for allied Involved rulers 
@@ -437,7 +461,11 @@ struggle_tartaria_ending_conciliation_decision_alliance_counter_value = {
 				top_liege = this
 				primary_title = { is_holy_order = no }
 				primary_title = { is_mercenary_company = no }
-				is_allied_to = root
+				# 与决议条件一致：结盟或为你的朝贡国都计入
+				OR = {
+					is_allied_to = root
+					is_tributary_of = root
+				}
 			}
 			add = 1
 		}
@@ -516,4 +544,73 @@ oe_struggle_compromise_owned_percent_decimal_value = {
 	value = 70
 	divide = 100
 	max = 1
+}
+
+# 征服结局“恩威并施”：参与文化之间的接受度损失减半
+oe_struggle_hostility_culture_acceptance_half_value = -25
+
+# 划界而治岁贡：纳贡方每年缴纳两个月的收入，至少 10
+oe_struggle_compromise_tribute_gold_value = {
+	value = monthly_character_income
+	multiply = 2
+	min = 10
+}
+
+# 决议提示引用的战争计数（原先缺定义）：照搬原版伊比利亚同名值，改读塞上局势
+struggle_tartaria_ending_compromise_decision_war_counter_value = {
+	struggle:tartaria_struggle = {
+		every_involved_ruler = {
+			limit = {
+				top_liege = this
+				primary_title = { is_mercenary_company = no }
+				primary_title = { is_holy_order = no }
+				any_primary_war_enemy = {
+					top_liege = this
+					any_character_struggle = {
+						involvement = involved
+						is_struggle_type = tartaria_struggle
+					}
+					primary_title = { is_holy_order = no }
+					primary_title = { is_mercenary_company = no }
+				}
+			}
+			add =  {
+				value = 0
+				if = {
+					 limit = {
+					 	any_character_war = {
+							OR = {
+								AND = {
+									primary_attacker = prev
+									primary_defender = {
+										any_character_struggle = {
+											involvement = involved
+											is_struggle_type = tartaria_struggle
+										}
+										top_liege = this
+										primary_title = { is_mercenary_company = no }
+									}
+								}
+								AND = {
+									primary_defender = prev
+									primary_attacker = {
+										any_character_struggle = {
+											involvement = involved
+											is_struggle_type = tartaria_struggle
+										}
+										top_liege = this
+										primary_title = { is_mercenary_company = no }
+									}
+								}
+							}
+						}
+					 }
+					add = 0.5 # they are both primary participant so they will add 0.5 each
+				}
+				else = {
+					add = 1 # only one of them is primary participant, so we need to add 1
+				}
+			}
+		}
+	}
 }

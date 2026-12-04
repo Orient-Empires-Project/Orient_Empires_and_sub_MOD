@@ -45,35 +45,9 @@ oe_stuggle_ending_involved_list_effect = {
 	}
 	# Add all involved cultures with counties to a list, for war checks
 	oe_struggle_ending_culture_list_effect = yes
-	# Add all involved faiths with counties to a list, for marriage and holy war checks
-	oe_struggle_ending_faith_list_effect = yes
 }
 
 ### Hostility
-
-# Add all Involved faiths with counties to a list
-oe_struggle_ending_faith_list_effect = {
-	every_religion_global = {
-		limit = {
-			any_faith = {
-				save_temporary_scope_as = this_faith
-				struggle:tartaria_struggle = { is_faith_involved_in_struggle = scope:this_faith }
-				num_county_followers > 0
-			}
-		}
-		every_faith = {
-			limit = {
-				struggle:tartaria_struggle = { is_faith_involved_in_struggle = prev }
-				num_county_followers > 0
-			}
-			save_scope_as = faith_scope
-			add_to_global_variable_list = {
-				name = fp2_struggle_ending_faith_list
-				target = scope:faith_scope
-			}
-		}
-	}
-}
 
 # Set cultural acceptance between all Involved cultures
 oe_struggle_hostility_cultural_acceptance_effect = {
@@ -117,7 +91,7 @@ oe_struggle_hostility_cultural_acceptance_effect = {
 }
 
 # Set cultural acceptance between all Involved cultures
-oe_struggle_hostility_cultural_acceptance_large_effect = {
+oe_struggle_hostility_cultural_acceptance_half_effect = {
 	hidden_effect = {
 		while = {
 			limit = {
@@ -145,7 +119,7 @@ oe_struggle_hostility_cultural_acceptance_large_effect = {
 				}
 				change_cultural_acceptance = {
 					target = scope:culture_scope
-					value = fp2_struggle_hostility_culture_acceptance_value
+					value = oe_struggle_hostility_culture_acceptance_half_value
 					desc = oe_struggle_hostility_acceptance_tt
 				}
 			}
@@ -269,7 +243,7 @@ oe_struggle_compromise_truce_effect = {
 					add_truce_both_ways = {
 						character = scope:realm_scope
 						days = 3650
-						name = TRUCE_FP2_COMPROMISE
+						name = TRUCE_OE_STRUGGLE_COMPROMISE
 					}
 				}
 			}
@@ -364,4 +338,207 @@ oe_struggle_conciliation_cultural_acceptance_effect = {
 			remove_variable = oe_struggle_conciliation_flag
 		}
 	}
+}
+
+# ==================================================================
+# 划界而治（绍兴和议式）：法理定界、岁贡、榷场
+# ==================================================================
+
+# 法理定界：每位独立的局内皇帝（主头衔为帝国级，天下之主除外）把自己完全控制、
+# 位于天下法理内或塞上地区的王国并入主头衔的法理范围。在结局事件 oe_struggle.0901 中调用（root = 结局发起人）
+oe_struggle_compromise_de_jure_effect = {
+	struggle:tartaria_struggle = {
+		every_involved_ruler = {
+			limit = {
+				is_independent_ruler = yes
+				primary_title.tier = tier_empire
+				primary_title = { is_mercenary_company = no }
+			}
+			save_temporary_scope_as = oe_de_jure_emperor
+			primary_title = { save_temporary_scope_as = oe_de_jure_empire }
+			every_realm_county = {
+				limit = {
+					exists = kingdom
+					kingdom = {
+						NOT = { is_in_list = oe_compromise_de_jure_kingdoms }
+						NOT = { empire ?= scope:oe_de_jure_empire }
+						OR = {
+							target_is_de_jure_liege_or_above = title:h_china
+							title_capital_county.title_province = { geographical_region = world_struggle_tartaria }
+						}
+						save_temporary_scope_as = oe_test_kingdom
+					}
+					scope:oe_de_jure_emperor = { completely_controls = scope:oe_test_kingdom }
+				}
+				kingdom = {
+					add_to_list = oe_compromise_de_jure_kingdoms
+					set_de_jure_liege_title = scope:oe_de_jure_empire
+				}
+			}
+		}
+	}
+}
+
+# 岁贡开始：纳贡方为天下（h_china）之主；受贡方为结局发起人，
+# 若发起人自己就是天下之主，则取与其接壤、军力最强的另一位独立局内皇帝。
+# 用全局变量记下受贡方的主头衔（换代后约定延续），每年在 oe_struggle_compromise_tribute_pulse 结算
+oe_struggle_compromise_tribute_start_effect = {
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			title:h_china.holder = { is_independent_ruler = yes }
+		}
+		title:h_china.holder = { save_scope_as = oe_tribute_payer }
+		if = {
+			limit = {
+				NOT = { root = scope:oe_tribute_payer }
+				root = { oe_struggle_compromise_tribute_receiver_candidate_trigger = yes }
+			}
+			root = { save_scope_as = oe_tribute_receiver }
+		}
+		else_if = {
+			limit = { root = scope:oe_tribute_payer }
+			struggle:tartaria_struggle = {
+				every_involved_ruler = {
+					limit = {
+						NOT = { this = scope:oe_tribute_payer }
+						highest_held_title_tier >= tier_empire
+						oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
+					}
+					add_to_temporary_list = oe_tribute_receiver_candidates
+				}
+			}
+			ordered_in_list = {
+				list = oe_tribute_receiver_candidates
+				order_by = max_military_strength
+				save_scope_as = oe_tribute_receiver
+			}
+		}
+		if = {
+			limit = { exists = scope:oe_tribute_receiver }
+			set_global_variable = {
+				name = oe_struggle_compromise_tribute_receiver_title
+				value = scope:oe_tribute_receiver.primary_title
+			}
+			oe_struggle_compromise_border_market_refresh_effect = yes
+		}
+	}
+}
+
+# 取出岁贡双方：纳贡方为天下之主，受贡方为所记主头衔的持有者
+oe_struggle_compromise_tribute_scopes_effect = {
+	global_var:oe_struggle_compromise_tribute_receiver_title = {
+		holder ?= { save_scope_as = oe_tribute_receiver }
+	}
+	title:h_china = {
+		holder ?= { save_scope_as = oe_tribute_payer }
+	}
+}
+
+# 每年结算（yearly_global_pulse，无 root）：约定仍有效则纳贡并按当年边界重铺榷场，否则终止
+oe_struggle_compromise_tribute_yearly_effect = {
+	oe_struggle_compromise_tribute_scopes_effect = yes
+	if = {
+		limit = { oe_struggle_compromise_tribute_valid_trigger = yes }
+		scope:oe_tribute_payer = {
+			pay_short_term_gold = {
+				target = scope:oe_tribute_receiver
+				gold = oe_struggle_compromise_tribute_gold_value
+			}
+		}
+		oe_struggle_compromise_border_market_refresh_effect = yes
+	}
+	else = {
+		oe_struggle_compromise_tribute_end_effect = yes
+	}
+}
+
+# 开战即止（on_war_started，有 scope:attacker / scope:defender）：岁贡双方直接交战时立刻终止，不等年度检查
+oe_struggle_compromise_tribute_war_check_effect = {
+	oe_struggle_compromise_tribute_scopes_effect = yes
+	if = {
+		limit = {
+			exists = scope:oe_tribute_payer
+			exists = scope:oe_tribute_receiver
+			OR = {
+				AND = {
+					scope:attacker = scope:oe_tribute_payer
+					scope:defender = scope:oe_tribute_receiver
+				}
+				AND = {
+					scope:attacker = scope:oe_tribute_receiver
+					scope:defender = scope:oe_tribute_payer
+				}
+			}
+		}
+		oe_struggle_compromise_tribute_end_effect = yes
+	}
+}
+
+oe_struggle_compromise_tribute_end_effect = {
+	oe_struggle_compromise_border_market_clear_effect = yes
+	remove_global_variable = oe_struggle_compromise_tribute_receiver_title
+	every_player = {
+		limit = {
+			OR = {
+				AND = {
+					exists = scope:oe_tribute_payer
+					this = scope:oe_tribute_payer
+				}
+				AND = {
+					exists = scope:oe_tribute_receiver
+					this = scope:oe_tribute_receiver
+				}
+			}
+		}
+		send_interface_toast = {
+			title = oe_struggle_compromise_tribute_end_toast
+			custom_tooltip = oe_struggle_compromise_tribute_end_tt
+		}
+	}
+}
+
+# 榷场：清掉上一年的，再给纳贡方与受贡方接壤的伯爵领铺上
+oe_struggle_compromise_border_market_refresh_effect = {
+	oe_struggle_compromise_border_market_clear_effect = yes
+	scope:oe_tribute_payer = {
+		every_realm_county = {
+			limit = {
+				any_neighboring_county = {
+					holder ?= { top_liege = scope:oe_tribute_receiver }
+				}
+			}
+			oe_struggle_compromise_border_market_add_effect = yes
+		}
+	}
+	scope:oe_tribute_receiver = {
+		every_realm_county = {
+			limit = {
+				any_neighboring_county = {
+					holder ?= { top_liege = scope:oe_tribute_payer }
+				}
+			}
+			oe_struggle_compromise_border_market_add_effect = yes
+		}
+	}
+}
+
+oe_struggle_compromise_border_market_add_effect = {
+	if = {
+		limit = { NOT = { has_county_modifier = oe_struggle_compromise_border_market_modifier } }
+		add_county_modifier = oe_struggle_compromise_border_market_modifier
+	}
+	add_to_global_variable_list = {
+		name = oe_struggle_compromise_market_counties
+		target = this
+	}
+}
+
+oe_struggle_compromise_border_market_clear_effect = {
+	every_in_global_list = {
+		variable = oe_struggle_compromise_market_counties
+		limit = { has_county_modifier = oe_struggle_compromise_border_market_modifier }
+		remove_county_modifier = oe_struggle_compromise_border_market_modifier
+	}
+	clear_global_variable_list = oe_struggle_compromise_market_counties
 }
