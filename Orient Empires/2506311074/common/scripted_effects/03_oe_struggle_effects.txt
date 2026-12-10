@@ -439,7 +439,7 @@ oe_struggle_compromise_empire_grant_one_effect = {
 
 # 岁贡开始：纳贡方为天下（h_china）之主；受贡方为结局发起人，
 # 若发起人自己就是天下之主，则取与其接壤、军力最强的另一位独立局内皇帝。
-# 用全局变量记下受贡方的主头衔（换代后约定延续），每年在 oe_struggle_compromise_tribute_pulse 结算
+# 用全局变量记下受贡方的主头衔（同一王朝内换代，约定延续）与双方王朝（任一方换了王朝即约废），每年在 oe_struggle_compromise_tribute_pulse 结算
 oe_struggle_compromise_tribute_start_effect = {
 	if = {
 		limit = {
@@ -474,11 +474,63 @@ oe_struggle_compromise_tribute_start_effect = {
 		}
 		if = {
 			limit = { exists = scope:oe_tribute_receiver }
-			set_global_variable = {
-				name = oe_struggle_compromise_tribute_receiver_title
-				value = scope:oe_tribute_receiver.primary_title
+			oe_struggle_compromise_tribute_set_effect = yes
+		}
+	}
+}
+
+# 立约（需要 scope:oe_tribute_payer、scope:oe_tribute_receiver）：记下受贡方主头衔与双方王朝，铺设榷场。
+# 划界而治、南北议和、历史开局共用
+oe_struggle_compromise_tribute_set_effect = {
+	set_global_variable = {
+		name = oe_struggle_compromise_tribute_receiver_title
+		value = scope:oe_tribute_receiver.primary_title
+	}
+	oe_struggle_compromise_tribute_record_dynasties_effect = yes
+	oe_struggle_compromise_border_market_refresh_effect = yes
+}
+
+# 记下岁贡双方当前的王朝（需要 scope:oe_tribute_payer、scope:oe_tribute_receiver）
+oe_struggle_compromise_tribute_record_dynasties_effect = {
+	if = {
+		limit = { exists = scope:oe_tribute_receiver.dynasty }
+		set_global_variable = {
+			name = oe_struggle_compromise_tribute_receiver_dynasty
+			value = scope:oe_tribute_receiver.dynasty
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_tribute_payer.dynasty }
+		set_global_variable = {
+			name = oe_struggle_compromise_tribute_payer_dynasty
+			value = scope:oe_tribute_payer.dynasty
+		}
+	}
+}
+
+# 历史开局的岁贡（tgp_dynastic_cycle_history.txt 1141.12.1 绍兴和议）：天下之主向金（安东或金帝国的持有者）纳岁贡。
+# 1161 年开局时仍在缴纳（完颜亮南征一开战即终止），1178 年开局对应隆兴和议后的岁币
+oe_struggle_compromise_tribute_history_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+			exists = title:h_china.holder
+		}
+		title:h_china.holder = { save_scope_as = oe_tribute_payer }
+		if = {
+			limit = { exists = title:e_andong.holder }
+			title:e_andong.holder = { save_scope_as = oe_tribute_receiver }
+		}
+		else_if = {
+			limit = { exists = title:e_jin.holder }
+			title:e_jin.holder = { save_scope_as = oe_tribute_receiver }
+		}
+		if = {
+			limit = {
+				exists = scope:oe_tribute_receiver
+				oe_struggle_compromise_tribute_valid_trigger = yes
 			}
-			oe_struggle_compromise_border_market_refresh_effect = yes
+			oe_struggle_compromise_tribute_set_effect = yes
 		}
 	}
 }
@@ -496,8 +548,21 @@ oe_struggle_compromise_tribute_scopes_effect = {
 # 每年结算（yearly_global_pulse，无 root）：约定仍有效则纳贡并按当年边界重铺榷场，否则终止
 oe_struggle_compromise_tribute_yearly_effect = {
 	oe_struggle_compromise_tribute_scopes_effect = yes
+	# 旧存档的岁贡没记双方王朝：以当前双方为基准补记，此后任一方换王朝即约废
 	if = {
-		limit = { oe_struggle_compromise_tribute_valid_trigger = yes }
+		limit = {
+			NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_dynasty }
+			NOT = { has_global_variable = oe_struggle_compromise_tribute_payer_dynasty }
+			exists = scope:oe_tribute_payer
+			exists = scope:oe_tribute_receiver
+		}
+		oe_struggle_compromise_tribute_record_dynasties_effect = yes
+	}
+	if = {
+		limit = {
+			oe_struggle_compromise_tribute_valid_trigger = yes
+			oe_struggle_compromise_tribute_same_dynasty_trigger = yes
+		}
 		scope:oe_tribute_payer = {
 			pay_short_term_gold = {
 				target = scope:oe_tribute_receiver
@@ -507,6 +572,29 @@ oe_struggle_compromise_tribute_yearly_effect = {
 		oe_struggle_compromise_border_market_refresh_effect = yes
 	}
 	else = {
+		oe_struggle_compromise_tribute_end_effect = yes
+	}
+}
+
+# 换王朝即约废（on_title_gain，root = 新持有者，scope:title = 所得头衔）：
+# 天下或受贡方头衔落入别的王朝时立刻终止，不等年度检查（年度检查仍作兜底）
+oe_struggle_compromise_tribute_title_gain_effect = {
+	if = {
+		limit = {
+			OR = {
+				AND = {
+					scope:title = title:h_china
+					has_global_variable = oe_struggle_compromise_tribute_payer_dynasty
+					NOT = { dynasty ?= global_var:oe_struggle_compromise_tribute_payer_dynasty }
+				}
+				AND = {
+					scope:title = global_var:oe_struggle_compromise_tribute_receiver_title
+					has_global_variable = oe_struggle_compromise_tribute_receiver_dynasty
+					NOT = { dynasty ?= global_var:oe_struggle_compromise_tribute_receiver_dynasty }
+				}
+			}
+		}
+		oe_struggle_compromise_tribute_scopes_effect = yes
 		oe_struggle_compromise_tribute_end_effect = yes
 	}
 }
@@ -536,6 +624,8 @@ oe_struggle_compromise_tribute_war_check_effect = {
 oe_struggle_compromise_tribute_end_effect = {
 	oe_struggle_compromise_border_market_clear_effect = yes
 	remove_global_variable = oe_struggle_compromise_tribute_receiver_title
+	remove_global_variable = oe_struggle_compromise_tribute_receiver_dynasty
+	remove_global_variable = oe_struggle_compromise_tribute_payer_dynasty
 	every_player = {
 		limit = {
 			OR = {
