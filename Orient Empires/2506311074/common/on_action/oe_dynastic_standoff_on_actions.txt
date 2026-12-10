@@ -1,0 +1,89 @@
+﻿# [OE] 南北对峙：追加到原版天命局势年度结算（原版 dynastic_cycle_yearly_pulse 由局势 on_yearly 触发）
+# 催化剂只在当前阶段的 future_phases 列了它时才计入，所以下面每项都先查 situation_top_has_catalyst
+dynastic_cycle_yearly_pulse = {
+	on_actions = { oe_dynastic_standoff_yearly_pulse }
+}
+
+oe_dynastic_standoff_yearly_pulse = {
+	effect = {
+		situation:dynastic_cycle ?= {
+			oe_standoff_update_rival_effect = yes
+			if = {
+				limit = { exists = title:h_china.holder }
+				# 危世/新朝征服：对峙成立，向南北对峙推进
+				if = {
+					limit = {
+						situation_top_has_catalyst = catalyst_oe_standoff_formed_yearly
+						var:oe_standoff_rival ?= { oe_standoff_formed_trigger = yes }
+					}
+					trigger_situation_catalyst = catalyst_oe_standoff_formed_yearly
+				}
+				# 危世/新朝征服：对峙态势下，抵消原版“天子持有法理郡不足五成”每年向乱世的推进
+				if = {
+					limit = {
+						situation_top_has_catalyst = catalyst_oe_standoff_posture_yearly
+						oe_standoff_hegemon_too_few_lands_trigger = yes
+						var:oe_standoff_rival ?= { oe_standoff_posture_trigger = yes }
+					}
+					trigger_situation_catalyst = catalyst_oe_standoff_posture_yearly
+				}
+				# 南北对峙：重归一统 → 治世（按天子倾向二选一）
+				if = {
+					limit = {
+						situation_top_has_catalyst = catalyst_oe_standoff_reunified_expansion_yearly
+						oe_standoff_reunified_trigger = yes
+					}
+					if = {
+						limit = { hegemon_favors_expansion_trigger = yes }
+						trigger_situation_catalyst = catalyst_oe_standoff_reunified_expansion_yearly
+					}
+					else = {
+						trigger_situation_catalyst = catalyst_oe_standoff_reunified_advancement_yearly
+					}
+				}
+				# 南北对峙：均势破裂 → 危世（与重归一统互斥）
+				else_if = {
+					limit = {
+						situation_top_has_catalyst = catalyst_oe_standoff_broken_yearly
+						NOT = {
+							var:oe_standoff_rival ?= { oe_standoff_sustained_trigger = yes }
+						}
+					}
+					trigger_situation_catalyst = catalyst_oe_standoff_broken_yearly
+				}
+				# 南北对峙：正统达到预期，向危世的积分每年减少；积分已低于 0 时不再减（仿原版对治世、危世的保护）
+				if = {
+					limit = {
+						situation_top_has_catalyst = catalyst_oe_standoff_above_legitimacy_yearly
+						title:h_china.holder = {
+							legitimacy_level >= dynastic_cycle_legitimacy_expectation
+						}
+						situation_top_sub_region = {
+							phase_takeover_points:situation_dynastic_cycle_phase_instability >= 0
+						}
+					}
+					trigger_situation_catalyst = catalyst_oe_standoff_above_legitimacy_yearly
+				}
+				# 南北对峙：天子的朝贡国天恩每年衰减（原版 yearly_on_actions 只按原有阶段 switch，新阶段会落空）
+				if = {
+					limit = { situation_current_phase = situation_dynastic_cycle_phase_standoff }
+					title:h_china.holder = {
+						if = {
+							limit = { exists = top_participant_group:dynastic_cycle }
+							every_tributary = {
+								limit = { subject_standing >= 1 } # 原版：低于 1 不再减
+								add_subject_standing = {
+									value = oe_imperial_grace_loss_standoff_value
+									min = { # 不减到 0 以下
+										value = subject_standing
+										multiply = -1
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

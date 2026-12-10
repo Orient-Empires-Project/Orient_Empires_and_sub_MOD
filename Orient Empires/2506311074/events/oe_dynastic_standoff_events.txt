@@ -1,0 +1,109 @@
+﻿namespace = oe_dynastic_standoff
+
+# [OE] 进入南北对峙：通知天子与（玩家）对手。由阶段 on_start 的 oe_standoff_notify_effect 触发
+oe_dynastic_standoff.0001 = {
+	type = character_event
+	window = fullscreen_event
+	queue_icon = "gfx/interface/icons/situation_types/dynastic_cycle.dds"
+	title = oe_dynastic_standoff.0001.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					scope:oe_standoff_hegemon = root
+					exists = scope:oe_standoff_rival
+				}
+				desc = oe_dynastic_standoff.0001.desc.hegemon
+			}
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					exists = scope:oe_standoff_rival
+					scope:oe_standoff_rival = root
+				}
+				desc = oe_dynastic_standoff.0001.desc.rival
+			}
+			desc = oe_dynastic_standoff.0001.desc.fallback
+		}
+	}
+	theme = dynastic_cycle
+	override_background = { reference = oe_fullscreen_dynastic_cycle_standoff }
+
+	widgets = {
+		widget = {
+			gui = "event_window_widget_situation_info_dynastic_cycle"
+			container = "dynamic_content_widget"
+			controller = situation_info
+			setup_scope = { situation:dynastic_cycle = { save_scope_as = situation } }
+		}
+	}
+	trigger = {
+		current_date_is_start_date_trigger = no
+	}
+
+	immediate = {
+		title:h_china.holder ?= { save_scope_as = oe_standoff_hegemon }
+		situation:dynastic_cycle.var:oe_standoff_rival ?= { save_scope_as = oe_standoff_rival }
+	}
+
+	option = {
+		name = oe_dynastic_standoff.0001.a
+	}
+}
+
+# [OE] 南北议和：天子遣使向玩家对手请和。由决议 oe_standoff_peace_treaty_decision 触发
+# 需要 scope:oe_peace_emperor（天子）、scope:oe_peace_rival（对手，即 root）
+oe_dynastic_standoff.0011 = {
+	type = character_event
+	title = oe_dynastic_standoff.0011.t
+	desc = oe_dynastic_standoff.0011.desc
+	theme = diplomacy
+	override_background = { reference = oe_dynastic_cycle_peace_treaty }
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_peace_emperor
+		animation = worry
+	}
+
+	# 送达时与作答时都重新核验（天子易人、对峙态势不再、已有岁贡约定、局势已离开危世等），不成立则作罢
+	trigger = {
+		oe_standoff_peace_offer_valid_trigger = yes
+	}
+
+	option = { # 接受
+		name = oe_dynastic_standoff.0011.a
+		if = {
+			limit = { oe_standoff_peace_offer_valid_trigger = yes }
+			oe_standoff_peace_treaty_effect = yes
+			scope:oe_peace_emperor = {
+				send_interface_toast = {
+					type = event_toast_effect_good
+					title = oe_standoff_peace_accepted_toast
+					left_icon = root
+					custom_tooltip = oe_standoff_peace_accepted_tt
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_standoff_peace_expired_tt
+		}
+		ai_chance = { base = 100 }
+	}
+
+	option = { # 拒绝
+		name = oe_dynastic_standoff.0011.b
+		scope:oe_peace_emperor = {
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = oe_standoff_peace_refused_toast
+				left_icon = root
+				custom_tooltip = oe_standoff_peace_refused_tt
+			}
+		}
+		ai_chance = { base = 0 }
+	}
+}

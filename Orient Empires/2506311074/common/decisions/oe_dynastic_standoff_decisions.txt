@@ -1,0 +1,108 @@
+﻿# [OE] 南北议和（参考绍兴和议）
+# 危世/新朝征服下，天子向形成对峙态势的接壤对手称臣纳贡、停战划界，天命局势直接进入南北对峙。
+# 对手若是塞上局势的局内人，同时视同对手点了“划界而治”，结束塞上局势（法理定界只涉及天下之外的塞外王国，天下法理不变）。岁贡与榷场沿用划界而治的机制，两者共用同一全局变量，所以已有岁贡约定时不显示。
+# 对手是 AI 时立即生效；是玩家时由对方在事件 oe_dynastic_standoff.0011 里决定是否接受。
+oe_standoff_peace_treaty_decision = {
+	decision_group_type = dynastic_cycle
+	title = oe_standoff_peace_treaty_decision
+	desc = oe_standoff_peace_treaty_decision_desc
+	selection_tooltip = oe_standoff_peace_treaty_decision_tooltip
+	confirm_text = oe_standoff_peace_treaty_decision_confirm
+	picture = {
+		reference = "gfx/interface/illustrations/event_story/oe_dynastic_cycle_peace_treaty.dds"
+	}
+	sort_order = 80
+	cooldown = { years = 10 }
+
+	is_shown = {
+		has_tgp_dlc_trigger = yes
+		has_title = title:h_china
+		situation:dynastic_cycle ?= {
+			OR = {
+				situation_current_phase = situation_dynastic_cycle_phase_instability
+				situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+			}
+		}
+		NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	}
+
+	is_valid = {
+		is_independent_ruler = yes
+		custom_tooltip = {
+			text = oe_standoff_peace_treaty_decision_rival_tt
+			any_neighboring_top_liege_realm_owner = { oe_standoff_posture_trigger = yes }
+		}
+		custom_tooltip = {
+			text = oe_standoff_peace_treaty_decision_single_rival_tt
+			oe_standoff_peace_single_rival_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		save_scope_as = oe_peace_emperor
+		ordered_neighboring_top_liege_realm_owner = {
+			limit = { oe_standoff_posture_trigger = yes }
+			order_by = oe_standoff_region_share_value
+			save_scope_as = oe_peace_rival
+		}
+		if = {
+			limit = { exists = scope:oe_peace_rival }
+			if = {
+				limit = { scope:oe_peace_rival = { is_ai = no } }
+				custom_tooltip = oe_standoff_peace_treaty_decision_ask_tt
+				show_as_tooltip = { oe_standoff_peace_treaty_effect = yes }
+				hidden_effect = {
+					scope:oe_peace_rival = { trigger_event = oe_dynastic_standoff.0011 }
+				}
+			}
+			else = {
+				oe_standoff_peace_treaty_effect = yes
+			}
+		}
+	}
+
+	ai_check_interval = 12
+
+	ai_will_do = {
+		base = 0
+		# 向乱世的积分已过半
+		modifier = {
+			add = 100
+			situation:dynastic_cycle ?= {
+				situation_top_sub_region = {
+					phase_takeover_points:situation_dynastic_cycle_phase_chaos >= oe_standoff_peace_ai_chaos_points_value
+				}
+			}
+		}
+		# 正与对手交战且战况不利
+		modifier = {
+			add = 100
+			any_character_war = {
+				OR = {
+					AND = {
+						primary_defender = root
+						primary_attacker = { oe_standoff_posture_trigger = yes }
+						defender_war_score <= oe_standoff_peace_ai_losing_war_score_value
+					}
+					AND = {
+						primary_attacker = root
+						primary_defender = { oe_standoff_posture_trigger = yes }
+						attacker_war_score <= oe_standoff_peace_ai_losing_war_score_value
+					}
+				}
+			}
+		}
+		# 军力远胜对手时不议和
+		modifier = {
+			factor = 0
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_posture_trigger = yes
+				oe_standoff_peace_strength_ratio_value >= oe_standoff_peace_ai_strength_ratio_value
+			}
+		}
+	}
+}

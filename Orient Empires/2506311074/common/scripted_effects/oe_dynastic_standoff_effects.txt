@@ -1,0 +1,122 @@
+﻿# [OE] 南北对峙（天命局势新阶段）
+
+# 记录对手：与天子接壤的帝国级独立君主中占华夏地区最多的一位，存于 situation:dynastic_cycle 的 var:oe_standoff_rival
+oe_standoff_update_rival_effect = {
+	situation:dynastic_cycle ?= {
+		if = {
+			limit = { has_variable = oe_standoff_rival }
+			remove_variable = oe_standoff_rival
+		}
+	}
+	title:h_china.holder ?= {
+		ordered_neighboring_top_liege_realm_owner = {
+			limit = { oe_standoff_rival_trigger = yes }
+			order_by = oe_standoff_region_share_value
+			situation:dynastic_cycle ?= {
+				set_variable = {
+					name = oe_standoff_rival
+					value = prev
+				}
+			}
+		}
+	}
+}
+
+# 进入南北对峙：通知天子与（玩家）对手
+oe_standoff_notify_effect = {
+	title:h_china.holder ?= {
+		if = {
+			limit = {
+				top_participant_group:dynastic_cycle ?= {
+					participant_group_type = hegemon_ruler
+				}
+			}
+			trigger_event = oe_dynastic_standoff.0001
+		}
+	}
+	situation:dynastic_cycle.var:oe_standoff_rival ?= {
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_dynastic_standoff.0001
+		}
+	}
+}
+
+# 南北议和成立（决议 oe_standoff_peace_treaty_decision、事件 oe_dynastic_standoff.0011）
+# 需要 scope:oe_peace_emperor（天子）与 scope:oe_peace_rival（对手）
+#   停战：两国之间的战争一律白和平，并互相停战 20 年
+#   称臣纳贡：天子失去威望与正统；岁贡与榷场沿用塞上局势“划界而治”的机制（同一全局变量，每年由 oe_struggle_compromise_tribute_pulse 结算，两国开战即止）
+#   天命局势：直接进入南北对峙
+#   塞上局势：对手若是局内人，视同其点了“划界而治”，局势就此结束
+oe_standoff_peace_treaty_effect = {
+	scope:oe_peace_emperor = {
+		every_character_war = {
+			limit = {
+				OR = {
+					AND = {
+						is_attacker = scope:oe_peace_emperor
+						is_defender = scope:oe_peace_rival
+					}
+					AND = {
+						is_attacker = scope:oe_peace_rival
+						is_defender = scope:oe_peace_emperor
+					}
+				}
+			}
+			end_war = white_peace
+		}
+		add_truce_both_ways = {
+			character = scope:oe_peace_rival
+			days = oe_standoff_peace_truce_days_value
+			name = OE_TRUCE_STANDOFF_PEACE
+		}
+		add_prestige = major_prestige_loss
+		add_legitimacy = medium_legitimacy_loss
+	}
+	scope:oe_peace_emperor = { save_scope_as = oe_tribute_payer }
+	scope:oe_peace_rival = { save_scope_as = oe_tribute_receiver }
+	set_global_variable = {
+		name = oe_struggle_compromise_tribute_receiver_title
+		value = scope:oe_peace_rival.primary_title
+	}
+	custom_tooltip = oe_struggle_compromise_tribute_started_tt
+	hidden_effect = { oe_struggle_compromise_border_market_refresh_effect = yes }
+	situation:dynastic_cycle ?= {
+		set_variable = {
+			name = oe_standoff_rival
+			value = scope:oe_peace_rival
+		}
+	}
+	# 对手是塞上局势的局内人：按对手点了“划界而治”处理，结束塞上局势（参考绍兴和议；此后不再需要塞上局势）
+	# oe_struggle.0901 负责法理定界、授予帝国、局内人停战与奖励、岁贡（受方同为对手）、天命局势的划界催化剂、结束局势并通知玩家
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_standoff_peace_ends_struggle_trigger = yes }
+		}
+		custom_tooltip = oe_standoff_peace_treaty_struggle_tt
+		custom_tooltip = oe_struggle_compromise_de_jure_tt
+		custom_tooltip = oe_struggle_compromise_empire_grant_tt
+		scope:oe_peace_rival = {
+			if = {
+				limit = { has_legitimacy = yes }
+				add_legitimacy = major_legitimacy_gain
+			}
+			hidden_effect = { trigger_event = oe_struggle.0901 }
+		}
+		situation:dynastic_cycle ?= {
+			if = {
+				limit = { situation_top_has_catalyst = catalyst_oe_standoff_treaty }
+				custom_tooltip = oe_standoff_peace_treaty_situation_tt
+			}
+		}
+	}
+	else = {
+		situation:dynastic_cycle ?= {
+			if = {
+				limit = { situation_top_has_catalyst = catalyst_oe_standoff_peace_treaty }
+				custom_tooltip = oe_standoff_peace_treaty_situation_tt
+				hidden_effect = { trigger_situation_catalyst = catalyst_oe_standoff_peace_treaty }
+			}
+		}
+	}
+}

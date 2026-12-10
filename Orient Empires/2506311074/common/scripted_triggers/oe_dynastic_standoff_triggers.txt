@@ -1,0 +1,122 @@
+﻿# [OE] 南北对峙（天命局势新阶段）判定
+#   对峙态势 = 天子与一位接壤的独立帝国级君主各占华夏地区 ≥20%、合计 ≥60%
+#   对峙成立 = 对峙态势 + 双方各完整控制江淮—秦岭一线 11 处要地中的至少 2 处（与塞上局势“划界而治”决议同一批公爵领）
+#   对峙维持 = 双方各占 ≥12%、合计 ≥60%
+#   重归一统 = 天子持有天下法理郡 ≥50%，且没有接壤的统治者占华夏地区 ≥12%
+# 对手存于 situation:dynastic_cycle 的 var:oe_standoff_rival，每年由 oe_standoff_update_rival_effect 更新
+
+# 作用域：角色。与天子接壤、帝国级的独立君主
+oe_standoff_rival_trigger = {
+	exists = title:h_china.holder
+	NOT = { title:h_china.holder = this }
+	is_alive = yes
+	is_landed = yes
+	is_independent_ruler = yes
+	highest_held_title_tier >= tier_empire
+	any_neighboring_top_liege_realm_owner = {
+		this = title:h_china.holder
+	}
+}
+
+# 作用域：角色。完整控制江淮—秦岭一线要地至少 2 处
+oe_standoff_line_trigger = {
+	calc_true_if = {
+		amount >= 2
+		completely_controls = title:d_fengxiang
+		completely_controls = title:d_yongxing
+		completely_controls = title:d_shanguo
+		completely_controls = title:d_dongji
+		completely_controls = title:d_biansong
+		completely_controls = title:d_chenxu
+		completely_controls = title:d_xusi
+		completely_controls = title:d_xingyuan
+		completely_controls = title:d_xiangdeng
+		completely_controls = title:d_huaixi
+		completely_controls = title:d_huainan
+	}
+}
+
+# 作用域：对手。对峙态势
+oe_standoff_posture_trigger = {
+	oe_standoff_rival_trigger = yes
+	oe_standoff_region_share_value >= oe_standoff_side_share_value
+	title:h_china.holder = {
+		oe_standoff_region_share_value >= oe_standoff_side_share_value
+	}
+	oe_standoff_combined_share_value >= oe_standoff_combined_share_min_value
+}
+
+# 作用域：对手。对峙成立
+oe_standoff_formed_trigger = {
+	oe_standoff_posture_trigger = yes
+	oe_standoff_line_trigger = yes
+	title:h_china.holder = {
+		oe_standoff_line_trigger = yes
+	}
+}
+
+# 作用域：对手。对峙维持（不满足且未重归一统时，南北对峙每年向危世推进）
+oe_standoff_sustained_trigger = {
+	oe_standoff_rival_trigger = yes
+	oe_standoff_region_share_value >= oe_standoff_hold_share_value
+	title:h_china.holder = {
+		oe_standoff_region_share_value >= oe_standoff_hold_share_value
+	}
+	oe_standoff_combined_share_value >= oe_standoff_combined_share_min_value
+}
+
+# 任意作用域。天子持有的天下法理郡不足五成（与原版 catalyst_hegemony_too_few_lands 同一判定）
+oe_standoff_hegemon_too_few_lands_trigger = {
+	exists = title:h_china.holder
+	title:h_china = {
+		any_de_jure_county = {
+			percent < catalyst_hegemony_too_few_lands_value
+			holder.top_liege ?= title:h_china.holder
+		}
+	}
+}
+
+# 任意作用域。重归一统
+oe_standoff_reunified_trigger = {
+	exists = title:h_china.holder
+	oe_standoff_hegemon_too_few_lands_trigger = no
+	title:h_china.holder = {
+		NOT = {
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_region_share_value >= oe_standoff_hold_share_value
+			}
+		}
+	}
+}
+
+# 作用域：天子。恰好只有一位接壤君主形成对峙态势（三方鼎立时不算南北，南北议和不可用）
+oe_standoff_peace_single_rival_trigger = {
+	NOT = {
+		any_neighboring_top_liege_realm_owner = {
+			count >= 2
+			oe_standoff_posture_trigger = yes
+		}
+	}
+}
+
+# 作用域：对手（事件 oe_dynastic_standoff.0011 的 root）。玩家对手作答时，南北议和是否仍可成立；需要 scope:oe_peace_emperor
+oe_standoff_peace_offer_valid_trigger = {
+	exists = scope:oe_peace_emperor
+	scope:oe_peace_emperor = {
+		has_title = title:h_china
+		is_independent_ruler = yes
+		oe_standoff_peace_single_rival_trigger = yes
+	}
+	oe_standoff_posture_trigger = yes
+	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	situation:dynastic_cycle ?= { situation_top_has_catalyst = catalyst_oe_standoff_peace_treaty }
+}
+
+# 作用域：对手。南北议和是否同时以“划界而治”结束塞上局势：局势仍在，且对手是局内人（不限阶段）
+oe_standoff_peace_ends_struggle_trigger = {
+	exists = struggle:tartaria_struggle
+	any_character_struggle = {
+		involvement = involved
+		is_struggle_type = tartaria_struggle
+	}
+}
