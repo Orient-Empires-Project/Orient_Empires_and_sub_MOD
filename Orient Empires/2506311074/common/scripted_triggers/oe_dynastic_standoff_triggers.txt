@@ -157,6 +157,20 @@ oe_standoff_peace_war_trigger = {
 	}
 }
 
+# 作用域：战争。两国之间的战争：一方领兵者属天子一方，另一方领兵者属对手一方（议和时一律罢兵）
+oe_standoff_peace_realm_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = { top_liege = scope:oe_peace_rival }
+			primary_defender = { top_liege = scope:oe_peace_emperor }
+		}
+		AND = {
+			primary_defender = { top_liege = scope:oe_peace_rival }
+			primary_attacker = { top_liege = scope:oe_peace_emperor }
+		}
+	}
+}
+
 # 作用域：战争。相持：已打满 3 年，对手一方仍未占明显上风
 oe_standoff_peace_war_stalemate_trigger = {
 	war_days >= oe_standoff_peace_stalemate_days_value
@@ -196,7 +210,47 @@ oe_standoff_peace_at_war_trigger = {
 	any_character_war = { oe_standoff_peace_war_trigger = yes }
 }
 
+# 作用域：对手。在与天子一方的战事中已大败（和约改为“隆兴式”）
+oe_standoff_peace_rival_routed_trigger = {
+	any_character_war = {
+		oe_standoff_peace_war_trigger = yes
+		oe_standoff_peace_war_rout_trigger = yes
+	}
+}
+
+# 作用域：战争。由 scope:oe_recall_leader（天子的封臣）领兵、对方领兵者属对手一方的战争（金牌召还）
+oe_standoff_peace_recall_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = scope:oe_recall_leader
+			primary_defender = { top_liege = scope:oe_peace_rival }
+		}
+		AND = {
+			primary_defender = scope:oe_recall_leader
+			primary_attacker = { top_liege = scope:oe_peace_rival }
+		}
+	}
+}
+
 # ---- 南北议和·迎还（需要 scope:oe_peace_emperor）----
+
+# 作用域：囚犯。天子的父母、配偶或子女（前代天子另由事件 oe_dynastic_standoff.0031 处理）
+oe_standoff_peace_captive_kin_trigger = {
+	OR = {
+		is_spouse_of = scope:oe_peace_emperor
+		father ?= scope:oe_peace_emperor
+		mother ?= scope:oe_peace_emperor
+		any_child = { this = scope:oe_peace_emperor }
+	}
+	NOT = { has_trait = shanghuang }
+}
+
+# 作用域：囚犯。与天子同王朝的前代天子（有上皇特质，如靖康之变后的徽宗、钦宗）
+oe_standoff_peace_captive_former_emperor_trigger = {
+	has_trait = shanghuang
+	exists = scope:oe_peace_emperor.dynasty
+	dynasty ?= scope:oe_peace_emperor.dynasty
+}
 
 # 作用域：对手。扣押着天子的父母或配偶（AI 天子议和的动机，仿高宗为迎还徽宗与韦太后求和）
 oe_standoff_peace_holds_emperor_kin_trigger = {

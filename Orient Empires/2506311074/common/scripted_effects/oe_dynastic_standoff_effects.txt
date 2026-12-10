@@ -44,11 +44,25 @@ oe_standoff_notify_effect = {
 
 # 南北议和成立（决议 oe_standoff_peace_treaty_decision、事件 oe_dynastic_standoff.0011）
 # 需要 scope:oe_peace_emperor（天子）与 scope:oe_peace_rival（对手）
-#   停战：两国之间的战争一律白和平，并互相停战 20 年
-#   称臣纳贡：天子失去威望与正统；岁贡与榷场沿用塞上局势“划界而治”的机制（同一全局变量，每年由 oe_struggle_compromise_tribute_pulse 结算，两国开战即止）
+#   和约：对手在交战中已大败时为“隆兴式”（天子不失威望与正统，岁贡减为八成），否则为“绍兴式”
+#   停战：两国之间的战争一律白和平，天子与对手互相停战 20 年
+#   金牌召还：天子封臣与对手一方的战争，AI 领兵者白和平，玩家领兵者在事件 oe_dynastic_standoff.0021 中选择奉诏班师或抗旨不还
+#   迎还：对手释放扣押的天子父母、配偶与子女；前代天子死在对手狱中的，迎还梓宫、天子获得正统；在世的前代天子由天子在事件 oe_dynastic_standoff.0031 中决定是否迎还
+#   称臣纳贡：岁贡与榷场沿用塞上局势“划界而治”的机制（同一全局变量，每年由 oe_struggle_compromise_tribute_pulse 结算，两国开战即止）
 #   天命局势：直接进入南北对峙
 #   塞上局势：对手若是局内人，视同其点了“划界而治”，局势就此结束
 oe_standoff_peace_treaty_effect = {
+	# 隆兴式：须在停战前判定
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_standoff_peace_rival_routed_trigger = yes }
+		}
+		save_scope_value_as = {
+			name = oe_peace_longxing
+			value = yes
+		}
+		custom_tooltip = oe_standoff_peace_longxing_tt
+	}
 	scope:oe_peace_emperor = {
 		every_character_war = {
 			limit = {
@@ -61,6 +75,22 @@ oe_standoff_peace_treaty_effect = {
 						is_attacker = scope:oe_peace_rival
 						is_defender = scope:oe_peace_emperor
 					}
+					oe_standoff_peace_realm_war_trigger = yes
+				}
+				# 玩家封臣领兵、天子随同参战的战争留给下面的金牌召还处理
+				NOT = {
+					primary_attacker = {
+						is_ai = no
+						NOT = { this = scope:oe_peace_emperor }
+						top_liege = scope:oe_peace_emperor
+					}
+				}
+				NOT = {
+					primary_defender = {
+						is_ai = no
+						NOT = { this = scope:oe_peace_emperor }
+						top_liege = scope:oe_peace_emperor
+					}
 				}
 			}
 			end_war = white_peace
@@ -70,13 +100,114 @@ oe_standoff_peace_treaty_effect = {
 			days = oe_standoff_peace_truce_days_value
 			name = OE_TRUCE_STANDOFF_PEACE
 		}
-		add_prestige = major_prestige_loss
-		add_legitimacy = medium_legitimacy_loss
+		if = {
+			limit = {
+				NOT = { exists = scope:oe_peace_longxing }
+			}
+			add_prestige = major_prestige_loss
+			add_legitimacy = medium_legitimacy_loss
+		}
+	}
+	# 金牌召还：天子封臣与对手一方的战争（天子本人不在其中，如 1134 年开局岳飞领兵的战争）
+	if = {
+		limit = {
+			scope:oe_peace_emperor = {
+				any_vassal_or_below = {
+					is_at_war = yes
+					save_temporary_scope_as = oe_recall_leader
+					any_character_war = { oe_standoff_peace_recall_war_trigger = yes }
+				}
+			}
+		}
+		custom_tooltip = oe_standoff_peace_recall_tt
+		hidden_effect = {
+			scope:oe_peace_emperor = {
+				every_vassal_or_below = {
+					limit = {
+						is_at_war = yes
+						save_temporary_scope_as = oe_recall_leader
+						any_character_war = { oe_standoff_peace_recall_war_trigger = yes }
+					}
+					save_scope_as = oe_recall_leader
+					if = {
+						limit = { is_ai = no }
+						trigger_event = oe_dynastic_standoff.0021
+					}
+					else = {
+						every_character_war = {
+							limit = { oe_standoff_peace_recall_war_trigger = yes }
+							end_war = white_peace
+						}
+					}
+				}
+			}
+		}
+	}
+	# 迎还：对手释放扣押的天子父母、配偶与子女，送回天子宫廷（其余宗室仍可按原版赎回）
+	if = {
+		limit = {
+			scope:oe_peace_rival = {
+				any_prisoner = { oe_standoff_peace_captive_kin_trigger = yes }
+			}
+		}
+		custom_tooltip = oe_standoff_peace_captives_tt
+		hidden_effect = {
+			scope:oe_peace_rival = {
+				every_prisoner = {
+					limit = { oe_standoff_peace_captive_kin_trigger = yes }
+					release_from_prison = yes
+					if = {
+						limit = {
+							is_landed = no
+							NOT = { is_courtier_of = scope:oe_peace_emperor }
+						}
+						save_temporary_scope_as = oe_returning_captive
+						scope:oe_peace_emperor = { add_courtier = scope:oe_returning_captive }
+					}
+				}
+			}
+		}
+	}
+	# 迎还梓宫：与天子同王朝的前代天子死在对手狱中（on_death 时由 oe_standoff_captive_emperor_death 记下）
+	if = {
+		limit = {
+			has_global_variable = oe_standoff_imperial_remains_dynasty
+			has_global_variable = oe_standoff_imperial_remains_holder_dynasty
+			scope:oe_peace_emperor = { dynasty ?= global_var:oe_standoff_imperial_remains_dynasty }
+			scope:oe_peace_rival = { dynasty ?= global_var:oe_standoff_imperial_remains_holder_dynasty }
+		}
+		custom_tooltip = oe_standoff_peace_remains_tt
+		scope:oe_peace_emperor = { add_legitimacy = medium_legitimacy_gain }
+		hidden_effect = {
+			remove_global_variable = oe_standoff_imperial_remains_dynasty
+			remove_global_variable = oe_standoff_imperial_remains_holder_dynasty
+		}
 	}
 	scope:oe_peace_emperor = { save_scope_as = oe_tribute_payer }
 	scope:oe_peace_rival = { save_scope_as = oe_tribute_receiver }
 	custom_tooltip = oe_struggle_compromise_tribute_started_tt
-	hidden_effect = { oe_struggle_compromise_tribute_set_effect = yes }
+	hidden_effect = {
+		oe_struggle_compromise_tribute_set_effect = yes
+		if = {
+			limit = { exists = scope:oe_peace_longxing }
+			set_global_variable = {
+				name = oe_struggle_compromise_tribute_ratio
+				value = oe_standoff_peace_longxing_tribute_ratio_value
+			}
+		}
+	}
+	# 在世的前代天子：是否迎还由天子决定（事件 oe_dynastic_standoff.0031；放在立约之后，迎还时岁贡加价才有约可加）
+	if = {
+		limit = {
+			scope:oe_peace_rival = {
+				any_prisoner = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+			}
+		}
+		custom_tooltip = oe_standoff_peace_former_emperor_tt
+		hidden_effect = {
+			scope:oe_peace_emperor = { trigger_event = oe_dynastic_standoff.0031 }
+		}
+	}
 	situation:dynastic_cycle ?= {
 		set_variable = {
 			name = oe_standoff_rival
