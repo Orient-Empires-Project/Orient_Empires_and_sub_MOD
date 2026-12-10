@@ -107,3 +107,170 @@ oe_dynastic_standoff.0011 = {
 		ai_chance = { base = 0 }
 	}
 }
+
+# [OE] 南北议和·金牌召还：天子已与对手议和，玩家封臣仍领兵与对手一方交战。由 oe_standoff_peace_treaty_effect 触发
+# 需要 scope:oe_peace_emperor、scope:oe_peace_rival；root 为该封臣
+oe_dynastic_standoff.0021 = {
+	type = character_event
+	title = oe_dynastic_standoff.0021.t
+	desc = oe_dynastic_standoff.0021.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_peace_emperor
+		animation = dismissal
+	}
+
+	trigger = {
+		exists = scope:oe_peace_emperor
+		exists = scope:oe_peace_rival
+		save_temporary_scope_as = oe_recall_leader
+		any_character_war = { oe_standoff_peace_recall_war_trigger = yes }
+	}
+
+	immediate = {
+		save_scope_as = oe_recall_leader
+	}
+
+	option = { # 奉诏班师
+		name = oe_dynastic_standoff.0021.a
+		every_character_war = {
+			limit = { oe_standoff_peace_recall_war_trigger = yes }
+			end_war = white_peace
+		}
+		scope:oe_peace_emperor = {
+			add_opinion = {
+				target = root
+				modifier = respect_opinion
+				opinion = 20
+			}
+		}
+		stress_impact = {
+			wrathful = minor_stress_impact_gain
+			ambitious = minor_stress_impact_gain
+			brave = minor_stress_impact_gain
+		}
+		ai_chance = { base = 100 }
+	}
+
+	option = { # 抗旨不还
+		name = oe_dynastic_standoff.0021.b
+		custom_tooltip = oe_dynastic_standoff.0021.b.tt
+		scope:oe_peace_emperor = {
+			add_opinion = {
+				target = root
+				modifier = oe_standoff_disobeyed_recall_opinion
+			}
+		}
+		stress_impact = {
+			just = minor_stress_impact_gain
+		}
+		ai_chance = { base = 0 }
+	}
+}
+
+# [OE] 南北议和·迎还上皇：对手扣押着与天子同王朝的前代天子（如靖康之变后的徽宗、钦宗）。由 oe_standoff_peace_treaty_effect 触发
+# 需要 scope:oe_peace_emperor（root）、scope:oe_peace_rival。历史上高宗未迎还钦宗，AI 多半不迎还
+oe_dynastic_standoff.0031 = {
+	type = character_event
+	title = oe_dynastic_standoff.0031.t
+	desc = oe_dynastic_standoff.0031.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_former_emperor
+		animation = sadness
+	}
+
+	trigger = {
+		exists = scope:oe_peace_rival
+		scope:oe_peace_rival = {
+			any_prisoner = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+		}
+	}
+
+	immediate = {
+		scope:oe_peace_rival = {
+			ordered_prisoner = {
+				limit = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+				order_by = age
+				save_scope_as = oe_former_emperor
+			}
+		}
+	}
+
+	option = { # 迎还
+		name = oe_dynastic_standoff.0031.a
+		scope:oe_peace_rival = {
+			every_prisoner = {
+				limit = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+				release_from_prison = yes
+				if = {
+					limit = {
+						is_landed = no
+						NOT = { is_courtier_of = root }
+					}
+					save_temporary_scope_as = oe_returning_captive
+					root = { add_courtier = scope:oe_returning_captive }
+				}
+				if = {
+					limit = { has_weak_claim_on = root.primary_title }
+					make_claim_strong = root.primary_title
+				}
+				else_if = {
+					limit = {
+						NOT = { has_claim_on = root.primary_title }
+					}
+					add_pressed_claim = root.primary_title
+				}
+			}
+		}
+		add_legitimacy = minor_legitimacy_gain
+		if = {
+			limit = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+			custom_tooltip = oe_dynastic_standoff.0031.a.tribute_tt
+			hidden_effect = {
+				set_global_variable = {
+					name = oe_struggle_compromise_tribute_ratio
+					value = {
+						value = 1
+						if = {
+							limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+							value = global_var:oe_struggle_compromise_tribute_ratio
+						}
+						multiply = oe_standoff_peace_former_emperor_tribute_ratio_value
+					}
+				}
+			}
+		}
+		ai_chance = {
+			base = 10
+			modifier = {
+				add = 20
+				has_trait = compassionate
+			}
+			modifier = {
+				factor = 0.5
+				has_trait = paranoid
+			}
+			modifier = {
+				factor = 0.5
+				has_trait = ambitious
+			}
+		}
+	}
+
+	option = { # 不迎还
+		name = oe_dynastic_standoff.0031.b
+		stress_impact = {
+			compassionate = medium_stress_impact_gain
+		}
+		ai_chance = { base = 90 }
+	}
+}
