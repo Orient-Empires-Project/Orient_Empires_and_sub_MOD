@@ -341,7 +341,7 @@ oe_struggle_conciliation_cultural_acceptance_effect = {
 }
 
 # ==================================================================
-# 划界而治（绍兴和议式）：法理定界、岁贡、榷场
+# 划界而治（绍兴和议式）：法理定界、授予帝国、岁贡、榷场
 # ==================================================================
 
 # 法理定界：每位独立的局内皇帝（主头衔为帝国级，天下之主除外）把自己完全控制、
@@ -377,6 +377,63 @@ oe_struggle_compromise_de_jure_effect = {
 				}
 			}
 		}
+	}
+}
+
+# 授予帝国：每位独立的局内皇帝（天下之主除外），对天下内无人持有、且自己控制其至少一半法理郡的帝国头衔，直接获得该头衔。
+# 法理不变（仍在天下，天子收复不受影响），只是让其成为当地封臣的合法领主：否则 AI 不建帝国、又把王国分封出去时，
+# 这些封臣交的税和兵会减半。用 granted 方式授予，不算建号（不触发开国君主等庙号）；授完把主头衔设回原来的，保住原国号。
+# 在结局事件 oe_struggle.0901 中、法理定界之后调用
+oe_struggle_compromise_empire_grant_effect = {
+	struggle:tartaria_struggle = {
+		every_involved_ruler = {
+			limit = {
+				is_independent_ruler = yes
+				primary_title.tier = tier_empire
+				primary_title = { is_mercenary_company = no }
+				NOT = { title:h_china.holder ?= this }
+			}
+			save_temporary_scope_as = oe_grant_emperor
+			primary_title = { save_temporary_scope_as = oe_grant_old_primary }
+			oe_struggle_compromise_empire_grant_one_effect = { EMPIRE = e_zhongyuan }
+			oe_struggle_compromise_empire_grant_one_effect = { EMPIRE = e_yongliang }
+			oe_struggle_compromise_empire_grant_one_effect = { EMPIRE = e_jingyang }
+			oe_struggle_compromise_empire_grant_one_effect = { EMPIRE = e_liangyi }
+			oe_struggle_compromise_empire_grant_one_effect = { EMPIRE = e_lingnan }
+			if = {
+				limit = {
+					NOT = { primary_title = scope:oe_grant_old_primary }
+				}
+				set_primary_title_to = scope:oe_grant_old_primary
+			}
+		}
+	}
+}
+
+# 作用域：局内皇帝（需要 scope:oe_grant_emperor）。$EMPIRE$ = 天下内的帝国头衔
+oe_struggle_compromise_empire_grant_one_effect = {
+	if = {
+		limit = {
+			NOT = { exists = title:$EMPIRE$.holder }
+			title:$EMPIRE$ = {
+				any_de_jure_county = {
+					percent >= oe_struggle_compromise_empire_grant_share_value
+					holder ?= { top_liege = scope:oe_grant_emperor }
+				}
+			}
+		}
+		create_title_and_vassal_change = {
+			type = granted
+			save_scope_as = oe_grant_change
+			add_claim_on_loss = no
+		}
+		title:$EMPIRE$ = {
+			change_title_holder = {
+				holder = scope:oe_grant_emperor
+				change = scope:oe_grant_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_grant_change
 	}
 }
 
