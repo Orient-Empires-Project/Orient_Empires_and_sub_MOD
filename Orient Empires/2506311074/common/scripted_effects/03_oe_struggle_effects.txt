@@ -690,3 +690,65 @@ oe_struggle_compromise_border_market_clear_effect = {
 	}
 	clear_global_variable_list = oe_struggle_compromise_market_counties
 }
+
+# 草原再起（oe_steppe_rises_pulse，每年检查，全局只触发一次）：
+# 大蒙古国或众汗之汗的头衔出现、且持有者主都城在塞上时，塞上局势已结束则以敌对阶段重开，仍在进行则直接转入敌对阶段
+oe_steppe_rises_effect = {
+	if = {
+		limit = {
+			exists = title:e_mongol_empire.holder
+			title:e_mongol_empire.holder = { oe_steppe_rises_khan_trigger = yes }
+		}
+		title:e_mongol_empire.holder = { save_scope_as = oe_steppe_khan }
+	}
+	else_if = {
+		limit = {
+			exists = global_var:greatest_of_khans_title
+			exists = global_var:greatest_of_khans_title.holder
+			global_var:greatest_of_khans_title.holder = { oe_steppe_rises_khan_trigger = yes }
+		}
+		global_var:greatest_of_khans_title.holder = { save_scope_as = oe_steppe_khan }
+	}
+	if = {
+		limit = { exists = scope:oe_steppe_khan }
+		set_global_variable = {
+			name = oe_steppe_rises_done
+			value = yes
+		}
+		if = {
+			limit = { exists = struggle:tartaria_struggle }
+			struggle:tartaria_struggle = {
+				if = {
+					limit = {
+						NOT = { is_struggle_phase = struggle_tartaria_phase_hostility }
+					}
+					change_struggle_phase = struggle_tartaria_phase_hostility
+				}
+			}
+			every_player = {
+				limit = { oe_steppe_rises_notify_trigger = yes }
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_steppe_rises_msg
+					desc = oe_steppe_rises_msg_hostility_desc
+					left_icon = scope:oe_steppe_khan
+				}
+			}
+		}
+		else = {
+			start_struggle = {
+				struggle_type = tartaria_struggle
+				start_phase = struggle_tartaria_phase_hostility
+			}
+			every_player = {
+				limit = { oe_steppe_rises_notify_trigger = yes }
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_steppe_rises_msg
+					desc = oe_steppe_rises_msg_restart_desc
+					left_icon = scope:oe_steppe_khan
+				}
+			}
+		}
+	}
+}
