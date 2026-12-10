@@ -508,23 +508,17 @@ oe_struggle_compromise_tribute_record_dynasties_effect = {
 	}
 }
 
-# 历史开局的岁贡（tgp_dynastic_cycle_history.txt 1141.12.1 绍兴和议）：天下之主向金（安东或金帝国的持有者）纳岁贡。
-# 1161 年开局时仍在缴纳（完颜亮南征一开战即终止），1178 年开局对应隆兴和议后的岁币
+# 历史开局的岁贡（tgp_dynastic_cycle_history.txt 1141.12.1 绍兴和议）：天下之主向完颜氏中与其接壤的最大独立帝国级君主纳岁贡。
+# 受贡方按王朝认定、不看头衔：各剧本里金国所持的帝国头衔不同（金、安东或拓跋），开局后头衔也可能易手
 oe_struggle_compromise_tribute_history_effect = {
 	if = {
 		limit = {
 			NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
 			exists = title:h_china.holder
+			exists = dynasty:1051112
 		}
 		title:h_china.holder = { save_scope_as = oe_tribute_payer }
-		if = {
-			limit = { exists = title:e_andong.holder }
-			title:e_andong.holder = { save_scope_as = oe_tribute_receiver }
-		}
-		else_if = {
-			limit = { exists = title:e_jin.holder }
-			title:e_jin.holder = { save_scope_as = oe_tribute_receiver }
-		}
+		dynasty:1051112 = { oe_struggle_compromise_tribute_resolve_receiver_effect = yes }
 		if = {
 			limit = {
 				exists = scope:oe_tribute_receiver
@@ -535,13 +529,57 @@ oe_struggle_compromise_tribute_history_effect = {
 	}
 }
 
-# 取出岁贡双方：纳贡方为天下之主，受贡方为所记主头衔的持有者
+# 作用域：王朝。取该王朝中与纳贡方接壤、未与其交战的最大独立帝国级君主，存为 scope:oe_tribute_receiver（需要 scope:oe_tribute_payer；找不到则不改动该作用域）
+oe_struggle_compromise_tribute_resolve_receiver_effect = {
+	ordered_dynasty_member = {
+		limit = {
+			is_alive = yes
+			is_independent_ruler = yes
+			highest_held_title_tier >= tier_empire
+			NOT = { this = scope:oe_tribute_payer }
+			oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
+		}
+		order_by = realm_size
+		save_scope_as = oe_tribute_receiver
+	}
+}
+
+# 取出岁贡双方：纳贡方为天下之主，受贡方为所记主头衔的持有者。
+# 受贡方按王朝认定：所记头衔无人持有、持有者已非独立君主或已不属所记王朝时，改认所记王朝中与纳贡方接壤的最大独立帝国级君主，并改记其主头衔；
+# 找不到则不改动，交由有效性与王朝检查废约
 oe_struggle_compromise_tribute_scopes_effect = {
 	global_var:oe_struggle_compromise_tribute_receiver_title = {
 		holder ?= { save_scope_as = oe_tribute_receiver }
 	}
 	title:h_china = {
 		holder ?= { save_scope_as = oe_tribute_payer }
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_struggle_compromise_tribute_receiver_dynasty
+			exists = scope:oe_tribute_payer
+			NOT = {
+				scope:oe_tribute_receiver ?= {
+					is_independent_ruler = yes
+					dynasty ?= global_var:oe_struggle_compromise_tribute_receiver_dynasty
+				}
+			}
+		}
+		global_var:oe_struggle_compromise_tribute_receiver_dynasty = {
+			oe_struggle_compromise_tribute_resolve_receiver_effect = yes
+		}
+		if = {
+			limit = {
+				scope:oe_tribute_receiver ?= {
+					is_independent_ruler = yes
+					dynasty ?= global_var:oe_struggle_compromise_tribute_receiver_dynasty
+				}
+			}
+			set_global_variable = {
+				name = oe_struggle_compromise_tribute_receiver_title
+				value = scope:oe_tribute_receiver.primary_title
+			}
+		}
 	}
 }
 
@@ -577,7 +615,7 @@ oe_struggle_compromise_tribute_yearly_effect = {
 }
 
 # 换王朝即约废（on_title_gain，root = 新持有者，scope:title = 所得头衔）：
-# 天下或受贡方头衔落入别的王朝时立刻终止，不等年度检查（年度检查仍作兜底）
+# 天下落入别的王朝时立刻终止；受贡方头衔落入别的王朝时，先按王朝改认受贡方，找不到才终止。不等年度检查（年度检查仍作兜底）
 oe_struggle_compromise_tribute_title_gain_effect = {
 	if = {
 		limit = {
@@ -595,7 +633,17 @@ oe_struggle_compromise_tribute_title_gain_effect = {
 			}
 		}
 		oe_struggle_compromise_tribute_scopes_effect = yes
-		oe_struggle_compromise_tribute_end_effect = yes
+		if = {
+			limit = {
+				NOT = {
+					AND = {
+						oe_struggle_compromise_tribute_valid_trigger = yes
+						oe_struggle_compromise_tribute_same_dynasty_trigger = yes
+					}
+				}
+			}
+			oe_struggle_compromise_tribute_end_effect = yes
+		}
 	}
 }
 
