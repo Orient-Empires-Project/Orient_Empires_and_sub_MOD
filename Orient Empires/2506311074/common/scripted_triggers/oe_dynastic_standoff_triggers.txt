@@ -129,6 +129,7 @@ oe_standoff_peace_offer_valid_trigger = {
 	oe_standoff_posture_trigger = yes
 	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
 	oe_standoff_peace_phase_trigger = yes
+	oe_standoff_peace_wars_ready_trigger = yes
 }
 
 # 作用域：对手。南北议和是否同时以“划界而治”结束塞上局势：局势仍在，且对手是局内人（不限阶段）
@@ -137,5 +138,72 @@ oe_standoff_peace_ends_struggle_trigger = {
 	any_character_struggle = {
 		involvement = involved
 		is_struggle_type = tartaria_struggle
+	}
+}
+
+# ---- 南北议和·交战中的门槛（需要 scope:oe_peace_emperor、scope:oe_peace_rival）----
+
+# 作用域：战争。由对手领兵、对方领兵者是天子或天子封臣的战争（1134 年开局的战争由岳飞领兵，天子本人不在其中）
+oe_standoff_peace_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = scope:oe_peace_rival
+			primary_defender = { top_liege = scope:oe_peace_emperor }
+		}
+		AND = {
+			primary_defender = scope:oe_peace_rival
+			primary_attacker = { top_liege = scope:oe_peace_emperor }
+		}
+	}
+}
+
+# 作用域：战争。相持：已打满 3 年，对手一方仍未占明显上风
+oe_standoff_peace_war_stalemate_trigger = {
+	war_days >= oe_standoff_peace_stalemate_days_value
+	trigger_if = {
+		limit = { primary_attacker = scope:oe_peace_rival }
+		attacker_war_score <= oe_standoff_peace_stalemate_max_score_value
+	}
+	trigger_else = {
+		defender_war_score <= oe_standoff_peace_stalemate_max_score_value
+	}
+}
+
+# 作用域：战争。大败：对手一方的战争分数已跌到门槛以下
+oe_standoff_peace_war_rout_trigger = {
+	trigger_if = {
+		limit = { primary_attacker = scope:oe_peace_rival }
+		attacker_war_score <= oe_standoff_peace_rout_score_value
+	}
+	trigger_else = {
+		defender_war_score <= oe_standoff_peace_rout_score_value
+	}
+}
+
+# 作用域：对手。由其领兵、与天子一方的战事都已到可以议和的时候（没有交战也算）
+oe_standoff_peace_wars_ready_trigger = {
+	NOT = {
+		any_character_war = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_war_stalemate_trigger = yes }
+			NOT = { oe_standoff_peace_war_rout_trigger = yes }
+		}
+	}
+}
+
+# 作用域：对手。正领兵与天子一方交战
+oe_standoff_peace_at_war_trigger = {
+	any_character_war = { oe_standoff_peace_war_trigger = yes }
+}
+
+# ---- 南北议和·迎还（需要 scope:oe_peace_emperor）----
+
+# 作用域：对手。扣押着天子的父母或配偶（AI 天子议和的动机，仿高宗为迎还徽宗与韦太后求和）
+oe_standoff_peace_holds_emperor_kin_trigger = {
+	any_prisoner = {
+		OR = {
+			is_spouse_of = scope:oe_peace_emperor
+			any_child = { this = scope:oe_peace_emperor }
+		}
 	}
 }
