@@ -256,3 +256,84 @@ oe_standoff_peace_treaty_effect = {
 		}
 	}
 }
+
+# ---- 北族交融 ----
+
+# 作用域：局势 dynastic_cycle。每年结算与进入对峙时调用：给入主华夏地区的北族对手加修正，并推其文化与治下汉地文化的接受度；
+# 旧持有者不再符合（对手换人、阶段已变、失去华夏地区的汉地郡）时撤掉修正
+oe_standoff_northern_fusion_effect = {
+	save_temporary_scope_as = oe_fusion_situation
+	if = {
+		limit = {
+			exists = var:oe_northern_fusion_ruler
+			NOT = {
+				var:oe_northern_fusion_ruler = { oe_standoff_northern_fusion_ruler_trigger = yes }
+			}
+		}
+		oe_standoff_northern_fusion_clear_effect = yes
+	}
+	var:oe_standoff_rival ?= {
+		if = {
+			limit = { oe_standoff_northern_fusion_ruler_trigger = yes }
+			save_temporary_scope_as = oe_fusion_ruler
+			if = {
+				limit = {
+					NOT = { has_character_modifier = oe_northern_fusion_modifier }
+				}
+				add_character_modifier = oe_northern_fusion_modifier
+			}
+			scope:oe_fusion_situation = {
+				set_variable = {
+					name = oe_northern_fusion_ruler
+					value = scope:oe_fusion_ruler
+				}
+			}
+			culture = { save_temporary_scope_as = oe_fusion_culture }
+			# 本身容易混合的文化（如有“易融入的征服者”传统）门槛会减半，不再推
+			if = {
+				limit = {
+					scope:oe_fusion_culture = {
+						NOT = { has_cultural_parameter = easier_to_hybridize }
+					}
+				}
+				# 每种汉地文化只推一次
+				every_realm_county = {
+					limit = {
+						title_province = { geographical_region = world_asia_china }
+						culture = { has_cultural_pillar = heritage_chinese }
+					}
+					culture = {
+						if = {
+							limit = {
+								NOT = { is_in_list = oe_fusion_targets }
+							}
+							add_to_temporary_list = oe_fusion_targets
+						}
+					}
+				}
+				every_in_list = {
+					list = oe_fusion_targets
+					limit = {
+						cultural_acceptance = {
+							target = scope:oe_fusion_culture
+							value <= oe_northern_fusion_push_below_value
+						}
+					}
+					change_cultural_acceptance = {
+						target = scope:oe_fusion_culture
+						value = oe_northern_fusion_acceptance_gain_value
+						desc = oe_cultural_acceptance_northern_fusion
+					}
+				}
+			}
+		}
+	}
+}
+
+# 作用域：局势 dynastic_cycle。撤掉北族交融修正（对峙阶段结束时也调用）
+oe_standoff_northern_fusion_clear_effect = {
+	var:oe_northern_fusion_ruler ?= {
+		remove_character_modifier = oe_northern_fusion_modifier
+	}
+	remove_variable = oe_northern_fusion_ruler
+}
