@@ -152,6 +152,14 @@ oe_standoff_peace_treaty_effect = {
 			}
 		}
 	}
+	# [OE] 宋金和约边界：对手是金帝时，按绍兴和议的边界交割京西、关内、荆湖北三地越界的州县
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+		}
+		custom_tooltip = oe_standoff_peace_border_tt
+		hidden_effect = { oe_standoff_song_jin_border_effect = yes }
+	}
 	# 迎还：对手释放扣押的天子父母、配偶与子女，送回天子宫廷（其余宗室仍可按原版赎回）
 	if = {
 		limit = {
@@ -336,4 +344,96 @@ oe_standoff_northern_fusion_clear_effect = {
 		remove_character_modifier = oe_northern_fusion_modifier
 	}
 	remove_variable = oe_northern_fusion_ruler
+}
+
+# [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界交割京西、关内、荆湖北三地的州县
+# 需要 scope:oe_peace_emperor、scope:oe_peace_rival。只交割天子一方与金一方之间越界的州，第三方的州不动。
+# 越界州的领主若整个辖地都要划走，就带着辖地改投对方；否则只把越界的州交给对方君主。
+oe_standoff_song_jin_border_effect = {
+	title:k_henan = { oe_standoff_song_jin_border_collect_effect = yes }
+	title:k_guannei = { oe_standoff_song_jin_border_collect_effect = yes }
+	title:k_shannan = { oe_standoff_song_jin_border_collect_effect = yes }
+	if = {
+		limit = { exists = scope:oe_border_any }
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = oe_border_change
+			add_claim_on_loss = no
+		}
+		oe_standoff_song_jin_border_transfer_effect = {
+			LIST = oe_border_to_rival
+			SWAP = oe_border_swap_to_rival
+			TO = scope:oe_peace_rival
+		}
+		oe_standoff_song_jin_border_transfer_effect = {
+			LIST = oe_border_to_emperor
+			SWAP = oe_border_swap_to_emperor
+			TO = scope:oe_peace_emperor
+		}
+		resolve_title_and_vassal_change = scope:oe_border_change
+	}
+}
+
+# 作用域：王国。把其中越界的州分别记入 oe_border_to_rival（应归金）、oe_border_to_emperor（应归天子）
+oe_standoff_song_jin_border_collect_effect = {
+	every_de_jure_county = {
+		limit = { exists = holder }
+		if = {
+			limit = {
+				oe_song_jin_border_jin_side_trigger = yes
+				holder.top_liege = scope:oe_peace_emperor
+			}
+			add_to_list = oe_border_to_rival
+			save_temporary_scope_value_as = { name = oe_border_any value = yes }
+		}
+		else_if = {
+			limit = {
+				oe_song_jin_border_song_side_trigger = yes
+				holder.top_liege = scope:oe_peace_rival
+			}
+			add_to_list = oe_border_to_emperor
+			save_temporary_scope_value_as = { name = oe_border_any value = yes }
+		}
+	}
+}
+
+# 把 $LIST$ 里的州交给 $TO$；整个辖地都在 $LIST$ 里的领主记入 $SWAP$，带辖地改投 $TO$
+oe_standoff_song_jin_border_transfer_effect = {
+	every_in_list = {
+		list = $LIST$
+		holder = {
+			if = {
+				limit = {
+					NOR = {
+						this = scope:oe_peace_emperor
+						this = scope:oe_peace_rival
+						is_in_list = $SWAP$
+					}
+					any_sub_realm_county = {
+						count = all
+						is_in_list = $LIST$
+					}
+				}
+				add_to_list = $SWAP$
+			}
+		}
+	}
+	every_in_list = {
+		list = $SWAP$
+		change_liege = {
+			liege = $TO$
+			change = scope:oe_border_change
+		}
+	}
+	every_in_list = {
+		list = $LIST$
+		limit = {
+			NOT = { holder = { is_in_list = $SWAP$ } }
+		}
+		change_title_holder = {
+			holder = $TO$
+			change = scope:oe_border_change
+			take_baronies = yes
+		}
+	}
 }
