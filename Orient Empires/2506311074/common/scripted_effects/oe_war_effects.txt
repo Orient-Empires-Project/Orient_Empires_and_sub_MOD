@@ -54,183 +54,210 @@
 	}
 }
 
-jurchen_incident_effect = {
-	if = {
-		limit = {
-			scope:attacker = {
-				dynasty ?= dynasty:zhuojun_zhao_dyn
-				has_title = title:e_jurchen
-				NOT = {
-					completely_controls = title:k_youji
-				}
-			}
-			scope:defender = {
-				dynasty ?= dynasty:1000102400
-				has_title = title:e_great_liao
-			}
-			scope:attacker = {					
-				any_realm_county = {
-					count >= 1
-					title_province.kingdom = title:k_youji
-				}
-			}
-		}
-		scope:attacker = {
-			trigger_event = mandate.0007
-		}
-	}
-	if = {
-		limit = {
-			exists = title:e_jin.holder
-			NOT = { title:e_jin.holder = title:h_china.holder }
-			# [OE] 进入南北对峙（如绍兴和议）后不再续排女真南侵
-			NOT = { situation:dynastic_cycle ?= { situation_current_phase = situation_dynastic_cycle_phase_standoff } }
-			title:e_jin.holder = {
-				dynasty ?= dynasty:1051112
-				is_ai = yes
-				NAND = {
-					completely_controls = title:k_henan
-					completely_controls = title:k_guannei
-					completely_controls = title:k_hedong
-					completely_controls = title:k_youji
-					completely_controls = title:k_hebei
-					completely_controls = title:k_guannei
-				}
-			}
-			exists = title:h_china.holder
-			title:h_china.holder = {
-				dynasty ?= dynasty:zhuojun_zhao_dyn
-				highest_held_title_tier >= tier_empire
-				any_sub_realm_county = {
-					OR = {
-						title:k_henan = { is_de_jure_liege_or_above_target = prev }
-						title:k_guannei = { is_de_jure_liege_or_above_target = prev }
-						title:k_hedong = { is_de_jure_liege_or_above_target = prev	}
-						title:k_youji = { is_de_jure_liege_or_above_target = prev	}
-						title:k_hebei = { is_de_jure_liege_or_above_target = prev }
-						title:k_guannei = { is_de_jure_liege_or_above_target = prev	}
-					}
-				}
-			}
-		}
-		title:e_jin.holder = {
-			trigger_event = {
-				id = east_title.0002 #延迟触发跳过停战期
-				years = { 5 10 }
-			}
+# [OE] 金帝认定：完颜氏中领地最大的独立帝国级君主（oe_jin_emperor_trigger），存为 scope:oe_jin_emperor
+oe_jin_emperor_find_effect = {
+	dynasty:1051112 = {
+		ordered_dynasty_member = {
+			limit = { oe_jin_emperor_trigger = yes }
+			order_by = realm_size
+			save_scope_as = oe_jin_emperor
 		}
 	}
 }
 
-### Mongol war target evaluation and declaration
-jurchen_war_target_evaluation_and_declaration_effect = {
-	# Set the Mongol Emperor as reference point
-	title:e_jin.holder = { 
-		save_scope_as = jurchen_emperor
-	}
-	# Select a new target
-	title:h_china.holder = {
-		save_temporary_scope_as = next_invasion_target
-	}
+# [OE] 女真南侵。原先打赢任何草原战争就给金帝排 east_title.0002，5～10 年后对天子宣战（jurchen_incident_effect）；
+# 现由女真南侵故事（oe_story_jurchen_southern_invasion）负责，jurchen_incident_effect 与 east_title.0002 已删。
+# 以下效果须先存 scope:next_invasion_target（天子）
+# 天子有领地时，把 $TITLE$ 存进下一个空位 scope:$SLOT$_1～_6
+oe_jurchen_invasion_add_target_effect = {
 	if = {
-		limit = {
-			exists = scope:next_invasion_target
-			scope:jurchen_emperor = {
-				is_allied_to = scope:next_invasion_target
-			}
+		limit = { oe_jurchen_invasion_title_has_land_trigger = { TITLE = $TITLE$ } }
+		if = {
+			limit = { NOT = { exists = scope:$SLOT$_1 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_1 }
 		}
-		scope:jurchen_emperor = {
-			break_alliance = scope:next_invasion_target
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_2 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_2 }
 		}
-	}
-	if = {
-		limit = {
-			scope:jurchen_emperor = {
-				gold >= ai_war_chest_desired_gold_value
-				NAND = {
-					completely_controls = title:k_youji
-					completely_controls = title:k_hebei
-					completely_controls = title:k_hedong
-					completely_controls = title:k_guannei
-					completely_controls = title:k_daibei
-					
-				}
-			}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_3 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_3 }
 		}
-		scope:jurchen_emperor = { # Emperors are not offered ways out
-			start_war = {
-				cb = steppe_war
-				target = scope:next_invasion_target
-				target_title = title:k_youji
-				target_title = title:k_hebei
-				target_title = title:k_hedong
-				target_title = title:k_guannei
-				target_title = title:k_daibei
-				target_title = title:d_xiasui
-			}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_4 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_4 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_5 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_5 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_6 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_6 }
 		}
 	}
-	else_if = {
-		limit = {
-			scope:jurchen_emperor = {
-				gold >= ai_war_chest_desired_gold_value
-				NAND = {
-					completely_controls = title:k_henan
-					completely_controls = title:k_guannei
-				}
-			}
-		}
-		scope:jurchen_emperor = { # Emperors are not offered ways out
-			start_war = {
-				cb = steppe_war
-				target = scope:next_invasion_target
-				target_title = title:k_henan
-				target_title = title:k_guannei
-				#target_title = title:d_xining
-				#target_title = title:d_longyou
-				target_title = title:c_bozhou
-				target_title = title:c_haizhou
-				target_title = title:c_suzhou
+}
 
-			}
+# 选出本次南侵的目标：从北往南找天子仍有领地的第一段，依次存为 scope:$SLOT$_1、_2……（只取天子有领地的头衔）
+oe_jurchen_invasion_collect_targets_effect = {
+	if = {
+		limit = { oe_jurchen_invasion_tier_1_trigger = yes }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_hebei SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_hedong SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_youji SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_daibei SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_jurchen_invasion_tier_2_trigger = yes }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_henan SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_qingxu SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_guannei SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = d_xiasui SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_jurchen_invasion_tier_3_trigger = yes }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_huainan SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = d_xiangdeng SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_xingyuan SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_jurchen_invasion_tier_4_trigger = yes }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_jiangdong SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_jiangxi SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_hunan SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_shannan SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_dongchuan SLOT = $SLOT$ }
+		oe_jurchen_invasion_add_target_effect = { TITLE = k_xichuan SLOT = $SLOT$ }
+	}
+}
+
+# 金帝作用域。对 scope:next_invasion_target（天子）宣战，目标为 scope:oe_invasion_target_1～_6 中存在的各项
+oe_jurchen_invasion_start_war_effect = {
+	if = {
+		limit = { exists = scope:oe_invasion_target_6 }
+		start_war = {
+			cb = oe_jurchen_invasion_cb
+			target = scope:next_invasion_target
+			target_title = scope:oe_invasion_target_1
+			target_title = scope:oe_invasion_target_2
+			target_title = scope:oe_invasion_target_3
+			target_title = scope:oe_invasion_target_4
+			target_title = scope:oe_invasion_target_5
+			target_title = scope:oe_invasion_target_6
 		}
 	}
 	else_if = {
-		limit = {
-			scope:jurchen_emperor = {
-				gold >= ai_war_chest_desired_gold_value
-				NOR = {
-					completely_controls = title:k_huainan
-				}
-			}
-		}
-		scope:jurchen_emperor = { # Emperors are not offered ways out
-			start_war = {
-				cb = steppe_war
-				target = scope:next_invasion_target
-				target_title = title:k_huainan
-				target_title = title:d_xiangdeng
-			}
+		limit = { exists = scope:oe_invasion_target_5 }
+		start_war = {
+			cb = oe_jurchen_invasion_cb
+			target = scope:next_invasion_target
+			target_title = scope:oe_invasion_target_1
+			target_title = scope:oe_invasion_target_2
+			target_title = scope:oe_invasion_target_3
+			target_title = scope:oe_invasion_target_4
+			target_title = scope:oe_invasion_target_5
 		}
 	}
 	else_if = {
-		limit = {
-			scope:jurchen_emperor = {
-				gold >= ai_war_chest_desired_gold_value
-			}
+		limit = { exists = scope:oe_invasion_target_4 }
+		start_war = {
+			cb = oe_jurchen_invasion_cb
+			target = scope:next_invasion_target
+			target_title = scope:oe_invasion_target_1
+			target_title = scope:oe_invasion_target_2
+			target_title = scope:oe_invasion_target_3
+			target_title = scope:oe_invasion_target_4
 		}
-		scope:jurchen_emperor = { # Emperors are not offered ways out
-			start_war = {
-				cb = steppe_war
-				target = title:h_china.holder
-				target_title = title:k_jiangdong
-				target_title = title:k_shannan
-				target_title = title:k_hunan
-				target_title = title:k_jiangxi
-				target_title = title:k_dongchuan
-				target_title = title:k_xingyuan
-				target_title = title:k_xichuan
-			}
+	}
+	else_if = {
+		limit = { exists = scope:oe_invasion_target_3 }
+		start_war = {
+			cb = oe_jurchen_invasion_cb
+			target = scope:next_invasion_target
+			target_title = scope:oe_invasion_target_1
+			target_title = scope:oe_invasion_target_2
+			target_title = scope:oe_invasion_target_3
 		}
+	}
+	else_if = {
+		limit = { exists = scope:oe_invasion_target_2 }
+		start_war = {
+			cb = oe_jurchen_invasion_cb
+			target = scope:next_invasion_target
+			target_title = scope:oe_invasion_target_1
+			target_title = scope:oe_invasion_target_2
+		}
+	}
+	else_if = {
+		limit = { exists = scope:oe_invasion_target_1 }
+		start_war = {
+			cb = oe_jurchen_invasion_cb
+			target = scope:next_invasion_target
+			target_title = scope:oe_invasion_target_1
+		}
+	}
+}
+
+# [OE] 女真南侵宣战（作用域：金帝）。由南侵故事的 oe_jurchen_invasion.0002（玩家金帝为 .0010）和燕山归属事件调用。
+# 原先读 e_jin 的持有者、按金是否完全控制各王国选段、用草原战争宣战（草原战争按规则不能对天子宣战，还会把战争转给别人）；
+# 改为从北往南找天子仍有领地的第一段，只列天子有领地的头衔，用只给脚本用的“南侵”宣战理由
+jurchen_war_target_evaluation_and_declaration_effect = {
+	save_scope_as = jurchen_emperor
+	title:h_china.holder = {
+		save_scope_as = next_invasion_target
+	}
+	if = {
+		limit = { is_allied_to = scope:next_invasion_target }
+		break_alliance = scope:next_invasion_target
+	}
+	oe_jurchen_invasion_collect_targets_effect = { SLOT = oe_invasion_target }
+	if = {
+		limit = { exists = scope:oe_invasion_target_1 }
+		oe_jurchen_invasion_start_war_effect = yes
+		debug_log = "OE jurchen southern invasion: war declared"
+		debug_log_date = yes
+	}
+}
+
+# [OE] 南侵故事作用域。AI 金帝定下南侵：约三个月后宣战（oe_jurchen_invasion.0002）；天子是玩家时先发边报（.0001）
+oe_jurchen_invasion_plan_effect = {
+	set_variable = {
+		name = oe_invasion_planned
+		value = yes
+		days = 120
+	}
+	story_owner = { save_scope_as = oe_invasion_jin }
+	title:h_china.holder = { save_scope_as = next_invasion_target }
+	oe_jurchen_invasion_collect_targets_effect = { SLOT = oe_invasion_preview }
+	title:h_china.holder = {
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_jurchen_invasion.0001
+		}
+	}
+	story_owner = {
+		trigger_event = {
+			id = oe_jurchen_invasion.0002
+			days = { 80 100 }
+		}
+	}
+	debug_log = "OE jurchen southern invasion story: invasion planned"
+	debug_log_date = yes
+}
+
+# [OE] 南侵故事作用域。玩家金帝到了南侵时机：发南侵之议（oe_jurchen_invasion.0010），由玩家决定开战或暂缓
+oe_jurchen_invasion_ask_player_effect = {
+	set_variable = {
+		name = oe_invasion_planned
+		value = yes
+		days = 365
+	}
+	save_scope_as = oe_jurchen_story
+	story_owner = { save_scope_as = oe_invasion_jin }
+	title:h_china.holder = { save_scope_as = next_invasion_target }
+	oe_jurchen_invasion_collect_targets_effect = { SLOT = oe_invasion_preview }
+	story_owner = {
+		trigger_event = oe_jurchen_invasion.0010
 	}
 }

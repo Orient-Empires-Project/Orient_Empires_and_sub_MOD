@@ -1,0 +1,199 @@
+﻿# [OE] 女真南侵故事。取代原先“打赢任何草原战争就给金帝排南侵事件”的循环（jurchen_incident_effect、east_title.0002，已删）。
+# 由 oe_jurchen_invasion_on_actions.txt 在开局时及每年检查创建：1143 年前、天命局势未入南北对峙、有完颜氏皇帝时，每局一次。
+# 史实进程：
+#   灭辽（1125 年擒天祚帝）以前不南侵；其间金占有燕京一带时，触发一次燕山归属（mandate.0007，1123 年金以燕京及六州归宋）。
+#   辽亡后从北往南逐段南侵，各段目标见 oe_jurchen_invasion_triggers.txt。每次南侵前约三个月发边报；一场战事结束后隔两年再南侵。
+#   议和进入南北对峙即结束（1140 年兀术毁约是因 1139 年和约归还了河南、陕西，本 MOD 的议和按绍兴和议的边界交割，不再有这一层）；
+#   到 1143 年也结束（绍兴和议后不再有成规模的南侵，1161 年完颜亮南征由 1161 开局的历史战争体现）。
+# 故事主人是金帝（oe_jin_emperor_trigger，按完颜氏认定，不看 e_jin、e_andong 头衔）。AI 金帝自动南侵，玩家金帝收到南侵之议自行决定
+oe_story_jurchen_southern_invasion = {
+	on_setup = {
+		set_global_variable = {
+			name = oe_jurchen_invasion_story_started
+			value = yes
+		}
+		debug_log = "OE jurchen southern invasion story: setup"
+		debug_log_date = yes
+	}
+
+	on_end = {
+		debug_log = "OE jurchen southern invasion story: ended"
+		debug_log_date = yes
+	}
+
+	# 金帝死后先交给其主继承人，继承人不是金帝时由下面的月度检查改认；没有继承人时直接按王朝找
+	on_owner_death = {
+		if = {
+			limit = { exists = story_owner.primary_heir }
+			make_story_owner = story_owner.primary_heir
+		}
+		else = {
+			oe_jin_emperor_find_effect = yes
+			if = {
+				limit = { exists = scope:oe_jin_emperor }
+				make_story_owner = scope:oe_jin_emperor
+			}
+			else = {
+				end_story = yes
+			}
+		}
+	}
+
+	# 每月：判断是否结束、改认金帝、记录与天子的战事
+	effect_group = {
+		days = 30
+
+		first_valid = {
+			triggered_effect = {
+				trigger = {
+					OR = {
+						oe_jurchen_invasion_standoff_trigger = yes
+						current_date >= 1143.1.1
+						NOT = { exists = title:h_china.holder }
+						story_owner = { this = title:h_china.holder }
+						oe_jurchen_invasion_any_tier_trigger = no
+					}
+				}
+				effect = {
+					end_story = yes
+				}
+			}
+			triggered_effect = {
+				trigger = {
+					story_owner = { oe_jin_emperor_trigger = no }
+				}
+				effect = {
+					oe_jin_emperor_find_effect = yes
+					if = {
+						limit = { exists = scope:oe_jin_emperor }
+						make_story_owner = scope:oe_jin_emperor
+						debug_log = "OE jurchen southern invasion story: owner resynced"
+						debug_log_date = yes
+					}
+					else = {
+						end_story = yes
+					}
+				}
+			}
+			triggered_effect = {
+				trigger = {
+					story_owner = { is_at_war_with = title:h_china.holder }
+				}
+				effect = {
+					set_variable = {
+						name = oe_invasion_at_war
+						value = yes
+					}
+				}
+			}
+			# 与天子的战事刚结束：两年内不再南侵（史实上两次南侵多隔一两年）
+			triggered_effect = {
+				trigger = {
+					has_variable = oe_invasion_at_war
+				}
+				effect = {
+					remove_variable = oe_invasion_at_war
+					set_variable = {
+						name = oe_invasion_cooldown
+						value = yes
+						days = 730
+					}
+				}
+			}
+		}
+	}
+
+	# 燕山归属：灭辽以前，金占有幽州（燕京一带）时触发一次（史实 1122 年底金入燕京，次年以燕京及六州归宋）
+	effect_group = {
+		days = 30
+
+		trigger = {
+			NOT = { has_variable = oe_yanshan_done }
+			oe_jurchen_invasion_liao_fallen_trigger = no
+			exists = title:h_china.holder
+			story_owner = {
+				oe_jin_emperor_trigger = yes
+				NOT = { this = title:h_china.holder }
+				NOT = { is_at_war_with = title:h_china.holder }
+				any_realm_county = {
+					target_is_de_jure_liege_or_above = title:d_youzhou
+				}
+			}
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				set_variable = {
+					name = oe_yanshan_done
+					value = yes
+				}
+				story_owner = {
+					trigger_event = mandate.0007
+				}
+				debug_log = "OE jurchen southern invasion story: Yanshan event"
+				debug_log_date = yes
+			}
+		}
+	}
+
+	# 南侵：辽亡后，与天子无战事、无停战、不在冷却时，每三到六个月议一次
+	effect_group = {
+		days = { 90 180 }
+
+		trigger = {
+			oe_jurchen_invasion_liao_fallen_trigger = yes
+			NOT = { has_variable = oe_invasion_cooldown }
+			NOT = { has_variable = oe_invasion_at_war }
+			NOT = { has_variable = oe_invasion_planned }
+			oe_jurchen_invasion_standoff_trigger = no
+			current_date < 1143.1.1
+			exists = title:h_china.holder
+			oe_jurchen_invasion_any_tier_trigger = yes
+			story_owner = {
+				oe_jin_emperor_trigger = yes
+				NOT = { this = title:h_china.holder }
+				NOT = { is_at_war_with = title:h_china.holder }
+				NOT = { has_truce = title:h_china.holder }
+			}
+		}
+
+		# AI 金帝：概率沿用原先的 east_title.0002
+		triggered_effect = {
+			trigger = {
+				story_owner = {
+					is_ai = yes
+					gold >= ai_war_chest_desired_gold_value
+				}
+			}
+			effect = {
+				random = {
+					chance = 50
+					modifier = {
+						add = 20
+						story_owner = { gold > 100 }
+					}
+					modifier = {
+						add = 20
+						story_owner = { has_trait = ambitious }
+					}
+					modifier = {
+						add = 25
+						story_owner = { ai_has_warlike_personality = yes }
+					}
+					oe_jurchen_invasion_plan_effect = yes
+				}
+			}
+		}
+
+		# 玩家金帝：南侵之议
+		triggered_effect = {
+			trigger = {
+				story_owner = { is_ai = no }
+			}
+			effect = {
+				oe_jurchen_invasion_ask_player_effect = yes
+			}
+		}
+	}
+}
