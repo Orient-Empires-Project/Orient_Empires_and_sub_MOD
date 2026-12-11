@@ -2312,83 +2312,75 @@ found_steppe_empire_effect = {
 
 
 found_puppet_empire_effect = {
-	custom_tooltip = create_new_kingdom
-	show_as_tooltip = {
-		every_held_title = {
-			custom = create_title_every_held_duchy
-			limit = {
-				tier = tier_duchy
-			}
-			custom_tooltip = create_custom_kingdom_de_jure_changes
-		}
-	}
+	# [OE] 原先照搬原版自建王国的提示（create_new_kingdom 等），要求 scope:founder，内容也不符（此效果不改法理），显示成 ERROR；改为如实列出
+	custom_tooltip = found_puppet_empire_effect_tt
 
 	hidden_effect = {
-		create_dynamic_title = {
-			tier = kingdom
-			name = NEW_CREATED_TITLE_NAME
-		}
-
-		create_title_and_vassal_change = {
-			type = created
-			save_scope_as = change
-			add_claim_on_loss = no
-		}
-		
+		# [OE] 人选条件与决议的 is_valid 一致（oe_puppet_candidate_trigger），原先不要求公爵级，可能选到伯爵
 		random_vassal = {
-			limit = {
-				exists = this
-				culture = { has_cultural_pillar = heritage_chinese }
-				exists = capital_province
-				capital_province = { geographical_region = world_asia_china }
-			}
+			limit = { oe_puppet_candidate_trigger = yes }
 			save_scope_as = puppet
 			primary_title = {
 				save_scope_as = old_title
 			}
 		}
-		scope:new_title = {
-			change_title_holder = {
-				holder = scope:puppet
-				change = scope:change
+		# [OE] 生成提示时 random_vassal 不执行，scope:puppet 不存在，原先每显示一次提示就报一串 Undefined event target；用 if 包住
+		if = {
+			limit = { exists = scope:puppet }
+			create_dynamic_title = {
+				tier = kingdom
+				name = NEW_CREATED_TITLE_NAME
 			}
-			set_variable = {
-				name = puppet_overlord
-				value = root.primary_title
-			}
-		}
-		every_vassal = {
-			limit = {
-				highest_held_title_tier <= tier_duchy
-				highest_held_title_tier >= tier_county
-				culture = { has_cultural_pillar = heritage_chinese }
-				capital_county.hegemony ?= title:h_china
-			}
-			change_liege = {
-				liege = scope:puppet
-				change = scope:change
-			}
-		}
 
-		resolve_title_and_vassal_change = scope:change
-
-		scope:new_title = {
-			#set_title_name = scope:old_title
-			set_coa = scope:old_title
-			set_color_from_title = scope:old_title
-
-			holder = {
-				trigger_event = {
-					id = tgp_dynastic_cycle.9001
-					days = 1
+			create_title_and_vassal_change = {
+				type = created
+				save_scope_as = change
+				add_claim_on_loss = no
+			}
+			scope:new_title = {
+				change_title_holder = {
+					holder = scope:puppet
+					change = scope:change
+				}
+				set_variable = {
+					name = puppet_overlord
+					value = root.primary_title
 				}
 			}
-		}
+			every_vassal = {
+				limit = {
+					NOT = { this = scope:puppet }	# [OE] 傀儡本人原先也会被改为效忠自己
+					highest_held_title_tier <= tier_duchy
+					highest_held_title_tier >= tier_county
+					culture = { has_cultural_pillar = heritage_chinese }
+					capital_county.hegemony ?= title:h_china
+				}
+				change_liege = {
+					liege = scope:puppet
+					change = scope:change
+				}
+			}
 
-		scope:puppet = {
-			pay_short_term_income = {
-				years = 10
-				target = scope:defender
+			resolve_title_and_vassal_change = scope:change
+
+			scope:new_title = {
+				#set_title_name = scope:old_title
+				set_coa = scope:old_title
+				set_color_from_title = scope:old_title
+
+				holder = {
+					trigger_event = {
+						id = tgp_dynastic_cycle.9001
+						days = 1
+					}
+				}
+			}
+
+			scope:puppet = {
+				pay_short_term_income = {
+					years = 10
+					target = root	# [OE] 原为 scope:defender，决议里不存在，贡金从未付成
+				}
 			}
 		}
 	}
