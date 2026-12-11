@@ -5,13 +5,35 @@
 #   辽亡后从北往南逐段南侵，各段目标见 oe_jurchen_invasion_triggers.txt。每次南侵前约三个月发边报；一场战事结束后隔两年再南侵。
 #   议和进入南北对峙即结束（1140 年兀术毁约是因 1139 年和约归还了河南、陕西，本 MOD 的议和按绍兴和议的边界交割，不再有这一层）；
 #   到 1143 年也结束（绍兴和议后不再有成规模的南侵，1161 年完颜亮南征由 1161 开局的历史战争体现）。
-# 故事主人是金帝（oe_jin_emperor_trigger，按完颜氏认定，不看 e_jin、e_andong 头衔）。AI 金帝自动南侵，玩家金帝收到南侵之议自行决定
+# 故事主人是金帝（oe_jin_emperor_trigger，按完颜氏认定，不看 e_jin、e_andong 头衔）。AI 金帝按概率自动南侵；玩家金帝在故事面板上用决议挥师南下、遣使议和、扶植中原傀儡（见 oe_jurchen_invasion_decisions.txt）
 oe_story_jurchen_southern_invasion = {
+	# 显示在局势窗口“你的”标签页，只有故事主人（金帝）看得到：规则说明、本轮南侵目标（变量列表 oe_invasion_target_list，每月刷新）、玩家用的三个决议
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/bow_steppe.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/tgp_camp_asia.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_jurchen_southern_invasion_info"
+		title_list = {
+			variable_name = "oe_invasion_target_list"
+			label = "oe_story_jurchen_southern_invasion_targets"
+		}
+		decisions = {
+			oe_jurchen_invasion_launch_decision
+			oe_jurchen_peace_proposal_decision
+			found_puppet_empire_decision
+		}
+	}
+
 	on_setup = {
 		set_global_variable = {
 			name = oe_jurchen_invasion_story_started
 			value = yes
 		}
+		oe_jurchen_invasion_refresh_target_list_effect = yes
 		debug_log = "OE jurchen southern invasion story: setup"
 		debug_log_date = yes
 	}
@@ -103,6 +125,22 @@ oe_story_jurchen_southern_invasion = {
 		}
 	}
 
+	# 每月刷新局势窗口里显示的本轮南侵目标
+	effect_group = {
+		days = 30
+
+		trigger = {
+			exists = title:h_china.holder
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_jurchen_invasion_refresh_target_list_effect = yes
+			}
+		}
+	}
+
 	# 燕山归属：灭辽以前，金占有幽州（燕京一带）时触发一次（史实 1122 年底金入燕京，次年以燕京及六州归宋）
 	effect_group = {
 		days = 30
@@ -137,7 +175,7 @@ oe_story_jurchen_southern_invasion = {
 		}
 	}
 
-	# 南侵：辽亡后，与天子无战事、无停战、不在冷却时，每三到六个月议一次
+	# AI 南侵：辽亡后，与天子无战事、无停战、不在冷却时，每三到六个月议一次（玩家金帝改用决议“挥师南下”）
 	effect_group = {
 		days = { 90 180 }
 
@@ -186,14 +224,5 @@ oe_story_jurchen_southern_invasion = {
 			}
 		}
 
-		# 玩家金帝：南侵之议
-		triggered_effect = {
-			trigger = {
-				story_owner = { is_ai = no }
-			}
-			effect = {
-				oe_jurchen_invasion_ask_player_effect = yes
-			}
-		}
 	}
 }
