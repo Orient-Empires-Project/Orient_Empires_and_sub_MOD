@@ -88,3 +88,41 @@ oe_jurchen_invasion_any_tier_trigger = {
 		oe_jurchen_invasion_tier_4_trigger = yes
 	}
 }
+
+# ---- 玩家金帝遣使议和（oe_jurchen_peace_proposal_decision） ----
+
+# 作用域：金帝。AI 天子是否愿意接受金帝提出的南北议和，条件同天子一方南北议和决议的 AI 意愿（oe_dynastic_standoff_decisions.txt）：
+# 天命向乱世的积分过半、正与金交战、金扣押着天子的父母或配偶，任一成立；且天子军力不到金的 oe_standoff_peace_ai_strength_ratio_value 倍（扣押父母配偶时不论军力）
+oe_jurchen_peace_emperor_willing_trigger = {
+	save_temporary_scope_as = oe_peace_rival
+	title:h_china.holder = { save_temporary_scope_as = oe_peace_emperor }
+	OR = {
+		situation:dynastic_cycle ?= {
+			NOT = { situation_current_phase = situation_dynastic_cycle_phase_standoff }
+			situation_top_sub_region = {
+				phase_takeover_points:situation_dynastic_cycle_phase_chaos >= oe_standoff_peace_ai_chaos_points_value
+			}
+		}
+		oe_standoff_peace_at_war_trigger = yes
+		oe_standoff_peace_holds_emperor_kin_trigger = yes
+	}
+	OR = {
+		oe_standoff_peace_holds_emperor_kin_trigger = yes
+		oe_jurchen_peace_emperor_strength_ratio_value < oe_standoff_peace_ai_strength_ratio_value
+	}
+}
+
+# 作用域：天子（事件 oe_jurchen_invasion.0020 的 root），需要 scope:oe_peace_rival。金帝提出的南北议和是否仍可成立
+oe_jurchen_peace_proposal_valid_trigger = {
+	exists = scope:oe_peace_rival
+	has_title = title:h_china
+	is_independent_ruler = yes
+	oe_standoff_peace_single_rival_trigger = yes
+	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	oe_standoff_peace_phase_trigger = yes
+	scope:oe_peace_rival = {
+		is_alive = yes
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		oe_standoff_posture_trigger = yes
+	}
+}

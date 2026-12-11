@@ -1,0 +1,130 @@
+﻿# [OE] 女真南侵故事（oe_story_jurchen_southern_invasion）里给玩家金帝用的决议，显示在故事面板上（面板上另列作者原有的 found_puppet_empire_decision，对应史实的伪楚、伪齐）
+# AI 金帝不用这两个决议：南侵由故事按概率定下，议和由天子一方的南北议和决议发起
+
+# 挥师南下：辽亡后由玩家自定南侵时机（取代原先随机弹出的南侵之议）。条件同 AI 南侵，目标为故事面板上的本轮南侵目标
+oe_jurchen_invasion_launch_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
+	}
+	decision_group_type = major
+	sort_order = 90
+
+	is_shown = {
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		exists = title:h_china.holder
+		NOT = { this = title:h_china.holder }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_liao_tt
+			oe_jurchen_invasion_liao_fallen_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_targets_tt
+			oe_jurchen_invasion_any_tier_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_war_tt
+			NOT = { is_at_war_with = title:h_china.holder }
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_truce_tt
+			NOT = { has_truce = title:h_china.holder }
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_rested_tt
+			any_owned_story = {
+				story_type = oe_story_jurchen_southern_invasion
+				NOT = { has_variable = oe_invasion_cooldown }
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		title:h_china.holder = { save_scope_as = next_invasion_target }
+		custom_tooltip = oe_jurchen_invasion_launch_decision_effect_tt
+		hidden_effect = {
+			jurchen_war_target_evaluation_and_declaration_effect = yes
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 遣使议和：金帝向天子提出南北议和（南北议和决议本来只能由天子发起，金帝玩家只能等天子求和）。
+# 天子是 AI 时按其议和意愿当即议定（意愿不足时决议不可用），是玩家时由其在 oe_jurchen_invasion.0020 作答。史实 1138 年、1141 年两次和议都由双方遣使往来议定
+oe_jurchen_peace_proposal_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/event_story/oe_dynastic_cycle_peace_treaty.dds"
+	}
+	decision_group_type = dynastic_cycle
+	sort_order = 79
+	cooldown = { years = 2 }
+
+	is_shown = {
+		has_tgp_dlc_trigger = yes
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		exists = title:h_china.holder
+		NOT = { this = title:h_china.holder }
+		oe_standoff_peace_phase_trigger = yes
+		NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	}
+
+	is_valid = {
+		is_independent_ruler = yes
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_posture_tt
+			oe_standoff_posture_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_single_rival_tt
+			title:h_china.holder = { oe_standoff_peace_single_rival_trigger = yes }
+		}
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_willing_tt
+			OR = {
+				title:h_china.holder = { is_ai = no }
+				oe_jurchen_peace_emperor_willing_trigger = yes
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		save_scope_as = oe_peace_rival
+		title:h_china.holder = { save_scope_as = oe_peace_emperor }
+		if = {
+			limit = { scope:oe_peace_emperor = { is_ai = no } }
+			custom_tooltip = oe_jurchen_peace_proposal_decision_ask_tt
+			show_as_tooltip = { oe_standoff_peace_treaty_effect = yes }
+			hidden_effect = {
+				scope:oe_peace_emperor = { trigger_event = oe_jurchen_invasion.0020 }
+			}
+		}
+		else = {
+			oe_standoff_peace_treaty_effect = yes
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}

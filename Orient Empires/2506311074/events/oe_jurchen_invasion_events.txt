@@ -43,56 +43,58 @@ oe_jurchen_invasion.0002 = {
 	}
 }
 
-# 南侵之议：玩家金帝到了南侵时机，自行决定开战或暂缓一年。由 oe_jurchen_invasion_ask_player_effect 触发
-oe_jurchen_invasion.0010 = {
+# 金使议和：金帝（玩家）用决议“遣使议和”向玩家天子提出南北议和，由天子决定是否接受。由 oe_jurchen_peace_proposal_decision 触发
+# root 为天子（scope:oe_peace_emperor），需要 scope:oe_peace_rival（金帝）
+oe_jurchen_invasion.0020 = {
 	type = character_event
-	title = oe_jurchen_invasion.0010.t
-	desc = oe_jurchen_invasion.0010.desc
-	theme = war
+	title = oe_jurchen_invasion.0020.t
+	desc = oe_jurchen_invasion.0020.desc
+	theme = diplomacy
+	override_background = { reference = oe_dynastic_cycle_peace_treaty }
 	left_portrait = {
 		character = root
-		animation = personality_bold
-	}
-	right_portrait = {
-		character = scope:next_invasion_target
 		animation = worry
 	}
+	right_portrait = {
+		character = scope:oe_peace_rival
+		animation = personality_bold
+	}
 
+	# 送达时与作答时都重新核验（天子易人、对峙态势不再、已有岁贡约定、局势阶段已变等），不成立则作罢
 	trigger = {
-		oe_jin_emperor_trigger = yes
-		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
-		exists = title:h_china.holder
-		NOT = { this = title:h_china.holder }
-		NOT = { is_at_war_with = title:h_china.holder }
-		NOT = { has_truce = title:h_china.holder }
-		oe_jurchen_invasion_standoff_trigger = no
-		current_date < 1143.1.1
+		oe_jurchen_peace_proposal_valid_trigger = yes
 	}
 
-	option = {
-		name = oe_jurchen_invasion.0010.a
-		jurchen_war_target_evaluation_and_declaration_effect = yes
-		scope:oe_jurchen_story ?= {
-			remove_variable = oe_invasion_planned
-		}
-		ai_chance = {
-			base = 100
-		}
-	}
-
-	option = {
-		name = oe_jurchen_invasion.0010.b
-		custom_tooltip = oe_jurchen_invasion.0010.b.tt
-		scope:oe_jurchen_story ?= {
-			remove_variable = oe_invasion_planned
-			set_variable = {
-				name = oe_invasion_cooldown
-				value = yes
-				days = 365
+	option = { # 接受
+		name = oe_jurchen_invasion.0020.a
+		if = {
+			limit = { oe_jurchen_peace_proposal_valid_trigger = yes }
+			oe_standoff_peace_treaty_effect = yes
+			scope:oe_peace_rival = {
+				send_interface_toast = {
+					type = event_toast_effect_good
+					title = oe_standoff_peace_accepted_toast
+					left_icon = root
+					custom_tooltip = oe_jurchen_peace_accepted_tt
+				}
 			}
 		}
-		ai_chance = {
-			base = 0
+		else = {
+			custom_tooltip = oe_standoff_peace_expired_tt
 		}
+		ai_chance = { base = 100 }
+	}
+
+	option = { # 拒绝
+		name = oe_jurchen_invasion.0020.b
+		scope:oe_peace_rival = {
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = oe_standoff_peace_refused_toast
+				left_icon = root
+				custom_tooltip = oe_jurchen_peace_refused_tt
+			}
+		}
+		ai_chance = { base = 0 }
 	}
 }
