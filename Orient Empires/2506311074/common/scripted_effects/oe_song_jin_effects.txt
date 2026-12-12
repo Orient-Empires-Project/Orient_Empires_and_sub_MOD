@@ -1,0 +1,59 @@
+﻿# [OE] 宋金故事链用的效果：联兵伐辽、收复燕云两个宣战理由的战后分地；宋金战局（共用战局、面板、和战之议、北伐、战后结算）
+
+# 需要 scope:defender。$TAKER$ 拿走守方（含其封臣）境内由他本人占领的州，当场结算。
+# 某个公爵领里守方一方的州全被他占下时，公爵头衔一并归他：否则头衔留在原主手里（联兵伐辽里会随 setup_invasion_cb 归主攻方），持有者在当地却没有土地
+oe_war_take_occupied_effect = {
+	create_title_and_vassal_change = {
+		type = conquest
+		save_scope_as = oe_occupied_change
+		add_claim_on_loss = yes
+	}
+	scope:defender = {
+		every_sub_realm_duchy = {
+			limit = {
+				any_in_de_jure_hierarchy = {
+					continue = { tier > tier_county }
+					tier = tier_county
+					holder ?= { target_is_same_character_or_above = scope:defender }
+					county_controller = $TAKER$
+				}
+				NOT = {
+					any_in_de_jure_hierarchy = {
+						continue = { tier > tier_county }
+						tier = tier_county
+						holder ?= { target_is_same_character_or_above = scope:defender }
+						NOT = { county_controller = $TAKER$ }
+					}
+				}
+			}
+			change_title_holder = {
+				holder = $TAKER$
+				change = scope:oe_occupied_change
+			}
+		}
+		every_sub_realm_county = {
+			limit = { county_controller = $TAKER$ }
+			change_title_holder = {
+				holder = $TAKER$
+				change = scope:oe_occupied_change
+			}
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_occupied_change
+}
+
+# 宣战理由的 on_victory 里用，需要 scope:attacker、scope:defender、scope:war。
+# 进攻方里不属于主攻方一国的参战者（联兵伐辽里的天子），各自拿走本人占领的守方州。
+# 须在 setup_invasion_cb 之前调用：其后守方在目标里剩下的土地才归主攻方
+oe_war_allied_attackers_take_occupied_effect = {
+	scope:war ?= {
+		every_war_attacker = {
+			limit = {
+				NOT = { this = scope:attacker }
+				NOT = { top_liege = scope:attacker.top_liege }
+			}
+			save_scope_as = oe_allied_attacker
+			oe_war_take_occupied_effect = { TAKER = scope:oe_allied_attacker }
+		}
+	}
+}

@@ -1,0 +1,169 @@
+﻿# [OE] 收复燕云：只给燕山归属事件里天子发兵那一项用（mandate.0008），不能主动宣战。
+# 原先用作者的逐鹿（unite_war）：打赢时守方主头衔低于攻方就整个成为攻方封臣，天子一胜整个金国都成了封臣。
+# 这里打赢只拿走本人已占领的州（oe_war_take_occupied_effect），守方不成为封臣；可以白和。其余写法同 oe_jurchen_invasion_cb
+oe_recover_yanyun_cb = {
+	icon = invasion
+	group = event
+
+	combine_into_one = yes
+	should_show_war_goal_subview = yes
+
+	allowed_for_character = {
+	}
+	allowed_against_character = {
+	}
+	valid_to_start = {
+		always = no
+	}
+
+	target_titles = all
+	target_title_tier = all
+	target_de_jure_regions_above = yes
+	ignore_effect = change_title_holder
+
+	should_invalidate = {
+		war_should_invalidate_defender_lost_target_lands_trigger = yes
+	}
+	on_invalidated_desc = msg_invasion_war_invalidated_message
+
+	on_invalidated = {
+	}
+
+	on_declaration = {
+		on_declared_war = yes
+	}
+
+	on_victory_desc = {
+		desc = oe_recover_yanyun_victory_desc
+	}
+
+	on_victory = {
+		on_victory_aggressive_war_effect = yes
+
+		#EP2 accolade glory gain for winning against higher ranked enemy
+		scope:attacker = { accolade_attacker_war_end_glory_gain_high_effect = yes }
+
+		custom_tooltip = oe_recover_yanyun_victory_tt
+
+		hidden_effect = {
+			oe_war_take_occupied_effect = { TAKER = scope:attacker }
+		}
+
+		# 没有 setup_invasion_cb 算出的威望系数，按固定数额给
+		modify_all_participants_fame_values = {
+			WINNER = scope:attacker
+			LOSER = scope:defender
+			FAME_BASE = massive_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_FAME_SCALE = 1
+			LOSER_FAME_SCALE = -1
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+	}
+
+	on_white_peace_desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { scope:defender = { is_local_player = yes } }
+				desc = invasion_war_white_peace_desc_defender
+			}
+			desc = invasion_war_white_peace_desc
+		}
+	}
+
+	on_white_peace = {
+		on_white_peace_effect = yes
+
+		#EP2 accolade glory gain for doing ok against higher ranked enemy
+		scope:attacker = { accolade_attacker_war_end_glory_gain_low_effect = yes }
+		scope:defender = { accolade_defender_war_end_glory_gain_med_effect = yes }
+
+		# Allies on both sides get full prestige value for helping in the war, based on their war participation.
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:attacker # Not important as the scales are identical
+			FAME_BASE = major_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+
+		scope:attacker = {
+			add_prestige = mongol_invasion_cb_prestige_white_peace
+		}
+	}
+
+	on_defeat_desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { scope:defender = { is_local_player = yes } }
+				desc = invasion_war_white_peace_desc_defender
+			}
+			desc = invasion_war_white_peace_desc
+		}
+	}
+
+	on_defeat = {
+		on_defeat_aggressive_war_effect = yes
+
+		scope:defender = {
+			#EP2 accolade glory gain for winning against higher ranked enemy
+			accolade_defender_war_end_glory_gain_high_effect = yes
+		}
+
+		# Prestige loss for the attacker
+		scope:attacker = {
+			pay_short_term_gold_reparations_effect = {
+				GOLD_VALUE = 5
+			}
+			add_prestige = {
+				value = massive_prestige_value
+				multiply = -1.0
+			}
+		}
+
+		setup_invasion_cb = {
+			titles = target_titles
+			attacker = scope:attacker
+			defender = scope:defender
+			claimant = scope:claimant
+			victory = no
+		}
+
+		# Attacker loses Prestige, all other war participants gain Prestige (Defender gains full prestige, all allies on both sides gain based on war contribution).
+		modify_all_participants_fame_values = {
+			WINNER = scope:defender
+			LOSER = scope:attacker
+			FAME_BASE = scope:cb_prestige_factor # Set by 'setup_claim_cb'
+			IS_RELIGIOUS_WAR = no
+			WINNER_FAME_SCALE = scale_10_war_defender_win
+			LOSER_FAME_SCALE = -10
+			WINNER_ALLY_FAME_SCALE = 10
+			LOSER_ALLY_FAME_SCALE = 10
+		}
+	}
+
+	transfer_behavior = invalidate
+
+	on_primary_attacker_death = inherit
+	on_primary_defender_death = inherit
+	check_attacker_inheritance_validity = no
+	check_defender_inheritance_validity = no
+
+	attacker_allies_inherit = yes
+	defender_allies_inherit = yes
+
+	war_name = "OE_RECOVER_LOST_LANDS_WAR_NAME"
+	war_name_base = "CONQUEST_WAR_NAME_BASE"
+	cb_name = "OE_RECOVER_YANYUN_CB_NAME"
+
+	truce_days = 365
+	attacker_ticking_warscore = 0.05
+	defender_ticking_warscore = 0.05
+	max_attacker_score_from_battles = 150
+	attacker_score_from_battles_scale = 100
+	defender_score_from_battles_scale = 100
+	attacker_wargoal_percentage = 0.5
+	defender_wargoal_percentage = 1
+	battle_participation_mult = 1.2
+}
