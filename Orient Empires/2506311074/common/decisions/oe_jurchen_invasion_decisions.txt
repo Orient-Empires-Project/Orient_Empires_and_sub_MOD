@@ -9,10 +9,19 @@ oe_jurchen_invasion_launch_decision = {
 	decision_group_type = major
 	sort_order = 90
 
+	# 天下大乱（没有天子）时仍可用：对象改为南侵各段里领地最广的独立统治者（设计 15.4）
 	is_shown = {
 		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
-		exists = title:h_china.holder
-		NOT = { this = title:h_china.holder }
+		OR = {
+			AND = {
+				exists = title:h_china.holder
+				NOT = { this = title:h_china.holder }
+			}
+			AND = {
+				NOT = { exists = title:h_china.holder }
+				oe_sj_stage_trigger = { STAGE = 8 }
+			}
+		}
 	}
 
 	is_valid = {
@@ -20,17 +29,35 @@ oe_jurchen_invasion_launch_decision = {
 			text = oe_jurchen_invasion_launch_decision_liao_tt
 			oe_jurchen_invasion_liao_fallen_trigger = yes
 		}
-		custom_tooltip = {
-			text = oe_jurchen_invasion_launch_decision_targets_tt
-			oe_jurchen_invasion_any_tier_trigger = yes
+		trigger_if = {
+			limit = { exists = title:h_china.holder }
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_targets_tt
+				oe_jurchen_invasion_any_tier_trigger = yes
+			}
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_war_tt
+				oe_jurchen_invasion_at_war_trigger = no
+			}
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_truce_tt
+				NOT = { has_truce = title:h_china.holder }
+			}
 		}
-		custom_tooltip = {
-			text = oe_jurchen_invasion_launch_decision_war_tt
-			oe_jurchen_invasion_at_war_trigger = no
-		}
-		custom_tooltip = {
-			text = oe_jurchen_invasion_launch_decision_truce_tt
-			NOT = { has_truce = title:h_china.holder }
+		trigger_else = {
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_chaos_targets_tt
+				oe_sj_chaos_any_target_trigger = yes
+			}
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_chaos_war_tt
+				NOT = {
+					any_character_war = {
+						using_cb = oe_jurchen_invasion_cb
+						primary_attacker = root
+					}
+				}
+			}
 		}
 		custom_tooltip = {
 			text = oe_jurchen_invasion_launch_decision_rested_tt
@@ -66,10 +93,19 @@ oe_jurchen_invasion_launch_decision = {
 	}
 
 	effect = {
-		title:h_china.holder = { save_scope_as = next_invasion_target }
-		custom_tooltip = oe_jurchen_invasion_launch_decision_effect_tt
-		hidden_effect = {
-			jurchen_war_target_evaluation_and_declaration_effect = yes
+		if = {
+			limit = { exists = title:h_china.holder }
+			title:h_china.holder = { save_scope_as = next_invasion_target }
+			custom_tooltip = oe_jurchen_invasion_launch_decision_effect_tt
+			hidden_effect = {
+				jurchen_war_target_evaluation_and_declaration_effect = yes
+			}
+		}
+		else = {
+			custom_tooltip = oe_jurchen_invasion_launch_decision_chaos_effect_tt
+			hidden_effect = {
+				oe_sj_chaos_invasion_effect = yes
+			}
 		}
 	}
 

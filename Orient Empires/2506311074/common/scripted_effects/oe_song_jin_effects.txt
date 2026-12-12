@@ -253,6 +253,7 @@ oe_sj_master_monthly_effect = {
 			value = 8
 		}
 		oe_sj_clear_war_focus_effect = yes
+		oe_sj_chaos_refresh_target_list_effect = yes
 	}
 }
 
@@ -3449,5 +3450,221 @@ oe_sj_standoff_jin_ai_effect = {
 			debug_log = "OE song-jin: AI Jin emperor breaks the treaty and marches south"
 			debug_log_date = yes
 		}
+	}
+}
+
+# ---- 天下大乱（设计 15.4）：没有天子时，金帝南侵的对象改为南侵各段里的独立统治者 ----
+
+# 任意作用域。把 $TITLE$ 里各州的最高领主中可作南侵对象的记入列表 oe_sj_chaos_candidates；需要 scope:oe_sj_jin_ruler
+oe_sj_chaos_collect_candidates_effect = {
+	title:$TITLE$ = {
+		every_de_jure_county = {
+			limit = {
+				exists = holder
+				holder.top_liege = {
+					oe_sj_chaos_target_ruler_trigger = yes
+					NOT = { is_in_list = oe_sj_chaos_candidates }
+				}
+			}
+			holder.top_liege = { add_to_list = oe_sj_chaos_candidates }
+		}
+	}
+}
+
+# 任意作用域。挑乱世里的南侵对象：从北往南找还有这类统治者占着的第一段，取其中领地最广的一位，存为 scope:oe_sj_chaos_target（找不到则不存）。
+# 需要 scope:oe_sj_jin_ruler。同一次执行里只调用一次（列表不清）
+oe_sj_chaos_pick_target_effect = {
+	oe_sj_chaos_collect_candidates_effect = { TITLE = k_hebei }
+	oe_sj_chaos_collect_candidates_effect = { TITLE = k_hedong }
+	oe_sj_chaos_collect_candidates_effect = { TITLE = k_youji }
+	oe_sj_chaos_collect_candidates_effect = { TITLE = k_daibei }
+	if = {
+		limit = {
+			NOT = {
+				any_in_list = {
+					list = oe_sj_chaos_candidates
+					always = yes
+				}
+			}
+		}
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_henan }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_qingxu }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_guannei }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = d_xiasui }
+	}
+	if = {
+		limit = {
+			NOT = {
+				any_in_list = {
+					list = oe_sj_chaos_candidates
+					always = yes
+				}
+			}
+		}
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_huainan }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = d_xiangdeng }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_xingyuan }
+	}
+	if = {
+		limit = {
+			NOT = {
+				any_in_list = {
+					list = oe_sj_chaos_candidates
+					always = yes
+				}
+			}
+		}
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_jiangdong }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_jiangxi }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_hunan }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_shannan }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_dongchuan }
+		oe_sj_chaos_collect_candidates_effect = { TITLE = k_xichuan }
+	}
+	ordered_in_list = {
+		list = oe_sj_chaos_candidates
+		order_by = realm_size
+		save_scope_as = oe_sj_chaos_target
+	}
+}
+
+# scope:oe_sj_chaos_target 在 $TITLE$ 里有州时，把 $TITLE$ 存进下一个空位 scope:$SLOT$_1～_6
+oe_sj_chaos_add_target_effect = {
+	if = {
+		limit = { oe_sj_chaos_title_has_land_trigger = { TITLE = $TITLE$ } }
+		if = {
+			limit = { NOT = { exists = scope:$SLOT$_1 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_1 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_2 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_2 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_3 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_3 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_4 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_4 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_5 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_5 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_6 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_6 }
+		}
+	}
+}
+
+# 选出乱世里这次南侵的目标：从北往南找 scope:oe_sj_chaos_target 仍有领地的第一段，依次存为 scope:$SLOT$_1、_2……。同一次执行里同一个 $SLOT$ 只能用一次
+oe_sj_chaos_collect_targets_effect = {
+	if = {
+		limit = { oe_sj_chaos_tier_1_trigger = yes }
+		oe_sj_chaos_add_target_effect = { TITLE = k_hebei SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_hedong SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_youji SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_daibei SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_sj_chaos_tier_2_trigger = yes }
+		oe_sj_chaos_add_target_effect = { TITLE = k_henan SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_qingxu SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_guannei SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = d_xiasui SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_sj_chaos_tier_3_trigger = yes }
+		oe_sj_chaos_add_target_effect = { TITLE = k_huainan SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = d_xiangdeng SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_xingyuan SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_sj_chaos_tier_4_trigger = yes }
+		oe_sj_chaos_add_target_effect = { TITLE = k_jiangdong SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_jiangxi SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_hunan SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_shannan SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_dongchuan SLOT = $SLOT$ }
+		oe_sj_chaos_add_target_effect = { TITLE = k_xichuan SLOT = $SLOT$ }
+	}
+}
+
+# 作用域：故事。把 scope:$SLOT$_1～_6 中存在的各项加进变量列表 $LIST$
+oe_sj_slots_to_list_effect = {
+	if = {
+		limit = { exists = scope:$SLOT$_1 }
+		add_to_variable_list = {
+			name = $LIST$
+			target = scope:$SLOT$_1
+		}
+	}
+	if = {
+		limit = { exists = scope:$SLOT$_2 }
+		add_to_variable_list = {
+			name = $LIST$
+			target = scope:$SLOT$_2
+		}
+	}
+	if = {
+		limit = { exists = scope:$SLOT$_3 }
+		add_to_variable_list = {
+			name = $LIST$
+			target = scope:$SLOT$_3
+		}
+	}
+	if = {
+		limit = { exists = scope:$SLOT$_4 }
+		add_to_variable_list = {
+			name = $LIST$
+			target = scope:$SLOT$_4
+		}
+	}
+	if = {
+		limit = { exists = scope:$SLOT$_5 }
+		add_to_variable_list = {
+			name = $LIST$
+			target = scope:$SLOT$_5
+		}
+	}
+	if = {
+		limit = { exists = scope:$SLOT$_6 }
+		add_to_variable_list = {
+			name = $LIST$
+			target = scope:$SLOT$_6
+		}
+	}
+}
+
+# 作用域：角色（金帝）。乱世里的南侵：以“南侵”对本段里领地最广的独立统治者宣战，目标为其在这一段里有领地的各头衔
+oe_sj_chaos_invasion_effect = {
+	save_scope_as = oe_sj_jin_ruler
+	oe_sj_chaos_pick_target_effect = yes
+	if = {
+		limit = { exists = scope:oe_sj_chaos_target }
+		oe_sj_chaos_collect_targets_effect = { SLOT = oe_sj_chaos_war_target }
+		if = {
+			limit = { exists = scope:oe_sj_chaos_war_target_1 }
+			if = {
+				limit = { is_allied_to = scope:oe_sj_chaos_target }
+				break_alliance = scope:oe_sj_chaos_target
+			}
+			oe_sj_start_war_effect = { CB = oe_jurchen_invasion_cb DEFENDER = scope:oe_sj_chaos_target SLOT = oe_sj_chaos_war_target }
+			debug_log = "OE song-jin: Jin invades an independent ruler during the chaos"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 作用域：金方故事（乱世里的每月结算）。面板上的本轮南侵目标改列乱世里的南侵对象在本段的各头衔；需要 scope:oe_sj_jin_ruler
+oe_sj_chaos_refresh_target_list_effect = {
+	clear_variable_list = oe_invasion_target_list
+	oe_sj_chaos_pick_target_effect = yes
+	if = {
+		limit = { exists = scope:oe_sj_chaos_target }
+		oe_sj_chaos_collect_targets_effect = { SLOT = oe_sj_chaos_display }
+		oe_sj_slots_to_list_effect = { SLOT = oe_sj_chaos_display LIST = oe_invasion_target_list }
 	}
 }
