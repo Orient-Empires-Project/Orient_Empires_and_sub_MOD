@@ -1,0 +1,829 @@
+﻿# [OE] 覆盖原版 gui/window_situation_list.gui 的 vbox_story_cycle_entry（局势窗口里的故事面板），照抄 1.21 原文，
+# 只改一处：拉锯条（tug_of_war_grid）对宋金战局的和战之议换一套颜色，其余故事仍用原版颜色。
+# 游戏更新后若原版这一段有变动，须重新照抄再改这一处；删掉本文件即恢复原版颜色，不影响其他功能
+types SituationList
+{
+	type vbox_story_cycle_entry = vbox {
+		layoutpolicy_horizontal = expanding
+		margin = { 12 5 }
+		margin_bottom = 10
+
+		background = {
+			using = Background_Frame
+			margin_bottom = 10
+			margin_left = 1
+		}
+
+		background = {
+			parentanchor = center
+			using = Mask_Rough_Edges
+			texture = "[Story.GetBackground]"
+			alpha = 0.10
+			fittype = centercrop
+			margin_bottom = 10
+		}
+
+		# Basic Info
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			margin_left = -5
+
+			# Icon
+			icon_story_cycle = {}
+
+			# Title and Desc
+			vbox = {
+				layoutpolicy_horizontal = expanding
+
+				text_single = {
+					layoutpolicy_horizontal = expanding
+					text = "SITUATION_LIST_STORY_CYCLE_ENTRY_TITLE"
+					align = nobaseline
+					max_width = 345
+					using = Font_Size_Big
+					default_format = "#T"
+				}
+
+				text_multi = {
+					layoutpolicy_horizontal = expanding
+					margin_right = 10
+					multiline = yes
+					text = "SITUATION_LIST_STORY_CYCLE_ENTRY_DESC"
+					align = left
+					default_format = "#flavor;italic"
+					autoresize = yes
+					max_width = 345
+				}
+			}
+		}
+
+		### Modules
+
+		# Custom String Key
+		vbox = {
+			visible = "[Story.HasCustomString]"
+			layoutpolicy_horizontal = expanding
+			margin = { 10 10 }
+
+			text_multi = {
+				layoutpolicy_horizontal = expanding
+				multiline = yes
+				text = "[Story.GetCustomString]"
+				align = left
+				autoresize = yes
+				max_width = 480
+			}
+		}
+
+		# Modifiers
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			margin = { 20 5 }
+			spacing = 10
+
+			visible = "[Story.HasModifiers]"
+
+			hbox = {
+				layoutpolicy_vertical = expanding
+				layoutpolicy_horizontal = expanding
+
+				flowcontainer = {
+					datamodel = "[Story.GetModifiers]"
+					direction = horizontal
+					max_width = 500
+					ignoreinvisible = yes
+
+					item = {
+						icon = {
+							visible = "[Story.GetOwner.HasStaticModifier( StaticModifier.Self )]"
+
+							size = { 32 32 }
+							alwaystransparent = no
+							texture = "[StaticModifier.GetIcon]"
+
+							tooltipwidget = {
+								object_tooltip_pop_out = {
+									blockoverride "header_additions" {
+										hbox = {
+											margin_right = 10
+											margin_top = 8
+											margin_left = -4
+
+											icon = {
+												size = { 32 32 }
+												texture = "[StaticModifier.GetIcon]"
+												tintcolor = "[TooltipInfo.GetTintColor]"
+											}
+										}
+									}
+
+									blockoverride "title_text" {
+										margin = { 0 8 }
+										text = "[StaticModifier.GetName]"
+									}
+
+									blockoverride "concept_link" {
+										text = ""
+									}
+
+									blockoverride "main_description" {
+										vbox = {
+											layoutpolicy_horizontal = expanding
+											layoutpolicy_vertical = expanding
+
+											text_multi = {
+												autoresize = yes
+												max_width = 350
+												text = "[StaticModifier.GetDescWithEffects]"
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+
+				expand = {}
+			}
+		}
+
+		# Progress Bars
+		vbox = {
+			name = "progress_bars_grid"
+			visible = "[Story.HasBasicCounters]"
+			datamodel = "[Story.GetBasicCounters]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				vbox = {
+					visible = "[Story.MakeScope.HasFlag(StoryCycleCounterVisualization.GetVariableName)]"
+					layoutpolicy_horizontal = expanding
+					min_width = 500
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleCounterVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_left = 10
+						layoutpolicy_vertical = expanding
+					}
+
+					hbox = {
+						layoutpolicy_horizontal = expanding
+						min_width = 500
+						margin = { 10 10 }
+						spacing = 25
+
+						expand = {}
+
+						text_single = {
+							text = "[StoryCycleCounterVisualization.GetMinLabel]"
+							align = nobaseline
+						}
+
+						progressbar_standard = {
+							layoutpolicy_horizontal = expanding
+							size = { 1 30 }
+
+							min = "[StoryCycleCounterVisualization.GetMinValue]"
+							max = "[StoryCycleCounterVisualization.GetMaxValue]"
+							animated_progress_value = "[Story.MakeScope.Var( StoryCycleCounterVisualization.GetVariableName ).GetValue]"
+
+							tooltip = "[StoryCycleCounterVisualization.GetTooltip( Story.Self )]"
+							using = tooltip_se
+
+							using = Animation_ShowHide_Standard
+
+							marker = {
+								name = "current_value"
+
+								widget_level_marker_no_anchor = {
+									scale = 0.8
+									text_single = {
+										parentanchor = center
+										text = "[Story.MakeScope.Var( StoryCycleCounterVisualization.GetVariableName ).GetValue]"
+										default_format = "#high"
+										align = nobaseline
+									}
+								}
+							}
+						}
+
+						text_single = {
+							text = "[StoryCycleCounterVisualization.GetMaxLabel]"
+							align = nobaseline
+						}
+
+						expand = {}
+					}
+				}
+			}
+		}
+
+		# Tug of War
+		vbox = {
+			name = "tug_of_war_grid"
+			visible = "[Story.HasTugOfWarCounters]"
+			datamodel = "[Story.GetTugOfWarCounters]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				vbox = {
+					visible = "[Story.MakeScope.HasFlag(StoryCycleCounterVisualization.GetVariableName)]"
+					layoutpolicy_horizontal = expanding
+					min_width = 500
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleCounterVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_left = 10
+					}
+
+					hbox = {
+						layoutpolicy_horizontal = expanding
+						min_width = 500
+						margin = { 10 10 }
+						spacing = 25
+
+						expand = {}
+
+						text_single = {
+							text = "[StoryCycleCounterVisualization.GetMinLabel]"
+							align = nobaseline
+						}
+
+						progressbar_standard = {
+							visible = "[Not( Story.MakeScope.Var( 'oe_sj_court' ).IsSet )]"
+							layoutpolicy_horizontal = expanding
+							size = { 0 30 }
+
+							noprogresstexture = "gfx/interface/progressbars/progress_grandeur_decrease.dds"
+							progresstexture = "gfx/interface/progressbars/progress_grandeur_increase.dds"
+
+							min = "[StoryCycleCounterVisualization.GetMinValue]"
+							max = "[StoryCycleCounterVisualization.GetMaxValue]"
+							animated_progress_value = "[Story.MakeScope.Var( StoryCycleCounterVisualization.GetVariableName ).GetValue]"
+
+							tooltip = "[StoryCycleCounterVisualization.GetTooltip( Story.Self )]"
+							using = tooltip_se
+
+							using = Animation_ShowHide_Standard
+
+							marker = {
+								name = "current_value"
+
+								widget_level_marker_no_anchor = {
+									scale = 0.8
+									text_single = {
+										parentanchor = center
+										text = "[Story.MakeScope.Var( StoryCycleCounterVisualization.GetVariableName ).GetValue]"
+										default_format = "#high"
+										align = nobaseline
+									}
+								}
+							}
+						}
+
+						# [OE] 宋金战局的和战之议：底下垫固定的五段色标（蓝为主和、赭为主战，每段对应一档），只有指针移动；
+						# 不用原版的绿与红，免得主战看着像减益
+						progressbar_standard = {
+							visible = "[Story.MakeScope.Var( 'oe_sj_court' ).IsSet]"
+							layoutpolicy_horizontal = expanding
+							size = { 0 30 }
+
+							noprogresstexture = "gfx/interface/progressbars/blank.dds"
+							progresstexture = "gfx/interface/progressbars/blank.dds"
+
+							background = {
+								texture = "gfx/interface/progressbars/oe_sj_court_scale.dds"
+								spriteType = Corneredstretched
+								spriteborder = { 6 6 }
+							}
+
+							min = "[StoryCycleCounterVisualization.GetMinValue]"
+							max = "[StoryCycleCounterVisualization.GetMaxValue]"
+							animated_progress_value = "[Story.MakeScope.Var( StoryCycleCounterVisualization.GetVariableName ).GetValue]"
+
+							tooltip = "[StoryCycleCounterVisualization.GetTooltip( Story.Self )]"
+							using = tooltip_se
+
+							using = Animation_ShowHide_Standard
+
+							marker = {
+								name = "current_value"
+
+								widget_level_marker_no_anchor = {
+									scale = 0.8
+									text_single = {
+										parentanchor = center
+										text = "[Story.MakeScope.Var( StoryCycleCounterVisualization.GetVariableName ).GetValue]"
+										default_format = "#high"
+										align = nobaseline
+									}
+								}
+							}
+						}
+
+						text_single = {
+							text = "[StoryCycleCounterVisualization.GetMaxLabel]"
+							align = nobaseline
+						}
+
+						expand = {}
+					}
+				}
+			}
+		}
+
+		# Traits
+		vbox = {
+			name = "traits"
+			visible = "[Story.HasTraits]"
+			datamodel = "[Story.GetTraits]"
+			datacontext = "[Story.GetOwner]"
+			layoutpolicy_horizontal = expanding
+			margin = { 0 10 }
+			spacing = 10
+
+			item = {
+				vbox = {
+					visible = "[Trait.IsValid]"
+					layoutpolicy_horizontal = expanding
+					min_width = 500
+
+					background = {
+						using = Background_Story
+						margin_bottom = 10
+					}
+
+					hbox = {
+						layoutpolicy_horizontal = expanding
+						margin_left = 10
+
+						trait_icon_texture = {}
+
+						text_single = {
+							layoutpolicy_horizontal = expanding
+							text = "[Trait.GetNameNoTooltipWithDefault( Character.Self )]"
+							using = Font_Size_Medium
+							margin_left = 5
+							margin_top = -15
+						}
+
+						expand = {}
+					}
+
+					text_multi = {
+						layoutpolicy_horizontal = expanding
+						multiline = yes
+						text = "[Trait.GetFullDescription( Character.Self, Character.GetRite.Self )]"
+						align = left
+						autoresize = yes
+						max_width = 480
+						margin = { 0 0 }
+					}
+
+					vbox = {
+						name = "trait_level_tracks"
+						layoutpolicy_horizontal = expanding
+						visible = "[DataModelHasItems( Trait.GetLevelTracks )]"
+						max_width = 480
+
+						spacer = {
+							size = { 10 10 }
+						}
+
+						text_label_left = {
+							layoutpolicy_horizontal = expanding
+							text = "TRAIT_LEVEL_TRACKS_HEADER"
+						}
+
+						vbox = {
+							layoutpolicy_horizontal = expanding
+							datamodel = "[Trait.GetLevelTracks]"
+							spacing = 5
+							allow_outside = yes
+
+							item = {
+								hbox = {
+									layoutpolicy_horizontal = expanding
+									allow_outside = yes
+									spacing = 5
+									margin_right = 20
+
+									vbox = {
+										margin_top = 6
+
+										icon = {
+											size = { 30 30 }
+											texture = "[TraitLevelTrack.GetIcon( Trait.Self, Character.Self )]"
+										}
+									}
+
+									vbox = {
+										layoutpolicy_horizontal = expanding
+										spacing = 5
+
+										text_single = {
+											layoutpolicy_horizontal = expanding
+											text = "[TraitLevelTrack.GetName]"
+										}
+
+										widget = {
+											size = { 0 15 }
+											layoutpolicy_horizontal = expanding
+											allow_outside = yes
+
+											datacontext = "[Character.GetTraitTrackProgressBar( Trait.Self, TraitLevelTrack.Self )]"
+
+											hbox_complex_bar_progress_next = {
+												size = { 0 15 }
+												layoutpolicy_horizontal = expanding
+												tooltip = "TRAIT_LEVEL_TRACK_PROGRESS_TOOTLIP"
+												using = tooltip_se
+											}
+
+											hbox_complex_bar_levels = {
+												size = { 0 15 }
+												layoutpolicy_horizontal = expanding
+
+												blockoverride "marker"
+												{
+													widget_level_marker = {
+														scale = 0.75
+														datacontext = "[TraitLevelTrack.GetEntryForXp( ComplexBarItem.GetValue )]"
+														visible = "[GreaterThanOrEqualTo_int32( TraitLevelTrackEntry.GetLevel, '(int32)0' )]"
+
+														blockoverride "visible_active"
+														{
+															visible = "[EqualTo_int32( Character.GetTraitTrackLevel( Trait.Self, TraitLevelTrack.Self ), TraitLevelTrackEntry.GetLevel )]"
+														}
+
+														blockoverride "visible_inactive"
+														{
+															visible = "[Not( EqualTo_int32( Character.GetTraitTrackLevel( Trait.Self, TraitLevelTrack.Self ), TraitLevelTrackEntry.GetLevel ) )]"
+														}
+
+														blockoverride "marker_tooltip"
+														{
+															tooltip = "TRAIT_LEVEL_TRACK_TT"
+															using = tooltip_se
+														}
+
+														blockoverride "marker_text"
+														{
+															text = "[TraitLevelTrackEntry.GetLevel]"
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		# Specific Characters
+		vbox = {
+			name = "characters_grid"
+			visible = "[Story.HasSpecificCharacters]"
+			datamodel = "[Story.GetSpecificCharacters]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				vbox = {
+					min_width = 500
+					visible = "[Story.MakeScope.HasFlag(StoryCycleVariableVisualization.GetVariableName)]"
+					layoutpolicy_horizontal = expanding
+					layoutpolicy_vertical = expanding
+					margin = { 4 0 }
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleVariableVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_bottom = 5
+						margin_left = 6
+					}
+
+					widget_story_character_item = {
+						datacontext = "[Story.MakeScope.Var( StoryCycleVariableVisualization.GetVariableName ).Char]"
+						layoutpolicy_horizontal = expanding
+
+						blockoverride "description_relation_text" {
+							text = "[SelectLocalization(Character.IsGuest, Character.GetRelationAndGuestDesc, Character.GetRelationToString(GetPlayer.Self))]"
+							tooltip = "EXTENDED_RELATIONS_TOOLTIP"
+						}
+					}
+				}
+			}
+		}
+
+		# Lists of Characters
+		vbox = {
+			name = "character_lists_grid"
+			visible = "[Story.HasCharacterLists]"
+			datamodel = "[Story.GetCharacterLists]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				vbox = {
+					visible = "[Not(IsDataModelEmpty(Story.MakeScope.GetList(StoryCycleVariableVisualization.GetVariableName)))]"
+					layoutpolicy_horizontal = expanding
+					min_width = 500
+					margin_bottom = 10
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleVariableVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_bottom = 5
+						margin_left = 10
+					}
+
+					spacer = { size = { 0 5 } }
+
+					fixedgridbox = {
+						datamodel = "[Story.MakeScope.GetList( StoryCycleVariableVisualization.GetVariableName )]"
+						addcolumn = 80
+						addrow = 90
+						flipdirection = yes
+						datamodel_wrap = 6
+
+						item = {
+							portrait_head_small = {
+								datacontext = "[Scope.Char]"
+							}
+						}
+					}
+				}
+			}
+		}
+
+		# Specific Titles
+		vbox = {
+			name = "titles_grid"
+			visible = "[Story.HasSpecificTitles]"
+			datamodel = "[Story.GetSpecificTitles]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				hbox = {
+					datacontext = "[Story.MakeScope.Var( StoryCycleVariableVisualization.GetVariableName ).Title]"
+					visible = "[Story.MakeScope.HasFlag( StoryCycleVariableVisualization.GetVariableName )]"
+					
+					layoutpolicy_horizontal = expanding
+					layoutpolicy_vertical = expanding
+					
+					min_width = 500
+					margin_bottom = 10					
+
+					coa_title_medium_crown = {}
+
+					vbox = {
+						layoutpolicy_horizontal = expanding
+
+						background = {
+							using = Background_Story
+							margin = { 4 35 }
+							margin_left = 2
+						}
+
+						text_single = {
+							layoutpolicy_horizontal = expanding
+							text = "[StoryCycleVariableVisualization.GetLabel]"
+							using = Font_Size_Medium
+							margin_top = -43
+							margin_left = 10
+						}
+
+						text_single = {
+							layoutpolicy_horizontal = expanding
+							text = "[Title.GetName]"
+							using = Font_Size_Medium
+							margin_top = 5
+							margin_left = 10
+						}
+					}
+				}
+			}
+		}
+
+		# Lists of Titles
+		vbox = {
+			name = "title_lists_grid"
+			visible = "[Story.HasTitleLists]"
+			datamodel = "[Story.GetTitleLists]"
+			layoutpolicy_horizontal = expanding
+			margin_top = -10
+
+			item = {
+				vbox = {
+					visible = "[Not(IsDataModelEmpty(Story.MakeScope.GetList(StoryCycleVariableVisualization.GetVariableName)))]"
+					layoutpolicy_horizontal = expanding
+					min_width = 500
+					margin_left = 10
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleVariableVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_left = 20
+					}
+
+					spacer = { size = { 0 10 } }
+
+					fixedgridbox = {
+						datamodel = "[Story.MakeScope.GetList( StoryCycleVariableVisualization.GetVariableName )]"
+						addcolumn = 85
+						addrow = 90
+						flipdirection = yes
+						datamodel_wrap = 5
+
+						item = {
+							coa_title_medium = {
+								datacontext = "[Scope.Title]"
+							}
+						}
+					}
+				}
+			}
+		}
+
+		# Specific Artifacts
+		vbox = {
+			name = "artifacts_grid"
+			visible = "[Story.HasSpecificArtifacts]"
+			datamodel = "[Story.GetSpecificArtifacts]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				vbox = {
+					min_width = 500
+					visible = "[Story.MakeScope.HasFlag(StoryCycleVariableVisualization.GetVariableName)]"
+					layoutpolicy_horizontal = expanding
+					layoutpolicy_vertical = expanding
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleVariableVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_left = 10
+					}
+
+					hbox = {
+						datacontext = "[Story.MakeScope.Var(StoryCycleVariableVisualization.GetVariableName).Artifact]"
+						layoutpolicy_horizontal = expanding
+
+						tooltipwidget = {
+							artifact_tooltip = {}
+						}
+
+						vbox = {
+							name = "icon"
+							layoutpolicy_vertical = expanding
+							margin = { 2 2 }
+
+							icon_artifact = {
+								blockoverride "tooltipwidget" {}
+							}
+						}
+
+						vbox = {
+							name = "text"
+							layoutpolicy_vertical = expanding
+							margin_top = 4
+							margin_bottom = 10
+
+							expand = {}
+
+							text_single = {
+								layoutpolicy_horizontal = expanding
+								text = "[Artifact.GetRarityAndSlotType]"
+								max_width = 350
+								using = Font_Size_Small
+							}
+
+							text_multi = {
+								layoutpolicy_horizontal = expanding
+								text = "[Artifact.GetNameNoTooltip]"
+								autoresize = yes
+								max_width = 350
+								using = Font_Size_Medium
+								default_format = "#high"
+								alwaystransparent = yes
+							}
+
+							spacer = {
+								size = { 0 6 }
+							}
+
+							hbox_artifact_durability = {
+								layoutpolicy_horizontal = expanding
+								# simple tooltip override so that the durability tooltip doesnt show up here
+								tooltip = ""
+							}
+
+							expand = {}
+						}
+
+						expand = {}
+					}
+				}
+			}
+		}
+
+		# Lists of Artifacts
+		vbox = {
+			name = "artifact_lists_grid"
+			visible = "[Story.HasArtifactLists]"
+			datamodel = "[Story.GetArtifactLists]"
+			layoutpolicy_horizontal = expanding
+
+			item = {
+				vbox = {
+					visible = "[Not(IsDataModelEmpty(Story.MakeScope.GetList(StoryCycleVariableVisualization.GetVariableName)))]"
+					layoutpolicy_horizontal = expanding
+					min_width = 500
+
+					background = { using = Background_Story }
+
+					text_single = {
+						layoutpolicy_horizontal = expanding
+						text = "[StoryCycleVariableVisualization.GetLabel]"
+						using = Font_Size_Medium
+						margin_top = 2
+						margin_left = 10
+					}
+
+					spacer = { size = { 0 5 } }
+
+					fixedgridbox = {
+						datamodel = "[Story.MakeScope.GetList( StoryCycleVariableVisualization.GetVariableName )]"
+						addcolumn = 85
+						addrow = 90
+						flipdirection = yes
+						datamodel_wrap = 5
+
+						item = {
+							icon_artifact = {
+								datacontext = "[Scope.Artifact]"
+							}
+						}
+					}
+				}
+			}
+		}
+
+		# Decisions
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 10
+			margin_top = 10
+
+			visible = "[Story.HasDecisions]"
+
+			flowcontainer = {
+				datamodel = "[Story.GetDecisions]"
+				direction = vertical
+				max_width = 500
+				ignoreinvisible = yes
+
+				item = {
+					button_decision_entry = {
+						name = "story_decision_entry"
+						visible = "[Decision.IsShownForPlayer]"
+						size = { 493 45 }
+						using = tooltip_se
+
+						onclick = "[OpenGameViewData( 'decision_detail', Decision.Self)]"
+					}
+				}
+			}
+		}
+	}
+}
