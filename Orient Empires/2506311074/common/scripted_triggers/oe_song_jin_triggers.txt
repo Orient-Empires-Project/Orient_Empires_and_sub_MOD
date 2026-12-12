@@ -329,6 +329,68 @@ oe_sj_war_focus_surcharge_trigger = {
 	}
 }
 
+# ---- 靖康、南渡、还都（第三批）----
+
+# 作用域：战争。天子本人参战、对面主方属金的战争（金方占领天子都城时了结的就是这一场）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_jingkang_war_trigger = {
+	OR = {
+		AND = {
+			is_attacker = scope:oe_sj_song_ruler
+			primary_defender = { top_liege = scope:oe_sj_jin_ruler }
+		}
+		AND = {
+			is_defender = scope:oe_sj_song_ruler
+			primary_attacker = { top_liege = scope:oe_sj_jin_ruler }
+		}
+	}
+}
+
+# 作用域：角色。靖康时可以另立为君的宗室：成年男性、未被囚、不是上皇，与故君同王朝，在其治下或宫廷里；需要 scope:oe_sj_old_emperor
+oe_sj_jingkang_successor_trigger = {
+	is_alive = yes
+	is_adult = yes
+	is_male = yes
+	is_imprisoned = no
+	NOT = { this = scope:oe_sj_old_emperor }
+	NOR = {
+		has_trait = shanghuang
+		has_trait = incapable
+	}
+	exists = dynasty
+	dynasty = scope:oe_sj_old_emperor.dynasty
+	OR = {
+		is_courtier_of = scope:oe_sj_old_emperor
+		top_liege = scope:oe_sj_old_emperor
+	}
+	# 故君是玩家时要把玩家换到新君身上，所以不挑别的玩家
+	trigger_if = {
+		limit = { scope:oe_sj_old_emperor = { is_ai = no } }
+		is_ai = yes
+	}
+}
+
+# 作用域：角色。靖康时随天子被俘的人（天子本人另算）：不含另立的人选，不含玩家
+oe_sj_jingkang_captive_trigger = {
+	is_alive = yes
+	is_ai = yes
+	is_imprisoned = no
+	trigger_if = {
+		limit = { exists = scope:oe_sj_new_emperor }
+		NOT = { this = scope:oe_sj_new_emperor }
+	}
+}
+
+# 作用域：角色（金帝的囚徒）。宋军攻占金帝都城时救回的人：靖康被俘者与天子的同族；需要 scope:oe_sj_song_ruler
+oe_sj_rescuable_captive_trigger = {
+	OR = {
+		has_character_flag = oe_sj_jingkang_captive
+		AND = {
+			exists = dynasty
+			dynasty ?= scope:oe_sj_song_ruler.dynasty
+		}
+	}
+}
+
 # ---- 人物线（第四批）----
 
 # 作用域：战争。宋方将帅领兵的北伐（主攻方是天子治下的封臣，守方是金帝）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
@@ -355,4 +417,33 @@ oe_sj_expedition_allowed_trigger = {
 	NOT = {
 		oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
 	}
+}
+
+# ---- 靖康的处置（设计 7.3 J5）----
+
+# 作用域：角色（金帝）。靖康仍可结算：都城仍在金方手里，占领时记下的那场战争（scope:oe_sj_jingkang_war）还没打完
+oe_sj_jingkang_valid_trigger = {
+	has_global_variable = oe_sj_active
+	NOT = { has_global_variable = oe_sj_jingkang_done }
+	oe_sj_rulers_trigger = yes
+	this = scope:oe_sj_jin_ruler
+	scope:oe_sj_song_ruler = {
+		exists = capital_county
+		capital_county.county_controller.top_liege = scope:oe_sj_jin_ruler
+	}
+	exists = scope:oe_sj_jingkang_war
+	scope:oe_sj_jingkang_war = { oe_sj_jingkang_war_trigger = yes }
+}
+
+# 作用域：角色。靖康时可立为傀儡之主的宋臣：成年男性、AI、汉地文化、没有封地，不是故君的同族；需要 scope:oe_sj_old_emperor
+oe_sj_jingkang_puppet_candidate_trigger = {
+	is_alive = yes
+	is_ai = yes
+	is_adult = yes
+	is_male = yes
+	is_landed = no
+	NOT = { has_trait = incapable }
+	NOT = { this = scope:oe_sj_old_emperor }
+	NOT = { dynasty ?= scope:oe_sj_old_emperor.dynasty }
+	culture = { has_cultural_pillar = heritage_chinese }
 }

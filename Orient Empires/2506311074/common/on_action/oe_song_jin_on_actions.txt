@@ -29,3 +29,47 @@ oe_sj_on_war_white_peace = {
 		oe_sj_war_white_peace_effect = yes
 	}
 }
+
+# 靖康与救回被俘君臣：金方占了天子的都城，或宋方占了金帝的都城。root 为占领者，scope:county 为被占的州
+on_county_occupied = {
+	on_actions = { oe_sj_on_county_occupied }
+}
+
+oe_sj_on_county_occupied = {
+	# 对峙期里两国交兵时，救回被俘君臣照样结算；靖康只在战局里
+	trigger = {
+		oe_sj_rulers_trigger = yes
+	}
+	effect = {
+		oe_sj_save_rulers_effect = yes
+		# 靖康（每局一次）。隔一天再结算，不在攻城结算当中了结战争
+		if = {
+			limit = {
+				has_global_variable = oe_sj_active
+				NOT = { has_global_variable = oe_sj_jingkang_done }
+				top_liege = scope:oe_sj_jin_ruler
+				scope:oe_sj_song_ruler.capital_county ?= scope:county
+				exists = scope:war
+				scope:war = { oe_sj_jingkang_war_trigger = yes }
+			}
+			# 记下这场战争：届时了结的就是它
+			scope:war = { save_scope_as = oe_sj_jingkang_war }
+			scope:oe_sj_jin_ruler = {
+				trigger_event = {
+					id = oe_song_jin.0100
+					days = 1
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				top_liege = scope:oe_sj_song_ruler
+				scope:oe_sj_jin_ruler.capital_county ?= scope:county
+				scope:oe_sj_jin_ruler = {
+					any_prisoner = { oe_sj_rescuable_captive_trigger = yes }
+				}
+			}
+			oe_sj_rescue_captives_effect = yes
+		}
+	}
+}

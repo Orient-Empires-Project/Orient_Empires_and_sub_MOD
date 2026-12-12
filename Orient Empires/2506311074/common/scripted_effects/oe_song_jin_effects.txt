@@ -1718,6 +1718,375 @@ oe_sj_create_general_stories_effect = {
 	}
 }
 
+# ---- 靖康（第三批）----
+
+# 作用域：角色（金帝，隐藏事件 oe_song_jin.0100 或玩家金帝的选择 oe_song_jin.0101）。金方占了天子的都城：俘其君臣，了结这场战争，宋人另立新君。每局一次。
+# 玩家金帝另有两种处置，调用前存好对应的作用域：scope:oe_sj_jingkang_puppet（另立异姓为傀儡，在俘君臣之外）、scope:oe_sj_jingkang_loot（纵掠而还，不俘君臣、宋人不另立）。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_jingkang_effect = {
+	set_global_variable = {
+		name = oe_sj_jingkang_done
+		value = yes
+	}
+	set_global_variable = {
+		name = oe_sj_jingkang_year
+		value = current_year
+	}
+	scope:oe_sj_song_ruler = {
+		save_scope_as = oe_sj_old_emperor
+		capital_county ?= { save_scope_as = oe_sj_fallen_capital }
+	}
+
+	if = {
+		limit = { exists = scope:oe_sj_jingkang_loot }
+		# 纵掠而还（玩家金帝的选择，oe_song_jin.0101）：不俘君臣、宋人不另立，取其金帛
+		scope:oe_sj_old_emperor = {
+			pay_short_term_gold = {
+				target = scope:oe_sj_jin_ruler
+				gold = oe_sj_jingkang_loot_gold_value
+			}
+			add_legitimacy = medium_legitimacy_loss
+		}
+		scope:oe_sj_jin_ruler = {
+			add_gold = oe_sj_jingkang_loot_bonus_value
+			add_prestige = medium_prestige_gain
+		}
+		oe_sj_court_change_effect = { SIDE = song VALUE = -10 }
+	}
+	else = {
+
+		# 先挑另立的人选：他不在被俘之列（史实康王其时不在京城）
+		scope:oe_sj_old_emperor.dynasty ?= {
+			ordered_dynasty_member = {
+				limit = { oe_sj_jingkang_successor_trigger = yes }
+				order_by = oe_sj_jingkang_successor_score_value
+				save_scope_as = oe_sj_new_emperor
+			}
+		}
+
+		# 被俘：天子、其廷臣（宗室、后妃都在其中），以及没有封地的议政会成员
+		scope:oe_sj_old_emperor = {
+			add_to_list = oe_sj_jingkang_captives
+			every_courtier = {
+				limit = { oe_sj_jingkang_captive_trigger = yes }
+				add_to_list = oe_sj_jingkang_captives
+			}
+			every_councillor = {
+				limit = {
+					oe_sj_jingkang_captive_trigger = yes
+					is_landed = no
+					NOT = { is_in_list = oe_sj_jingkang_captives }
+				}
+				add_to_list = oe_sj_jingkang_captives
+			}
+		}
+		every_in_list = {
+			list = oe_sj_jingkang_captives
+			save_scope_as = oe_sj_captive
+			add_character_flag = oe_sj_jingkang_captive
+			if = {
+				limit = { is_imprisoned = no }
+				scope:oe_sj_jin_ruler = {
+					imprison = {
+						target = scope:oe_sj_captive
+						type = house_arrest
+					}
+				}
+			}
+		}
+	}
+
+	# 了结导致都城陷落的那场战争（scope:oe_sj_jingkang_war，占领时记下）：金方胜
+	if = {
+		limit = { exists = scope:oe_sj_jingkang_war }
+		scope:oe_sj_jingkang_war = {
+			if = {
+				limit = { is_attacker = scope:oe_sj_old_emperor }
+				end_war = defender
+			}
+			else = {
+				end_war = attacker
+			}
+		}
+	}
+
+	oe_sj_catalyst_effect = { CATALYST = catalyst_oe_sj_jingkang }
+	if = {
+		limit = { exists = scope:oe_sj_jingkang_loot }
+		oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_capital_sacked }
+	}
+	else = {
+		oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_jingkang }
+		# 立异姓为傀儡（玩家金帝的选择）：战争了结、都城易手之后再立
+		if = {
+			limit = { exists = scope:oe_sj_jingkang_puppet }
+			oe_sj_jingkang_puppet_effect = yes
+		}
+	}
+
+	# 通知：两国其余玩家收到一条消息（金帝是玩家时已在事件 oe_song_jin.0101 里作了选择；被俘的故君是玩家时另弹 oe_song_jin.0102）
+	every_player = {
+		limit = {
+			NOT = { this = scope:oe_sj_jin_ruler }
+			trigger_if = {
+				limit = { NOT = { exists = scope:oe_sj_jingkang_loot } }
+				NOT = { this = scope:oe_sj_old_emperor }
+			}
+			trigger_if = {
+				limit = { exists = scope:oe_sj_new_emperor }
+				NOT = { this = scope:oe_sj_new_emperor }
+			}
+			OR = {
+				this = scope:oe_sj_old_emperor
+				top_liege = scope:oe_sj_jin_ruler
+				top_liege = scope:oe_sj_old_emperor
+			}
+		}
+		if = {
+			limit = { exists = scope:oe_sj_jingkang_loot }
+			send_interface_message = {
+				type = event_generic_neutral
+				title = oe_sj_jingkang_message_title
+				desc = oe_sj_jingkang_message_desc_loot
+				left_icon = scope:oe_sj_jin_ruler
+				right_icon = scope:oe_sj_old_emperor
+			}
+		}
+		else = {
+			send_interface_message = {
+				type = event_generic_neutral
+				title = oe_sj_jingkang_message_title
+				desc = oe_sj_jingkang_message_desc
+				left_icon = scope:oe_sj_jin_ruler
+				right_icon = scope:oe_sj_old_emperor
+			}
+		}
+	}
+
+	# 另立：故君是玩家时弹事件 oe_song_jin.0102，玩家在其中改为扮演新君，随即另立；否则当即另立
+	if = {
+		limit = {
+			exists = scope:oe_sj_new_emperor
+			NOT = { exists = scope:oe_sj_jingkang_loot }
+		}
+		if = {
+			limit = { scope:oe_sj_old_emperor = { is_ai = no } }
+			scope:oe_sj_old_emperor = { trigger_event = oe_song_jin.0102 }
+		}
+		else = {
+			oe_sj_jingkang_enthrone_effect = yes
+		}
+	}
+	debug_log = "OE song-jin: capital fallen (jingkang)"
+	debug_log_date = yes
+}
+
+# 任意作用域。靖康时玩家金帝选了“另立异姓”（设计 7.3 J5，史实伪楚）：从被俘的宋臣里立一人为傀儡之主，
+# 把宋都所在的州与金帝本人在同一公爵领里的其余各州交给他，另建一个带 puppet_overlord 变量的王国头衔（同扶植傀儡决议 found_puppet_empire_effect 的记号）。
+# 宋都战后不在金帝本人手里（如由封臣领兵打下）或没有人选时作罢。需要 scope:oe_sj_jin_ruler、scope:oe_sj_old_emperor、scope:oe_sj_fallen_capital
+oe_sj_jingkang_puppet_effect = {
+	scope:oe_sj_jin_ruler = {
+		ordered_prisoner = {
+			limit = {
+				has_character_flag = oe_sj_jingkang_captive
+				oe_sj_jingkang_puppet_candidate_trigger = yes
+			}
+			order_by = oe_sj_jingkang_puppet_score_value
+			save_scope_as = oe_sj_puppet
+		}
+	}
+	if = {
+		limit = {
+			exists = scope:oe_sj_puppet
+			exists = scope:oe_sj_fallen_capital
+			scope:oe_sj_fallen_capital.holder ?= scope:oe_sj_jin_ruler
+		}
+		scope:oe_sj_puppet = {
+			release_from_prison = yes
+			remove_character_flag = oe_sj_jingkang_captive
+		}
+		scope:oe_sj_jin_ruler = {
+			create_dynamic_title = {
+				tier = kingdom
+				name = oe_sj_puppet_chu_title_name
+				adj = oe_sj_puppet_chu_title_adj
+			}
+		}
+		create_title_and_vassal_change = {
+			type = granted
+			save_scope_as = oe_sj_puppet_change
+			add_claim_on_loss = no
+		}
+		scope:oe_sj_jin_ruler = {
+			every_held_title = {
+				limit = {
+					tier = tier_county
+					OR = {
+						this = scope:oe_sj_fallen_capital
+						duchy ?= scope:oe_sj_fallen_capital.duchy
+					}
+					NOT = { this = scope:oe_sj_jin_ruler.capital_county }
+				}
+				change_title_holder = {
+					holder = scope:oe_sj_puppet
+					change = scope:oe_sj_puppet_change
+					take_baronies = yes
+				}
+			}
+		}
+		scope:new_title = {
+			change_title_holder = {
+				holder = scope:oe_sj_puppet
+				change = scope:oe_sj_puppet_change
+			}
+		}
+		scope:oe_sj_puppet = {
+			change_liege = {
+				liege = scope:oe_sj_jin_ruler
+				change = scope:oe_sj_puppet_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sj_puppet_change
+		scope:new_title = {
+			set_variable = {
+				name = puppet_overlord
+				value = scope:oe_sj_jin_ruler.primary_title
+			}
+		}
+		debug_log = "OE song-jin: puppet ruler installed at the fallen capital"
+		debug_log_date = yes
+	}
+}
+
+# 任意作用域。把 scope:oe_sj_old_emperor 的头衔与封臣都交给 scope:oe_sj_new_emperor，故君成为上皇。
+# 贵族家族头衔只在两人同家族时一并交出，否则留给故君，故君改奉新君为主
+oe_sj_jingkang_enthrone_effect = {
+	if = {
+		limit = {
+			exists = scope:oe_sj_new_emperor
+			scope:oe_sj_new_emperor = {
+				is_alive = yes
+				is_imprisoned = no
+			}
+			scope:oe_sj_old_emperor = {
+				is_alive = yes
+				is_ruler = yes
+			}
+		}
+		scope:oe_sj_old_emperor = {
+			every_held_title = {
+				limit = {
+					OR = {
+						is_noble_family_title = no
+						scope:oe_sj_new_emperor.house ?= scope:oe_sj_old_emperor.house
+					}
+				}
+				add_to_list = oe_sj_enthrone_titles
+			}
+			every_vassal = {
+				limit = { NOT = { this = scope:oe_sj_new_emperor } }
+				add_to_list = oe_sj_enthrone_vassals
+			}
+		}
+		create_title_and_vassal_change = {
+			type = inheritance
+			save_scope_as = oe_sj_enthrone_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_sj_enthrone_titles
+			change_title_holder = {
+				holder = scope:oe_sj_new_emperor
+				change = scope:oe_sj_enthrone_change
+			}
+		}
+		every_in_list = {
+			list = oe_sj_enthrone_vassals
+			change_liege = {
+				liege = scope:oe_sj_new_emperor
+				change = scope:oe_sj_enthrone_change
+			}
+		}
+		scope:oe_sj_old_emperor = {
+			if = {
+				limit = {
+					any_held_title = { NOT = { is_in_list = oe_sj_enthrone_titles } }
+				}
+				change_liege = {
+					liege = scope:oe_sj_new_emperor
+					change = scope:oe_sj_enthrone_change
+				}
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sj_enthrone_change
+		scope:oe_sj_old_emperor = {
+			if = {
+				limit = { NOT = { has_trait = shanghuang } }
+				add_trait = shanghuang
+			}
+		}
+		scope:oe_sj_new_emperor = {
+			if = {
+				limit = { is_ai = no }
+				trigger_event = oe_song_jin.0103
+			}
+		}
+		debug_log = "OE song-jin: new emperor enthroned after the capital fell"
+		debug_log_date = yes
+	}
+}
+
+# 任意作用域（on_county_occupied）。宋方攻占金帝都城：金帝扣押的靖康被俘者与天子的同族获释南归；上皇南归的处置同“迎还上皇”（oe_dynastic_standoff.0031）。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_rescue_captives_effect = {
+	scope:oe_sj_jin_ruler = {
+		every_prisoner = {
+			limit = { oe_sj_rescuable_captive_trigger = yes }
+			save_scope_as = oe_sj_captive
+			if = {
+				limit = { has_trait = shanghuang }
+				save_scope_as = oe_sj_rescued_emperor
+			}
+			release_from_prison = yes
+			if = {
+				limit = { has_character_flag = oe_sj_jingkang_captive }
+				remove_character_flag = oe_sj_jingkang_captive
+			}
+			if = {
+				limit = {
+					is_ruler = no
+					NOT = { is_courtier_of = scope:oe_sj_song_ruler }
+				}
+				scope:oe_sj_song_ruler = { add_courtier = scope:oe_sj_captive }
+			}
+			if = {
+				limit = { has_trait = shanghuang }
+				if = {
+					limit = { has_weak_claim_on = scope:oe_sj_song_ruler.primary_title }
+					make_claim_strong = scope:oe_sj_song_ruler.primary_title
+				}
+				else_if = {
+					limit = {
+						NOT = { has_claim_on = scope:oe_sj_song_ruler.primary_title }
+					}
+					add_pressed_claim = scope:oe_sj_song_ruler.primary_title
+				}
+			}
+		}
+	}
+	scope:oe_sj_song_ruler = {
+		add_prestige = medium_prestige_gain
+		add_legitimacy = minor_legitimacy_gain
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_song_jin.0110
+		}
+	}
+	oe_sj_court_change_effect = { SIDE = song VALUE = 10 }
+	debug_log = "OE song-jin: captives rescued from the Jin capital"
+	debug_log_date = yes
+}
+
 # 任意作用域。战局不在进行、天命局势不在南北对峙时，建立或重开战局（开局、每年、对峙面板结束时调用）。
 # 首轮：有完颜氏皇帝、有天子。重开：上一轮以进入南北对峙收场，金帝仍与天子接壤
 oe_sj_try_open_round_effect = {
