@@ -904,3 +904,79 @@ oe_sj_guo_join_jin_valid_trigger = {
 		}
 	}
 }
+
+# ---- 暗通金人 ----
+
+# 作用域：角色。与金人有约且未败露；$MODE$ 为 gold（每年受金帛）或 leverage（积攒在金廷的人情）
+oe_sj_jin_pact_trigger = {
+	is_alive = yes
+	has_variable = oe_sj_jin_pact
+	var:oe_sj_jin_pact = flag:$MODE$
+	NOT = { has_character_flag = oe_sj_collaborator_exposed }
+	any_secret = { secret_type = oe_secret_jin_collaborator }
+}
+
+# 作用域：金帝扣押的囚犯。天子的父母、配偶、子女；上皇另有“迎还上皇”处置，不在此列。需要 scope:oe_sj_song_ruler
+oe_sj_imperial_kin_captive_trigger = {
+	NOT = { has_trait = shanghuang }
+	OR = {
+		is_spouse_of = scope:oe_sj_song_ruler
+		is_child_of = scope:oe_sj_song_ruler
+		is_parent_of = scope:oe_sj_song_ruler
+	}
+}
+
+# 任意作用域。可以动用人情的时候：宋方两年内败给过金方，或两国和约有效。需要 scope:oe_sj_jin_ruler
+oe_sj_leverage_window_trigger = {
+	OR = {
+		has_global_variable = oe_sj_song_defeated
+		oe_sj_treaty_in_force_trigger = yes
+	}
+}
+
+# 作用域：角色。此刻可以与金人立约：已带着秘密而尚未选过的南归者，或天子的议政会成员。需要 scope:oe_sj_song_ruler
+oe_sj_can_make_pact_trigger = {
+	scope:oe_sj_jin_ruler = { oe_jin_emperor_trigger = yes }
+	top_liege = scope:oe_sj_song_ruler
+	NOT = { has_character_flag = oe_sj_collaborator_exposed }
+	NOT = { has_variable = oe_sj_jin_pact }
+	OR = {
+		any_secret = { secret_type = oe_secret_jin_collaborator }
+		AND = {
+			is_councillor_of = scope:oe_sj_song_ruler
+			is_available_adult = yes
+		}
+	}
+}
+
+# 作用域：角色。此刻可以动用 $COST$ 份人情
+oe_sj_leverage_usable_trigger = {
+	oe_sj_rulers_trigger = yes
+	# 金帝退位而故事尚未换主时，不以旧帝为对象
+	scope:oe_sj_jin_ruler = { oe_jin_emperor_trigger = yes }
+	top_liege = scope:oe_sj_song_ruler
+	oe_sj_jin_pact_trigger = { MODE = leverage }
+	oe_sj_leverage_window_trigger = yes
+	has_variable = oe_sj_jin_leverage
+	var:oe_sj_jin_leverage >= $COST$
+}
+
+# 作用域：出奔者。有世族头衔，可以举族改奉金帝，不论金国是什么政体：胡里只的定义里没有 noble_families，但说明文字称其“在农耕地以官僚体系统治”，
+# 且原版只在君主改换政体时（on_liege_government_change）才重新核对封臣的世族，改奉新主不会触发清理
+oe_sj_flee_with_family_trigger = {
+	any_held_title = { is_noble_family_title = yes }
+}
+
+# 任意作用域。金帝（AI）手里有可以赐给出奔者的县。需要 scope:oe_sj_jin_ruler
+oe_sj_flee_to_county_trigger = {
+	scope:oe_sj_jin_ruler = {
+		is_ai = yes
+		any_held_title = { oe_sj_refuge_county_trigger = yes }
+	}
+}
+
+# 作用域：头衔。金帝直领的县，都城除外
+oe_sj_refuge_county_trigger = {
+	tier = tier_county
+	NOT = { this = scope:oe_sj_jin_ruler.capital_county }
+}

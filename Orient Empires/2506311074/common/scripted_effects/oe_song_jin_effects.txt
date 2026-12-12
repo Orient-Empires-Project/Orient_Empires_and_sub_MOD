@@ -76,6 +76,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 #   oe_sj_yanshan_window     联兵伐辽战胜后的燕山归属窗口
 #   靖康与南渡：oe_sj_jingkang_year（靖康之年）、oe_sj_jingkang_recent（靖康后两年内，南渡立国的期限）、oe_sj_returnee_window（靖康后四年内）、oe_sj_returned_dongjing（已还都东京）、oe_sj_returnee_done（已议过纵俘南归）
 #   人物标记：oe_sj_jingkang_captive（靖康被俘）、oe_sj_returnee（被纵南归）、oe_sj_collaborator_exposed（暗通金人已被揭发）、oe_sj_expedition_general（参与过北伐的将帅）、oe_sj_event_busy（玩家近期已有战局事件）
+#   暗通金人：oe_sj_song_defeated（宋方两年内败给过金方）、oe_sj_treaty_minister / oe_sj_treaty_minister_liege（和约里约定不得罢免的大臣与立约时的天子）；人物变量 oe_sj_jin_pact（flag:gold 或 flag:leverage）、oe_sj_jin_leverage（在金廷的人情，几份）、oe_sj_jin_pact_settled（一年内已结算）、oe_sj_jin_pact_asked（近日已问过立约）
 #   人物变量：oe_sj_merit（战功）、oe_sj_recall_count（第几道班师诏）
 #   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）
 #   议和之后（战局结束后仍保留）：oe_sj_post_peace（议和后五年内）、oe_sj_strip_done（已收兵权）、oe_sj_wronged_general / oe_sj_wronging_emperor（被处死的名将与处死他的天子）、oe_sj_hawks_silenced_song（主战派噤声）、oe_sj_rehabilitation_done（已议过昭雪）
@@ -109,6 +110,22 @@ oe_sj_setup_effect = {
 	set_global_variable = {
 		name = oe_sj_jin_ruler
 		value = scope:oe_sj_jin_ruler
+	}
+	# 1134 年开局：秦桧建炎四年自金南归，开局即暗通金人，积攒人情（当时已罢相，再入议政会之后才起作用）
+	if = {
+		limit = {
+			game_start_date = 1134.5.26
+			current_date < 1134.7.1
+			character:jiangning_qin_006 ?= {
+				is_alive = yes
+				NOT = {
+					any_secret = { secret_type = oe_secret_jin_collaborator }
+				}
+			}
+		}
+		character:jiangning_qin_006 = {
+			oe_sj_jin_pact_effect = { MODE = leverage }
+		}
 	}
 	if = {
 		limit = { has_global_variable = oe_sj_round }
@@ -189,6 +206,9 @@ oe_sj_master_monthly_effect = {
 		# 南渡、被俘朝臣南归
 		oe_sj_nandu_check_effect = yes
 		oe_sj_returnee_check_effect = yes
+
+		# 暗通金人
+		oe_sj_jin_pact_monthly_effect = yes
 
 		# 郭药师归宋、降金
 		oe_sj_guo_yaoshi_check_effect = yes
@@ -762,12 +782,13 @@ oe_sj_court_monthly_effect = {
 		}
 	}
 
-	# 主和权臣带着“暗通金人”的秘密（尚未被揭发的南归者）：再推向主和 1
+	# 议政会里有人暗通金人（未被揭发，不论是不是主和权臣）：再推向主和 1
 	if = {
 		limit = {
-			exists = scope:oe_sj_dove_$OWN$
-			scope:oe_sj_dove_$OWN$ = {
-				any_secret = { secret_type = oe_secret_jin_collaborator }
+			scope:oe_sj_$OWN$_ruler = {
+				any_councillor = {
+					any_secret = { secret_type = oe_secret_jin_collaborator }
+				}
 			}
 		}
 		change_variable = {
@@ -1790,6 +1811,11 @@ oe_sj_jin_victory_effect = {
 	oe_sj_count_war_effect = { WINNER = jin }
 	oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_war_won_push_value }
 	oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_war_lost_push_value }
+	set_global_variable = {
+		name = oe_sj_song_defeated
+		value = yes
+		years = 2
+	}
 }
 
 # 进攻方获胜
@@ -2030,6 +2056,14 @@ oe_sj_petition_effect = {
 		name = oe_sj_petition
 		value = $DIRECTION$
 		years = 1
+	}
+	# 暗通金人、积攒人情者：上疏主和另得一份
+	if = {
+		limit = {
+			var:oe_sj_petition < 0
+			oe_sj_jin_pact_trigger = { MODE = leverage }
+		}
+		oe_sj_jin_leverage_gain_effect = yes
 	}
 	if = {
 		limit = { top_liege ?= title:h_china.holder }
@@ -2684,6 +2718,7 @@ oe_sj_returnee_release_effect = {
 				limit = { secret_type = oe_secret_jin_collaborator }
 				reveal_to = scope:oe_sj_jin_ruler
 			}
+			trigger_event = oe_song_jin.0310
 		}
 		scope:oe_sj_song_ruler = {
 			if = {
@@ -3549,6 +3584,8 @@ oe_sj_standoff_monthly_effect = {
 		}
 		# 玩家是朝臣（对峙期里含前线将帅）时，给他建朝议面板
 		oe_sj_create_court_stories_effect = yes
+		# 暗通金人
+		oe_sj_jin_pact_monthly_effect = yes
 		# 和约已不在时，双方同时主和当道满一年即自动重订（和约仍在时这一步不成立）
 		if = {
 			limit = { NOT = { has_global_variable = oe_sj_panel_opening } }
@@ -3986,4 +4023,454 @@ oe_sj_guo_defect_effect = {
 			}
 		}
 	}
+}
+
+# ---- 暗通金人 ----
+# 来路有二：玩家任天子的议政会成员时用决议 oe_sj_collude_decision，或靖康被俘的朝臣被纵南归。事件 oe_song_jin.0310 里二选一：每年受金帛，或积攒在金廷的人情。
+# 人情在宋方新败或和约有效时用决议 oe_sj_use_leverage_decision 向金帝换取好处（事件 oe_song_jin.0313）
+
+# 作用域：角色。与金人立约；$MODE$ 为 gold 或 leverage。没有秘密的带上秘密，金帝知情。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_jin_pact_effect = {
+	set_variable = {
+		name = oe_sj_jin_pact
+		value = flag:$MODE$
+	}
+	if = {
+		limit = {
+			NOT = {
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+		}
+		add_secret = { type = oe_secret_jin_collaborator }
+		random_secret = {
+			limit = { secret_type = oe_secret_jin_collaborator }
+			reveal_to = scope:oe_sj_jin_ruler
+		}
+	}
+	set_variable = {
+		name = oe_sj_jin_pact_settled
+		value = yes
+		years = 1
+	}
+	oe_sj_jin_pact_reward_effect = yes
+}
+
+# 作用域：暗通者。立约时与每年结算一次：受金帛者由金帝付钱（金帝钱不够就不付），积攒人情者加一份
+oe_sj_jin_pact_reward_effect = {
+	if = {
+		limit = {
+			oe_sj_jin_pact_trigger = { MODE = leverage }
+		}
+		oe_sj_jin_leverage_gain_effect = yes
+	}
+	else_if = {
+		limit = {
+			oe_sj_jin_pact_trigger = { MODE = gold }
+			scope:oe_sj_jin_ruler = { gold >= oe_sj_jin_pact_gold_value }
+		}
+		save_scope_as = oe_sj_colluder
+		scope:oe_sj_jin_ruler = {
+			pay_short_term_gold = {
+				target = scope:oe_sj_colluder
+				gold = oe_sj_jin_pact_gold_value
+			}
+		}
+		if = {
+			limit = { is_ai = no }
+			send_interface_message = {
+				type = event_generic_good
+				title = oe_sj_jin_pact_gold_message_title
+				desc = oe_sj_jin_pact_gold_message_desc
+				left_icon = scope:oe_sj_jin_ruler
+			}
+		}
+	}
+}
+
+# 作用域：暗通者。在金廷的人情加一份，有上限
+oe_sj_jin_leverage_gain_effect = {
+	if = {
+		limit = { NOT = { has_variable = oe_sj_jin_leverage } }
+		set_variable = {
+			name = oe_sj_jin_leverage
+			value = 1
+		}
+	}
+	else_if = {
+		limit = { var:oe_sj_jin_leverage < oe_sj_jin_leverage_max_value }
+		change_variable = {
+			name = oe_sj_jin_leverage
+			add = 1
+		}
+	}
+}
+
+# 作用域：暗通者。动用人情：扣去 $COST$ 份，并照每年的机会判一次败露。放在各项效果的最后
+oe_sj_leverage_spend_effect = {
+	change_variable = {
+		name = oe_sj_jin_leverage
+		subtract = $COST$
+	}
+	random = {
+		chance = oe_sj_jin_pact_leak_chance_value
+		oe_sj_jin_pact_expose_effect = yes
+	}
+}
+
+# 作用域：暗通者。败露：由天子的间谍首脑揭发；没有间谍首脑，或他自己就是，则由天子揭发。需要 scope:oe_sj_song_ruler
+oe_sj_jin_pact_expose_effect = {
+	save_scope_as = oe_sj_colluder
+	scope:oe_sj_song_ruler = {
+		save_scope_as = oe_sj_exposer
+		if = {
+			limit = {
+				exists = cp:councillor_spymaster
+				NOT = { cp:councillor_spymaster = scope:oe_sj_colluder }
+			}
+			cp:councillor_spymaster = { save_scope_as = oe_sj_exposer }
+		}
+	}
+	random_secret = {
+		limit = { secret_type = oe_secret_jin_collaborator }
+		expose_secret = scope:oe_sj_exposer
+	}
+}
+
+# 任意作用域。每月结算：任天子议政会成员的暗通者每年得一次好处、判一次败露；再核对和约里约定不得罢免的大臣。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_jin_pact_monthly_effect = {
+	scope:oe_sj_song_ruler = {
+		# 带着秘密却还没立约的（南归者在旧存档里没有选过）：补选一次
+		every_councillor = {
+			limit = {
+				NOT = { has_variable = oe_sj_jin_pact }
+				NOT = { has_variable = oe_sj_jin_pact_asked }
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+			set_variable = {
+				name = oe_sj_jin_pact_asked
+				value = yes
+				days = 60
+			}
+			trigger_event = oe_song_jin.0310
+		}
+		every_councillor = {
+			limit = {
+				has_variable = oe_sj_jin_pact
+				NOT = { has_variable = oe_sj_jin_pact_settled }
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+			add_to_list = oe_sj_jin_pact_due
+		}
+	}
+	every_in_list = {
+		list = oe_sj_jin_pact_due
+		set_variable = {
+			name = oe_sj_jin_pact_settled
+			value = yes
+			years = 1
+		}
+		oe_sj_jin_pact_reward_effect = yes
+		# AI 暗通者攒够人情、和约有效时，先求保住相位
+		if = {
+			limit = {
+				is_ai = yes
+				oe_sj_jin_pact_trigger = { MODE = leverage }
+				var:oe_sj_jin_leverage >= oe_sj_leverage_major_cost_value
+				NOT = { has_global_variable = oe_sj_treaty_minister }
+				oe_sj_treaty_in_force_trigger = yes
+			}
+			oe_sj_treaty_minister_set_effect = yes
+			oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+		}
+		random = {
+			chance = oe_sj_jin_pact_leak_chance_value
+			oe_sj_jin_pact_expose_effect = yes
+		}
+	}
+	oe_sj_treaty_minister_check_effect = yes
+
+	# 金方之利：两国交战而天子的议政会里有人暗通，金帝得宋廷虚实；两个月到期，每月续
+	if = {
+		limit = {
+			oe_sj_at_war_trigger = yes
+			scope:oe_sj_song_ruler = {
+				any_councillor = {
+					any_secret = { secret_type = oe_secret_jin_collaborator }
+				}
+			}
+		}
+		scope:oe_sj_jin_ruler = {
+			if = {
+				limit = { has_character_modifier = oe_sj_inside_man_modifier }
+				remove_character_modifier = oe_sj_inside_man_modifier
+			}
+			add_character_modifier = {
+				modifier = oe_sj_inside_man_modifier
+				months = 2
+			}
+		}
+	}
+}
+
+# 作用域：暗通者（天子的议政会成员）。和约里加一条：天子不得无故罢免此人。需要 scope:oe_sj_song_ruler
+oe_sj_treaty_minister_set_effect = {
+	save_scope_as = oe_sj_treaty_minister
+	set_global_variable = {
+		name = oe_sj_treaty_minister
+		value = scope:oe_sj_treaty_minister
+	}
+	set_global_variable = {
+		name = oe_sj_treaty_minister_liege
+		value = scope:oe_sj_song_ruler
+	}
+	scope:oe_sj_song_ruler = {
+		if = {
+			limit = { is_ai = no }
+			send_interface_message = {
+				type = event_generic_neutral
+				title = oe_sj_treaty_minister_message_title
+				desc = oe_sj_treaty_minister_message_desc
+				left_icon = scope:oe_sj_treaty_minister
+			}
+		}
+	}
+}
+
+# 任意作用域。核对不得罢免的大臣：和约不在、其人已死或罪证败露时此条作废；天子换人而其人已不在议政会时也作废；
+# 仍在天子治下却不在议政会（被罢免或囚禁；自行辞职的由 on_leave_council 先行作废），天子以背约论，损失威望与正统性。最后把人名抄给两国面板
+oe_sj_treaty_minister_check_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sj_treaty_minister
+			OR = {
+				oe_sj_treaty_in_force_trigger = no
+				global_var:oe_sj_treaty_minister = {
+					NOT = {
+						oe_sj_jin_pact_trigger = { MODE = leverage }
+					}
+				}
+			}
+		}
+		oe_sj_treaty_minister_clear_effect = yes
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_sj_treaty_minister
+			global_var:oe_sj_treaty_minister = {
+				NOT = { is_councillor_of = scope:oe_sj_song_ruler }
+			}
+		}
+		if = {
+			limit = {
+				global_var:oe_sj_treaty_minister_liege ?= scope:oe_sj_song_ruler
+				global_var:oe_sj_treaty_minister = { top_liege = scope:oe_sj_song_ruler }
+			}
+			global_var:oe_sj_treaty_minister = { save_scope_as = oe_sj_treaty_minister }
+			scope:oe_sj_song_ruler = {
+				add_prestige = medium_prestige_loss
+				add_legitimacy = medium_legitimacy_loss
+				if = {
+					limit = { is_ai = no }
+					send_interface_message = {
+						type = event_generic_bad
+						title = oe_sj_treaty_minister_broken_message_title
+						desc = oe_sj_treaty_minister_broken_message_desc
+						left_icon = scope:oe_sj_treaty_minister
+					}
+				}
+			}
+			oe_sj_court_change_effect = { SIDE = jin VALUE = 5 }
+		}
+		oe_sj_treaty_minister_clear_effect = yes
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_treaty_minister }
+		set_global_variable = {
+			name = oe_sj_treaty_minister_liege
+			value = scope:oe_sj_song_ruler
+		}
+	}
+	scope:oe_sj_jin_story ?= { oe_sj_treaty_minister_panel_effect = yes }
+	scope:oe_sj_song_story ?= { oe_sj_treaty_minister_panel_effect = yes }
+}
+
+# 作用域：两国的面板（故事）
+oe_sj_treaty_minister_panel_effect = {
+	if = {
+		limit = { has_global_variable = oe_sj_treaty_minister }
+		set_variable = {
+			name = oe_sj_treaty_minister
+			value = global_var:oe_sj_treaty_minister
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sj_treaty_minister }
+		remove_variable = oe_sj_treaty_minister
+	}
+}
+
+oe_sj_treaty_minister_clear_effect = {
+	remove_global_variable = oe_sj_treaty_minister
+	if = {
+		limit = { has_global_variable = oe_sj_treaty_minister_liege }
+		remove_global_variable = oe_sj_treaty_minister_liege
+	}
+}
+
+# 作用域：暗通者。用人情放还天子被俘的父母、配偶、子女。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_leverage_kin_effect = {
+	scope:oe_sj_jin_ruler = {
+		every_prisoner = {
+			limit = { oe_sj_imperial_kin_captive_trigger = yes }
+			add_to_list = oe_sj_ransomed_kin
+		}
+	}
+	every_in_list = {
+		list = oe_sj_ransomed_kin
+		save_scope_as = oe_sj_captive
+		release_from_prison = yes
+		if = {
+			limit = { has_character_flag = oe_sj_jingkang_captive }
+			remove_character_flag = oe_sj_jingkang_captive
+		}
+		if = {
+			limit = {
+				is_ruler = no
+				NOT = { is_courtier_of = scope:oe_sj_song_ruler }
+			}
+			scope:oe_sj_song_ruler = { add_courtier = scope:oe_sj_captive }
+		}
+	}
+}
+
+# 任意作用域。用人情减岁贡（写法同 oe_sj_demand_refused_effect）
+oe_sj_leverage_tribute_effect = {
+	set_global_variable = {
+		name = oe_struggle_compromise_tribute_ratio
+		value = {
+			value = 1
+			if = {
+				limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+				value = global_var:oe_struggle_compromise_tribute_ratio
+			}
+			multiply = oe_sj_leverage_tribute_ratio_value
+		}
+	}
+}
+
+# 作用域：角色。事泄后出奔金国，在宋的领地归天子。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler。三种去处：
+#   有世族头衔的，世族改奉金帝，庄园迁到金帝的都城（写法同原版世族随新主迁宅）；
+#   没有世族头衔的玩家，金帝赐一县为安身之地；
+#   无地的 AI 投奔金帝的宫廷；玩家两条都不成立时什么也不做
+oe_sj_flee_to_jin_effect = {
+	save_scope_as = oe_sj_fugitive
+	every_held_title = {
+		limit = {
+			tier > tier_barony
+			is_landless_type_title = no
+		}
+		add_to_list = oe_sj_forfeited_titles
+	}
+	if = {
+		limit = { oe_sj_flee_with_family_trigger = yes }
+		oe_sj_flee_leave_office_effect = yes
+		oe_sj_flee_change_realm_effect = yes
+		domicile ?= { move_domicile = scope:oe_sj_jin_ruler.capital_province }
+	}
+	else_if = {
+		limit = {
+			is_ai = no
+			oe_sj_flee_to_county_trigger = yes
+		}
+		# 先得一县，再去官、失宋地、改奉金帝，始终不至于没有头衔
+		scope:oe_sj_jin_ruler = {
+			ordered_held_title = {
+				limit = { oe_sj_refuge_county_trigger = yes }
+				order_by = oe_sj_refuge_county_score_value
+				save_scope_as = oe_sj_refuge_county
+			}
+		}
+		create_title_and_vassal_change = {
+			type = granted
+			save_scope_as = oe_sj_refuge_change
+			add_claim_on_loss = no
+		}
+		scope:oe_sj_refuge_county = {
+			change_title_holder = {
+				holder = scope:oe_sj_fugitive
+				change = scope:oe_sj_refuge_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sj_refuge_change
+		oe_sj_flee_leave_office_effect = yes
+		oe_sj_flee_change_realm_effect = yes
+		if = {
+			limit = {
+				scope:oe_sj_jin_ruler = { has_government = ulus_government }
+				NOT = { has_government = ulus_government }
+			}
+			change_government = ulus_government
+		}
+	}
+	else_if = {
+		limit = {
+			is_ai = yes
+			is_landed = no
+		}
+		oe_sj_flee_leave_office_effect = yes
+		if = {
+			limit = { is_ruler = no }
+			scope:oe_sj_jin_ruler = { add_courtier = scope:oe_sj_fugitive }
+		}
+	}
+	if = {
+		limit = { top_liege = scope:oe_sj_jin_ruler }
+		scope:oe_sj_jin_ruler = {
+			add_opinion = {
+				target = scope:oe_sj_fugitive
+				modifier = oe_sj_fled_to_jin_opinion
+			}
+		}
+		debug_log = "OE song-jin: an exposed collaborator fled to the Jin"
+		debug_log_date = yes
+	}
+}
+
+# 作用域：出奔者（scope:oe_sj_fugitive）。去掉在宋的官职
+oe_sj_flee_leave_office_effect = {
+	if = {
+		limit = { is_councillor_of = scope:oe_sj_song_ruler }
+		scope:oe_sj_song_ruler = { fire_councillor = scope:oe_sj_fugitive }
+	}
+}
+
+# 作用域：出奔者（scope:oe_sj_fugitive）。列表 oe_sj_forfeited_titles 里的宋地归天子，然后改奉金帝
+oe_sj_flee_change_realm_effect = {
+	if = {
+		limit = { list_size:oe_sj_forfeited_titles >= 1 }
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_sj_forfeit_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_sj_forfeited_titles
+			change_title_holder_include_vassals = {
+				holder = scope:oe_sj_song_ruler
+				change = scope:oe_sj_forfeit_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sj_forfeit_change
+	}
+	create_title_and_vassal_change = {
+		type = swear_fealty
+		save_scope_as = oe_sj_flee_change
+		add_claim_on_loss = no
+	}
+	change_liege = {
+		liege = scope:oe_sj_jin_ruler
+		change = scope:oe_sj_flee_change
+	}
+	resolve_title_and_vassal_change = scope:oe_sj_flee_change
 }

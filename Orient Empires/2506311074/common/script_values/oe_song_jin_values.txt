@@ -54,13 +54,30 @@ oe_sj_court_promote_dove_push_value = -15	# 决议“起用主和派”
 oe_sj_court_promote_cost_value = 300	# 上述决议的威望花费
 # 决议“上疏主战”“上疏主和”（玩家是朝臣或前线将帅时）：立即推动一次，此后一年每月再推；任本朝议政会官职者每月加倍
 oe_sj_petition_war_push_value = 5
-oe_sj_petition_peace_push_value = -5
+# 作用域：上疏者。暗通金人者加倍
+oe_sj_petition_peace_push_value = {
+	value = -5
+	if = {
+		limit = {
+			any_secret = { secret_type = oe_secret_jin_collaborator }
+		}
+		multiply = 2
+	}
+}
 oe_sj_petition_cost_value = 150	# 威望花费
 # 作用域：上疏者（变量 oe_sj_petition 记方向：1 主战，-1 主和，留一年）。本月的推力，官职按当月算
 oe_sj_petition_monthly_value = {
 	value = var:oe_sj_petition
 	if = {
 		limit = { is_councillor_of = top_liege }
+		multiply = 2
+	}
+	# 暗通金人者上疏主和加倍
+	if = {
+		limit = {
+			var:oe_sj_petition < 0
+			any_secret = { secret_type = oe_secret_jin_collaborator }
+		}
 		multiply = 2
 	}
 }
@@ -476,3 +493,41 @@ oe_sj_guo_join_song_war_score_value = 30
 
 # 条件成立后 AI 郭药师每月动念的机会（百分比）；动念后去留仍由事件里的 ai_chance 定
 oe_sj_guo_monthly_chance_value = 20
+
+# ---- 暗通金人 ----
+oe_sj_jin_pact_gold_value = 100		# 受金帛者每年从金帝处得到的金
+oe_sj_jin_leverage_max_value = 5		# 在金廷的人情至多几份
+oe_sj_leverage_major_cost_value = 2	# 放还亲眷、减岁贡、劝金廷罢兵、保住相位各需几份人情
+oe_sj_leverage_minor_cost_value = 1	# 索取金帛需几份人情
+oe_sj_leverage_gold_value = 200		# 用人情索取的金
+oe_sj_leverage_court_push_value = -15	# 用人情劝金廷罢兵：金国的和战之议
+oe_sj_leverage_tribute_ratio_value = 0.8	# 用人情减岁贡：岁贡的倍数
+oe_sj_leverage_tribute_floor_value = 0.5	# 岁贡比例已不高于此值时不能再减
+
+# 作用域：暗通者。每年一次（动用人情时另加一次）的败露机会（百分比）：天子的间谍首脑谋略越高越大，自己的谋略越高越小
+oe_sj_jin_pact_leak_chance_value = {
+	value = 6
+	if = {
+		limit = {
+			exists = title:h_china.holder.cp:councillor_spymaster
+			NOT = { this = title:h_china.holder.cp:councillor_spymaster }
+		}
+		add = {
+			value = title:h_china.holder.cp:councillor_spymaster.intrigue
+			subtract = intrigue
+			divide = 2
+		}
+	}
+	min = 2
+	max = 25
+}
+
+# 作用域：头衔（金帝直领的县）。赐给出奔者时的次序：先取天下之内的，再取发展度低的
+oe_sj_refuge_county_score_value = {
+	value = 0
+	if = {
+		limit = { target_is_de_jure_liege_or_above = title:h_china }
+		add = 200
+	}
+	subtract = development_level
+}

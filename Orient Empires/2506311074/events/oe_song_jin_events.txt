@@ -854,6 +854,13 @@ oe_song_jin.0221 = {
 				add = 20
 				has_trait = craven
 			}
+			# 议政会里有人暗通金人，从旁劝成
+			modifier = {
+				add = 30
+				any_councillor = {
+					any_secret = { secret_type = oe_secret_jin_collaborator }
+				}
+			}
 			# 史实偏向：赵构；秦桧在议政会
 			modifier = {
 				add = 60
@@ -1784,5 +1791,398 @@ oe_song_jin.0301 = {
 			craven = medium_stress_impact_gain
 		}
 		ai_chance = { base = 30 }
+	}
+}
+
+# ---- 暗通金人 ----
+
+# 金人之约：暗通者二选一，每年受金帛，或积攒在金廷的人情。玩家由决议 oe_sj_collude_decision 而来，可以作罢；
+# 被纵南归的朝臣（AI）已带着秘密，只在前两项里选
+oe_song_jin.0310 = {
+	type = character_event
+	title = oe_song_jin.0310.t
+	desc = oe_song_jin.0310.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	lower_right_portrait = {
+		character = scope:oe_sj_jin_ruler
+	}
+
+	trigger = {
+		oe_sj_rulers_trigger = yes
+		oe_sj_can_make_pact_trigger = yes
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+	}
+
+	option = { # 受其金帛
+		name = oe_song_jin.0310.a
+		custom_tooltip = oe_song_jin.0310.a.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_rulers_trigger = yes
+				oe_sj_can_make_pact_trigger = yes
+			}
+			hidden_effect = {
+				oe_sj_jin_pact_effect = { MODE = gold }
+			}
+			stress_impact = {
+				honest = medium_stress_impact_gain
+				just = medium_stress_impact_gain
+				loyal = major_stress_impact_gain
+			}
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 60
+				has_trait = greedy
+			}
+		}
+	}
+
+	option = { # 积攒人情
+		name = oe_song_jin.0310.b
+		custom_tooltip = oe_song_jin.0310.b.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_rulers_trigger = yes
+				oe_sj_can_make_pact_trigger = yes
+			}
+			hidden_effect = {
+				oe_sj_jin_pact_effect = { MODE = leverage }
+			}
+			stress_impact = {
+				honest = medium_stress_impact_gain
+				just = medium_stress_impact_gain
+				loyal = major_stress_impact_gain
+			}
+		}
+		ai_chance = {
+			base = 60
+			modifier = {
+				add = 30
+				has_trait = ambitious
+			}
+		}
+	}
+
+	option = { # 作罢
+		name = oe_song_jin.0310.c
+		trigger = {
+			NOT = {
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+		}
+		ai_chance = { base = 0 }
+	}
+}
+
+# 宋臣来约：金帝（玩家）决定是否接纳 scope:oe_sj_colluder
+oe_song_jin.0311 = {
+	type = character_event
+	title = oe_song_jin.0311.t
+	desc = oe_song_jin.0311.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_colluder
+		animation = scheme
+	}
+
+	option = { # 收下
+		name = oe_song_jin.0311.a
+		custom_tooltip = oe_song_jin.0311.a.tt
+		hidden_effect = {
+			scope:oe_sj_colluder = {
+				trigger_event = {
+					id = oe_song_jin.0310
+					days = 10
+				}
+			}
+		}
+	}
+
+	option = { # 回绝
+		name = oe_song_jin.0311.b
+		hidden_effect = {
+			scope:oe_sj_colluder = {
+				send_interface_message = {
+					type = event_generic_bad
+					title = oe_sj_jin_pact_refused_message_title
+					desc = oe_sj_jin_pact_refused_message_desc
+					left_icon = scope:oe_sj_jin_ruler
+				}
+			}
+		}
+	}
+}
+
+# 事泄：暗通金人被揭发（秘密的 on_expose），本人（玩家或 AI）决定出奔金国还是留下待罪
+oe_song_jin.0312 = {
+	type = character_event
+	title = oe_song_jin.0312.t
+	desc = oe_song_jin.0312.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = anger
+	}
+
+	trigger = {
+		oe_sj_rulers_trigger = yes
+		is_imprisoned = no
+		top_liege = scope:oe_sj_song_ruler
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+	}
+
+	option = { # 出奔金国
+		name = oe_song_jin.0312.a
+		trigger = {
+			trigger_if = {
+				limit = { is_ai = yes }
+				is_landed = no
+			}
+			trigger_else = {
+				custom_tooltip = {
+					text = oe_sj_flee_no_refuge_tt
+					OR = {
+						oe_sj_flee_with_family_trigger = yes
+						oe_sj_flee_to_county_trigger = yes
+					}
+				}
+			}
+		}
+		show_as_unavailable = { is_ai = no }
+		if = {
+			limit = { oe_sj_flee_with_family_trigger = yes }
+			custom_tooltip = oe_song_jin.0312.a.family.tt
+		}
+		else = {
+			custom_tooltip = oe_song_jin.0312.a.county.tt
+		}
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					is_imprisoned = no
+					oe_sj_rulers_trigger = yes
+					scope:oe_sj_jin_ruler = { oe_jin_emperor_trigger = yes }
+					top_liege = scope:oe_sj_song_ruler
+				}
+				oe_sj_flee_to_jin_effect = yes
+			}
+		}
+		ai_chance = {
+			base = 60
+			modifier = {
+				add = 30
+				has_trait = craven
+			}
+		}
+	}
+
+	option = { # 留下待罪
+		name = oe_song_jin.0312.b
+		stress_impact = {
+			craven = major_stress_impact_gain
+			paranoid = medium_stress_impact_gain
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 30
+				has_trait = stubborn
+			}
+		}
+	}
+}
+
+# 在金的人情：玩家暗通者用人情向金帝换取好处。由决议 oe_sj_use_leverage_decision 触发。放还亲眷、减岁贡要金帝让利，金帝是玩家时不给
+oe_song_jin.0313 = {
+	type = character_event
+	title = oe_song_jin.0313.t
+	desc = oe_song_jin.0313.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:oe_sj_jin_ruler
+		animation = thinking
+	}
+
+	trigger = {
+		oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_minor_cost_value }
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+	}
+
+	option = { # 放还天子的亲眷
+		name = oe_song_jin.0313.a
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			scope:oe_sj_jin_ruler = {
+				is_ai = yes
+				any_prisoner = { oe_sj_imperial_kin_captive_trigger = yes }
+			}
+		}
+		custom_tooltip = oe_song_jin.0313.a.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+				scope:oe_sj_jin_ruler = {
+					is_ai = yes
+					any_prisoner = { oe_sj_imperial_kin_captive_trigger = yes }
+				}
+			}
+			add_prestige = medium_prestige_gain
+			hidden_effect = {
+				oe_sj_leverage_kin_effect = yes
+				scope:oe_sj_song_ruler = {
+					add_opinion = {
+						target = root
+						modifier = oe_sj_brokered_opinion
+					}
+				}
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 减岁贡
+		name = oe_song_jin.0313.b
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			oe_sj_treaty_in_force_trigger = yes
+			scope:oe_sj_jin_ruler = { is_ai = yes }
+			trigger_if = {
+				limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+				global_var:oe_struggle_compromise_tribute_ratio > oe_sj_leverage_tribute_floor_value
+			}
+		}
+		custom_tooltip = oe_song_jin.0313.b.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+				oe_sj_treaty_in_force_trigger = yes
+				scope:oe_sj_jin_ruler = { is_ai = yes }
+				trigger_if = {
+					limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+					global_var:oe_struggle_compromise_tribute_ratio > oe_sj_leverage_tribute_floor_value
+				}
+			}
+			add_prestige = medium_prestige_gain
+			hidden_effect = {
+				oe_sj_leverage_tribute_effect = yes
+				scope:oe_sj_song_ruler = {
+					add_opinion = {
+						target = root
+						modifier = oe_sj_brokered_opinion
+					}
+				}
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 劝金廷罢兵
+		name = oe_song_jin.0313.c
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+		}
+		custom_tooltip = oe_song_jin.0313.c.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			}
+			hidden_effect = {
+				oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_leverage_court_push_value }
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 保住相位
+		name = oe_song_jin.0313.d
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			oe_sj_treaty_in_force_trigger = yes
+			is_councillor_of = scope:oe_sj_song_ruler
+			NOT = { has_global_variable = oe_sj_treaty_minister }
+		}
+		custom_tooltip = oe_song_jin.0313.d.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+				oe_sj_treaty_in_force_trigger = yes
+				is_councillor_of = scope:oe_sj_song_ruler
+				NOT = { has_global_variable = oe_sj_treaty_minister }
+			}
+			hidden_effect = {
+				oe_sj_treaty_minister_set_effect = yes
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 索取金帛
+		name = oe_song_jin.0313.e
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_minor_cost_value }
+			scope:oe_sj_jin_ruler = { gold >= oe_sj_leverage_gold_value }
+		}
+		custom_tooltip = oe_song_jin.0313.e.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_minor_cost_value }
+				scope:oe_sj_jin_ruler = { gold >= oe_sj_leverage_gold_value }
+			}
+			scope:oe_sj_jin_ruler = {
+				pay_short_term_gold = {
+					target = root
+					gold = oe_sj_leverage_gold_value
+				}
+			}
+			hidden_effect = {
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_minor_cost_value }
+			}
+		}
+	}
+
+	option = { # 暂且不用
+		name = oe_song_jin.0313.f
 	}
 }
