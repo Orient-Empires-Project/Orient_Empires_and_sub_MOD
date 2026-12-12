@@ -1,0 +1,239 @@
+﻿# [OE] 女真南侵故事（oe_story_jurchen_southern_invasion）里给玩家金帝用的决议，显示在故事面板上（面板上另列作者原有的 found_puppet_empire_decision，对应史实的伪楚、伪齐）
+# AI 金帝不用这两个决议：南侵由故事按概率定下，议和由天子一方的南北议和决议发起
+
+# 挥师南下：辽亡后由玩家自定南侵时机（取代原先随机弹出的南侵之议）。条件同 AI 南侵，目标为故事面板上的本轮南侵目标
+oe_jurchen_invasion_launch_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 100
+
+	# 天下大乱（没有天子）时仍可用：对象改为南侵各段里领地最广的独立统治者（设计 15.4）
+	is_shown = {
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		OR = {
+			AND = {
+				exists = title:h_china.holder
+				NOT = { this = title:h_china.holder }
+			}
+			AND = {
+				NOT = { exists = title:h_china.holder }
+				oe_sj_stage_trigger = { STAGE = 8 }
+			}
+		}
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_liao_tt
+			oe_jurchen_invasion_liao_fallen_trigger = yes
+		}
+		trigger_if = {
+			limit = { exists = title:h_china.holder }
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_targets_tt
+				oe_jurchen_invasion_any_tier_trigger = yes
+			}
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_war_tt
+				oe_jurchen_invasion_at_war_trigger = no
+			}
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_truce_tt
+				NOT = { has_truce = title:h_china.holder }
+			}
+		}
+		trigger_else = {
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_chaos_targets_tt
+				oe_sj_chaos_any_target_trigger = yes
+			}
+			custom_tooltip = {
+				text = oe_jurchen_invasion_launch_decision_chaos_war_tt
+				NOT = {
+					any_character_war = {
+						using_cb = oe_jurchen_invasion_cb
+						primary_attacker = root
+					}
+				}
+			}
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_rested_tt
+			any_owned_story = {
+				story_type = oe_story_jurchen_southern_invasion
+				NOT = { has_variable = oe_invasion_cooldown }
+			}
+		}
+		# 和战之议：主和当道时不能南侵
+		custom_tooltip = {
+			text = oe_sj_decision_not_dove_dominant_tt
+			NOT = {
+				oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_dominant_value }
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	# 和战之议：主和占优时要花威望压服朝议（平时不花）
+	cost = {
+		prestige = {
+			value = 0
+			if = {
+				limit = {
+					oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_leaning_value }
+				}
+				add = oe_sj_expedition_prestige_cost_value
+			}
+		}
+	}
+
+	effect = {
+		if = {
+			limit = { exists = title:h_china.holder }
+			title:h_china.holder = { save_scope_as = next_invasion_target }
+			custom_tooltip = oe_jurchen_invasion_launch_decision_effect_tt
+			hidden_effect = {
+				jurchen_war_target_evaluation_and_declaration_effect = yes
+			}
+		}
+		else = {
+			custom_tooltip = oe_jurchen_invasion_launch_decision_chaos_effect_tt
+			hidden_effect = {
+				oe_sj_chaos_invasion_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 遣使议和：金帝向天子提出南北议和（南北议和决议本来只能由天子发起，金帝玩家只能等天子求和）。
+# 天子是 AI 时按其议和意愿当即议定（意愿不足时决议不可用），是玩家时由其在 oe_jurchen_invasion.0020 作答。史实 1138 年、1141 年两次和议都由双方遣使往来议定
+oe_jurchen_peace_proposal_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/event_story/oe_dynastic_cycle_peace_treaty.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 95
+	cooldown = { years = 2 }
+
+	is_shown = {
+		has_tgp_dlc_trigger = yes
+		any_owned_story = {
+			OR = {
+				story_type = oe_story_jurchen_southern_invasion
+				story_type = oe_story_song_jin_standoff_jin # 对峙期的金方面板：和约被毁后重订
+			}
+		}
+		exists = title:h_china.holder
+		NOT = { this = title:h_china.holder }
+		oe_standoff_peace_phase_trigger = yes
+		NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+		NOT = { oe_standoff_victory_peace_holds_trigger = yes } # 宋胜式和约仍在：没有岁贡，另行判断
+	}
+
+	is_valid = {
+		is_independent_ruler = yes
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_posture_tt
+			oe_standoff_posture_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_single_rival_tt
+			title:h_china.holder = { oe_standoff_peace_single_rival_trigger = yes }
+		}
+		# [OE] 1134 年开局：1138 年十二月以前不议和（只在这段时间里显示）
+		trigger_if = {
+			limit = { oe_sj_peace_locked_trigger = yes }
+			custom_tooltip = {
+				text = oe_sj_peace_date_locked_tt
+				oe_sj_peace_locked_trigger = no
+			}
+		}
+		# 交战中须打到相持或你方大败，同天子一方南北议和决议的交战门槛（1134 年开局金太宗正与岳飞交战，开局不能立即议和）
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_war_tt
+			save_temporary_scope_as = oe_peace_rival
+			title:h_china.holder = { save_temporary_scope_as = oe_peace_emperor }
+			oe_standoff_peace_wars_ready_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_jurchen_peace_proposal_decision_willing_tt
+			OR = {
+				title:h_china.holder = { is_ai = no }
+				oe_jurchen_peace_emperor_willing_trigger = yes
+			}
+		}
+		# 和战之议：主战当道时不能议和，被打得大败时除外
+		custom_tooltip = {
+			text = oe_sj_decision_not_hawk_dominant_tt
+			OR = {
+				NOT = {
+					oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+				}
+				AND = {
+					oe_sj_rulers_trigger = yes
+					oe_sj_side_war_score_trigger = { OWN = song SCORE = 50 }
+				}
+				# 战事已以你方全败了结
+				AND = {
+					save_temporary_scope_as = oe_peace_rival
+					title:h_china.holder = { save_temporary_scope_as = oe_peace_emperor }
+					oe_standoff_peace_rival_repulsed_trigger = yes
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	# 和战之议：主战占优（含主战当道而大败求和）时，力排众议要花威望
+	cost = {
+		prestige = {
+			value = 0
+			if = {
+				limit = {
+					oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_leaning_value }
+				}
+				add = oe_sj_court_hawkish_peace_cost_value
+			}
+		}
+	}
+
+	effect = {
+		save_scope_as = oe_peace_rival
+		title:h_china.holder = { save_scope_as = oe_peace_emperor }
+		if = {
+			limit = { scope:oe_peace_emperor = { is_ai = no } }
+			custom_tooltip = oe_jurchen_peace_proposal_decision_ask_tt
+			show_as_tooltip = { oe_standoff_peace_treaty_effect = yes }
+			hidden_effect = {
+				scope:oe_peace_emperor = { trigger_event = oe_jurchen_invasion.0020 }
+			}
+		}
+		else = {
+			oe_standoff_peace_treaty_effect = yes
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}

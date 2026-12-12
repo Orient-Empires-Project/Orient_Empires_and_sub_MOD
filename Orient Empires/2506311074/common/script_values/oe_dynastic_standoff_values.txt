@@ -1,0 +1,281 @@
+﻿# [OE] 南北对峙（天命局势新阶段）用到的数值
+# 占比都按华夏地理区 world_asia_china 计（原版区域定义，371 郡，不随法理变动），
+# 这样对峙判定不受任何法理变动影响。
+
+oe_standoff_side_share_value = 0.2			# 对峙态势：天子与对手各自至少占的比例
+oe_standoff_combined_share_min_value = 0.6	# 对峙态势、对峙维持：双方合计至少占的比例
+oe_standoff_hold_share_value = 0.12			# 对峙维持：双方各自至少占的比例；重归一统：没有接壤的统治者达到此比例
+
+# 催化剂点数（南北对峙去往治世的门槛 1000，见 tgp_dynastic_cycle.txt 的 @oe_standoff_points；进入南北对峙不走积分）
+oe_standoff_posture_catalyst_loss = -100	# 与原版 catalyst_hegemony_too_few_lands 的 +100 相抵
+oe_standoff_broken_catalyst_gain = 400
+oe_standoff_reunified_catalyst_gain = 500
+
+# 南北对峙下朝贡国天恩每年的变化（原版：治世 -1/-2，危世 -3，乱世 -5；原版 yearly_on_actions 的 switch 不含新阶段，在本 MOD 年度结算里补上）
+oe_imperial_grace_loss_standoff_value = -2
+oe_imperial_grace_loss_standoff_display_value = 2
+
+# 华夏地理区的郡数
+oe_standoff_region_county_total_value = {
+	value = 0
+	every_county_in_region = {
+		region = world_asia_china
+		add = 1
+	}
+	min = 1
+}
+
+# 作用域：角色。其国境（含封臣）在华夏地理区内的郡数占比
+oe_standoff_region_share_value = {
+	value = 0
+	every_realm_county = {
+		limit = {
+			title_province = { geographical_region = world_asia_china }
+		}
+		add = 1
+	}
+	divide = oe_standoff_region_county_total_value
+}
+
+# 作用域：对手。对手与天子合计的占比
+oe_standoff_combined_share_value = {
+	value = oe_standoff_region_share_value
+	title:h_china.holder ?= {
+		add = oe_standoff_region_share_value
+	}
+}
+
+# 南北议和（oe_standoff_peace_treaty_decision）
+oe_standoff_peace_truce_days_value = 7300			# 双方停战 20 年（绍兴和议 1141 年至完颜亮南征 1161 年）
+oe_standoff_peace_ai_chaos_points_value = 1000		# AI：向乱世的积分过半（危世、新朝征服的乱世门槛为 2000）时议和
+oe_standoff_peace_ai_losing_war_score_value = -25	# AI：与对手交战、己方战争分数不高于此值时议和
+oe_standoff_peace_ai_strength_ratio_value = 1.5		# AI：军力达到对手的这个倍数时不议和
+
+# 作用域：对手。决议发起人（root）与对手的军力之比
+oe_standoff_peace_strength_ratio_value = {
+	value = root.max_military_strength
+	divide = {
+		value = max_military_strength
+		min = 1
+	}
+}
+
+# 强弱悬殊：一方在华夏地区的占比达到另一方的这个倍数时，不算对峙（对峙态势不成立；南北对峙阶段每年由“均势破裂”推向危世）
+oe_standoff_imbalance_ratio_value = 2
+
+# 作用域：任意。天子在华夏地区的占比
+oe_standoff_hegemon_share_value = {
+	value = 0
+	title:h_china.holder ?= {
+		add = oe_standoff_region_share_value
+	}
+}
+
+# 作用域：对手。天子占比乘以悬殊倍数
+oe_standoff_hegemon_share_scaled_value = {
+	value = oe_standoff_hegemon_share_value
+	multiply = oe_standoff_imbalance_ratio_value
+}
+
+# 作用域：对手。对手占比乘以悬殊倍数
+oe_standoff_rival_share_scaled_value = {
+	value = oe_standoff_region_share_value
+	multiply = oe_standoff_imbalance_ratio_value
+}
+
+# 南北议和·交战中的门槛：对手与天子或天子的封臣交战时，由对手领兵的每场战争须满足其一，决议才可用（对手才肯议和）
+#   相持：已打满 3 年，且对手一方的战争分数不高于 +25（1134.5 开战，1138 年底第一次和议；1161.9 南征，1164 年底隆兴和议）。
+#     宋金之间，宋廷主和当道时放宽到金方领先不到 75 分：落了下风而一意求和的，也能照绍兴式称臣纳贡；再高则金方胜局已定，不肯罢兵
+#     宋金之间按两国的和战之议增减，在 2 到 5 年之间（oe_sj_court_peace_days_shift_value）
+#   大败：对手一方的战争分数不高于 -50（对手急于脱身，和约改为“隆兴式”）
+# 两条都另须开战满两年（oe_standoff_peace_min_war_days_value）：给双方留出速战取胜的时间，免得快要打赢时被议和打断。
+# 宋金之间的自动议和、金帝惨败求和、AI 天子召还将帅也守这个期限
+oe_standoff_peace_min_war_days_value = 730
+oe_standoff_peace_min_war_years_value = {	# 提示里显示用
+	value = oe_standoff_peace_min_war_days_value
+	divide = 365
+}
+oe_standoff_peace_stalemate_days_value = {
+	value = 1095
+	add = oe_sj_court_peace_days_shift_value
+	min = oe_standoff_peace_min_war_days_value
+}
+oe_standoff_peace_stalemate_years_value = {	# 提示里显示用
+	value = oe_standoff_peace_stalemate_days_value
+	divide = 365
+}
+oe_standoff_peace_stalemate_max_score_value = {
+	value = 25
+	if = {
+		limit = { oe_sj_peace_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value } }
+		add = 49
+	}
+}
+oe_standoff_peace_rout_score_value = -50
+#   惨败：对手一方的战争分数不高于 -75（和约改为“宋胜式”：天子不称臣、不纳岁贡，按战争分数收回失地，连同占领地逐州划界并取直）
+oe_standoff_peace_crush_score_value = -75
+
+# 隆兴式和约的岁贡比例（隆兴和议岁币银绢各 20 万，绍兴和议各 25 万）
+oe_standoff_peace_longxing_tribute_ratio_value = 0.8
+# 迎还在世的前代天子时，岁贡再乘以此比例
+oe_standoff_peace_former_emperor_tribute_ratio_value = 1.25
+
+# 北族交融：对峙对手的文化与其治下华夏地区汉地文化的接受度，每年由脚本提高 gain，推到 cap 为止
+# cap 低于原版的混合门槛：文化萌生事件要 40（culture_emergence_events.0001），AI 主动混合要 50（hybridization_ai_threshold_value），
+# 所以本效果不会让 AI 新建混合文化；之后是否混合交给原版的自然增长。改这两个数时同步改修正说明 oe_northern_fusion_modifier_desc
+oe_northern_fusion_acceptance_gain_value = 1.5
+oe_northern_fusion_acceptance_cap_value = 35
+oe_northern_fusion_push_below_value = {
+	value = oe_northern_fusion_acceptance_cap_value
+	subtract = oe_northern_fusion_acceptance_gain_value
+}
+
+# 宋金和约边界的换地（oe_standoff_border_exchange_trigger）。作用域：角色。其疆域里应归宋、应归金的州各有几个
+oe_standoff_border_song_side_count_value = {
+	value = 0
+	every_realm_county = {
+		limit = { oe_song_jin_border_song_side_trigger = yes }
+		add = 1
+	}
+}
+
+oe_standoff_border_jin_side_count_value = {
+	value = 0
+	every_realm_county = {
+		limit = { oe_song_jin_border_jin_side_trigger = yes }
+		add = 1
+	}
+}
+
+# 宋胜式和约按战果收回的失地。作用域：对手；需要 scope:oe_peace_emperor、scope:oe_peace_rival。须在罢兵前取
+# 战果：对手惨败的各场战争里天子一方的战争分数，几场都惨败时相加，以 100 为限
+oe_standoff_peace_victory_score_value = {
+	value = 0
+	every_character_war = {
+		limit = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+			oe_standoff_peace_war_crush_trigger = yes
+		}
+		if = {
+			limit = { primary_attacker = scope:oe_peace_rival }
+			subtract = attacker_war_score
+		}
+		else = { subtract = defender_war_score }
+	}
+	# 战事已经以宋方全胜了结：按当时记下的战果
+	if = {
+		limit = { oe_standoff_peace_rival_repulsed_trigger = yes }
+		add = global_var:oe_sj_song_triumph
+	}
+	max = 100
+}
+
+# 收回的比例：从隆兴式的门槛（50 分）起算为 0，满 100 分为 1
+oe_standoff_peace_victory_share_value = {
+	value = oe_standoff_peace_victory_score_value
+	add = oe_standoff_peace_rout_score_value
+	divide = {
+		value = 100
+		add = oe_standoff_peace_rout_score_value
+	}
+	min = 0
+	max = 1
+}
+
+# 应收回几个州（已占着的算在内）
+oe_standoff_peace_victory_quota_value = {
+	value = 0
+	every_sub_realm_county = {
+		limit = { oe_standoff_peace_border_goal_trigger = yes }
+		add = 1
+	}
+	multiply = oe_standoff_peace_victory_share_value
+	ceiling = yes
+	# 和约旧界归宋一侧的州至少全数收回，免得反比“隆兴式”得的少
+	min = {
+		value = 0
+		if = {
+			limit = { oe_jin_emperor_trigger = yes }
+			add = oe_standoff_border_song_side_count_value
+		}
+	}
+}
+
+# 收回的先后。作用域：州。和约旧界归宋一侧的（襄阳、寿州等）最先，其次是已占着的；
+# 其余按邻州，胜方一侧越多、败方一侧越少越先，界线因此自然走平
+oe_standoff_peace_border_claim_order_value = {
+	value = oe_standoff_peace_border_winner_side_first_value
+	multiply = 11
+	subtract = {
+		value = oe_standoff_peace_border_loser_side_first_value
+		multiply = 10
+	}
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+			oe_song_jin_border_song_side_trigger = yes
+		}
+		add = 1000
+	}
+	if = {
+		limit = { is_in_list = oe_pb_occ }
+		add = 500
+	}
+}
+
+# 宋胜式和约的划界（oe_standoff_peace_border_collect_effect；需要 scope:oe_peace_side_winner、scope:oe_peace_side_loser）。作用域都是州
+# 邻州里胜方一侧、败方一侧各有几个。“_first_”两项用于第一次补缺，只把连成一片的占领州（含按战果收回的）算作胜方一侧；另两项把所有拟划走的州都算上
+oe_standoff_peace_border_winner_side_first_value = {
+	value = 0
+	every_neighboring_county = {
+		limit = {
+			OR = {
+				oe_standoff_peace_border_winner_held_trigger = yes
+				is_in_list = oe_pb_held
+			}
+		}
+		add = 1
+	}
+}
+
+oe_standoff_peace_border_loser_side_first_value = {
+	value = 0
+	every_neighboring_county = {
+		limit = {
+			oe_standoff_peace_border_loser_held_trigger = yes
+			NOT = { is_in_list = oe_pb_held }
+		}
+		add = 1
+	}
+}
+
+oe_standoff_peace_border_winner_side_value = {
+	value = 0
+	every_neighboring_county = {
+		limit = {
+			OR = {
+				oe_standoff_peace_border_winner_held_trigger = yes
+				oe_standoff_peace_border_kept_trigger = yes
+			}
+		}
+		add = 1
+	}
+}
+
+oe_standoff_peace_border_loser_side_value = {
+	value = 0
+	every_neighboring_county = {
+		limit = {
+			oe_standoff_peace_border_loser_held_trigger = yes
+			NOT = { oe_standoff_peace_border_kept_trigger = yes }
+		}
+		add = 1
+	}
+}
+
+# 被新界隔断的州不超过这个数时一并划走
+oe_standoff_peace_border_cut_off_max_value = 5
+
+# 败方疆域（州数）超过这个数时不判隔断：要沿败方的州从都城外推两遍，疆域太大时太费
+oe_standoff_peace_border_cut_off_realm_max_value = 600

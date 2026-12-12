@@ -1,0 +1,226 @@
+﻿# [OE] 南北议和（参考绍兴和议）
+# 危世/新朝征服下，天子向形成对峙态势的接壤对手称臣纳贡、停战划界，天命局势直接进入南北对峙。
+# 对手若是塞上局势的局内人，同时视同对手点了“划界而治”，结束塞上局势（法理定界只涉及天下之外的塞外王国，天下法理不变）。岁贡与榷场沿用划界而治的机制，两者共用同一全局变量，所以已有岁贡约定时不显示。
+# 对手是 AI 时立即生效；是玩家时由对方在事件 oe_dynastic_standoff.0011 里决定是否接受。
+oe_standoff_peace_treaty_decision = {
+	decision_group_type = dynastic_cycle
+	title = oe_standoff_peace_treaty_decision
+	# 对手已惨败或全败时，和约为“宋胜式”，说明另写
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { oe_standoff_peace_terms_victory_trigger = yes }
+				desc = oe_standoff_peace_treaty_decision_desc_victory
+			}
+			desc = oe_standoff_peace_treaty_decision_desc
+		}
+	}
+	selection_tooltip = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { oe_standoff_peace_terms_victory_trigger = yes }
+				desc = oe_standoff_peace_treaty_decision_tooltip_victory
+			}
+			desc = oe_standoff_peace_treaty_decision_tooltip
+		}
+	}
+	confirm_text = oe_standoff_peace_treaty_decision_confirm
+	picture = {
+		reference = "gfx/interface/illustrations/event_story/oe_dynastic_cycle_peace_treaty.dds"
+	}
+	sort_order = 80
+	cooldown = { years = 10 }
+
+	is_shown = {
+		has_tgp_dlc_trigger = yes
+		has_title = title:h_china
+		oe_standoff_peace_phase_trigger = yes
+		NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+		NOT = { oe_standoff_victory_peace_holds_trigger = yes } # 宋胜式和约仍在：没有岁贡，另行判断
+	}
+
+	is_valid = {
+		is_independent_ruler = yes
+		custom_tooltip = {
+			text = oe_standoff_peace_treaty_decision_rival_tt
+			any_neighboring_top_liege_realm_owner = { oe_standoff_posture_trigger = yes }
+		}
+		custom_tooltip = {
+			text = oe_standoff_peace_treaty_decision_single_rival_tt
+			oe_standoff_peace_single_rival_trigger = yes
+		}
+		# [OE] 1134 年开局：1138 年十二月以前不议和（只在这段时间里显示）
+		trigger_if = {
+			limit = { oe_sj_peace_locked_trigger = yes }
+			custom_tooltip = {
+				text = oe_sj_peace_date_locked_tt
+				oe_sj_peace_locked_trigger = no
+			}
+		}
+		# 交战中须打到相持或对手大败，对手才肯议和（开战之初双方都想打赢）
+		custom_tooltip = {
+			text = oe_standoff_peace_treaty_decision_war_tt
+			save_temporary_scope_as = oe_peace_emperor
+			NOT = {
+				any_neighboring_top_liege_realm_owner = {
+					oe_standoff_posture_trigger = yes
+					save_temporary_scope_as = oe_peace_rival
+					oe_standoff_peace_wars_ready_trigger = no
+				}
+			}
+		}
+		# [OE] 宋金战局·和战之议：主战当道时不能议和（战局不在进行时这一条恒成立）。
+		# 宋方大败时也不例外：要落了下风还能议和，得先让主和一方当道（见 oe_standoff_peace_stalemate_max_score_value）
+		custom_tooltip = {
+			text = oe_sj_decision_not_hawk_dominant_song_tt
+			NOT = {
+				oe_sj_peace_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	# 和战之议：主战占优时，力排众议要花威望
+	cost = {
+		prestige = {
+			value = 0
+			if = {
+				limit = {
+					oe_sj_peace_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_leaning_value }
+				}
+				add = oe_sj_court_hawkish_peace_cost_value
+			}
+		}
+	}
+
+	effect = {
+		save_scope_as = oe_peace_emperor
+		ordered_neighboring_top_liege_realm_owner = {
+			limit = { oe_standoff_posture_trigger = yes }
+			order_by = oe_standoff_region_share_value
+			save_scope_as = oe_peace_rival
+		}
+		if = {
+			limit = { exists = scope:oe_peace_rival }
+			if = {
+				limit = { scope:oe_peace_rival = { is_ai = no } }
+				custom_tooltip = oe_standoff_peace_treaty_decision_ask_tt
+				show_as_tooltip = { oe_standoff_peace_treaty_effect = yes }
+				hidden_effect = {
+					scope:oe_peace_rival = { trigger_event = oe_dynastic_standoff.0011 }
+				}
+			}
+			else = {
+				oe_standoff_peace_treaty_effect = yes
+			}
+		}
+	}
+
+	# 每季议一次：一年一次的话，错过战况合适的月份就要再等一年（曾有一局 1138 年解禁到宋崩溃的十三个月里没议成）
+	ai_check_interval = 3
+
+	ai_will_do = {
+		base = 0
+		# 向乱世的积分已过半
+		modifier = {
+			add = 100
+			situation:dynastic_cycle ?= {
+				# 南北对峙阶段不通往乱世，只看危世、新朝征服
+				NOT = { situation_current_phase = situation_dynastic_cycle_phase_standoff }
+				situation_top_sub_region = {
+					phase_takeover_points:situation_dynastic_cycle_phase_chaos >= oe_standoff_peace_ai_chaos_points_value
+				}
+			}
+		}
+		# 正与对手交战且战况不利
+		modifier = {
+			add = 100
+			any_character_war = {
+				OR = {
+					AND = {
+						primary_defender = root
+						primary_attacker = { oe_standoff_posture_trigger = yes }
+						defender_war_score <= oe_standoff_peace_ai_losing_war_score_value
+					}
+					AND = {
+						primary_attacker = root
+						primary_defender = { oe_standoff_posture_trigger = yes }
+						attacker_war_score <= oe_standoff_peace_ai_losing_war_score_value
+					}
+				}
+			}
+		}
+		# 与对手（含对手与本国封臣之间）的战事已到相持（决议可用即已过 is_valid 的交战门槛）：仿 1138 年第一次和议
+		modifier = {
+			add = 50
+			save_temporary_scope_as = oe_peace_emperor
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_posture_trigger = yes
+				save_temporary_scope_as = oe_peace_rival
+				oe_standoff_peace_at_war_trigger = yes
+			}
+		}
+		# 战事以己方全胜了结、对手是玩家：趁胜定约（对手是 AI 时由其遣使求和，见 oe_sj_jin_sue_for_peace_check_effect）
+		modifier = {
+			add = 100
+			save_temporary_scope_as = oe_peace_emperor
+			any_neighboring_top_liege_realm_owner = {
+				is_ai = no
+				oe_standoff_posture_trigger = yes
+				save_temporary_scope_as = oe_peace_rival
+				oe_standoff_peace_rival_repulsed_trigger = yes
+			}
+		}
+		# 对手扣押着自己的父母或配偶：仿高宗为迎还韦太后求和
+		modifier = {
+			add = 50
+			save_temporary_scope_as = oe_peace_emperor
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_posture_trigger = yes
+				oe_standoff_peace_holds_emperor_kin_trigger = yes
+			}
+		}
+		# [OE] 宋金战局·和战之议决定议和的倾向：主和当道 +100，主和占优 +50，两议相持减半，主战占优只剩四分之一（主战当道时决议本就不可用，大败除外）
+		modifier = {
+			add = 100
+			oe_sj_peace_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+		}
+		modifier = {
+			add = 50
+			oe_sj_peace_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+			NOT = {
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+			}
+		}
+		modifier = {
+			factor = 0.5
+			oe_sj_peace_court_applies_trigger = yes
+			NOT = {
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+			}
+			NOT = {
+				oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_leaning_value }
+			}
+		}
+		modifier = {
+			factor = 0.25
+			oe_sj_peace_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_leaning_value }
+		}
+		# 军力远胜对手时不议和（对手扣押着自己的父母或配偶、或朝中主和当道时除外）
+		modifier = {
+			factor = 0
+			save_temporary_scope_as = oe_peace_emperor
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_posture_trigger = yes
+				oe_standoff_peace_strength_ratio_value >= oe_standoff_peace_ai_strength_ratio_value
+				NOT = { oe_standoff_peace_holds_emperor_kin_trigger = yes }
+			}
+			NOT = {
+				oe_sj_peace_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+			}
+		}
+	}
+}

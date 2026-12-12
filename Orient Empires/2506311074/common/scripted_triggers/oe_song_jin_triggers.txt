@@ -1,0 +1,1087 @@
+﻿# [OE] 宋金战局（宋金故事链）的判定。总览见 common/story_cycles/oe_story_jurchen_southern_invasion.txt 文件头
+# 战局的两位君主：金帝是金方故事 oe_story_jurchen_southern_invasion 的主人，每月存入全局变量 oe_sj_jin_ruler；
+# 天子即 title:h_china.holder，持有宋方故事 oe_story_song_jin_war。全局变量一览见 oe_song_jin_effects.txt
+
+# 任意作用域。战局进行中
+oe_sj_active_trigger = {
+	has_global_variable = oe_sj_active
+}
+
+# 任意作用域。两国正在战局里，或在南北对峙里（对峙期的精简面板在，见 oe_story_song_jin_standoff.txt）
+oe_sj_engaged_trigger = {
+	OR = {
+		has_global_variable = oe_sj_active
+		has_global_variable = oe_sj_standoff_active
+	}
+}
+
+# 任意作用域。战局进行中（或在对峙期）且两位君主都在；顺带把两人存为临时作用域 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_rulers_trigger = {
+	oe_sj_engaged_trigger = yes
+	exists = global_var:oe_sj_jin_ruler
+	global_var:oe_sj_jin_ruler = {
+		is_alive = yes
+		save_temporary_scope_as = oe_sj_jin_ruler
+	}
+	exists = title:h_china.holder
+	title:h_china.holder = {
+		NOT = { this = scope:oe_sj_jin_ruler }
+		save_temporary_scope_as = oe_sj_song_ruler
+	}
+}
+
+# 任意作用域。战局阶段（全局变量 oe_sj_stage）：1 联兵伐辽、2 靖康、3 南渡、4 相持、8 天下大乱（乱世，没有天子）、9 南北再战
+oe_sj_stage_trigger = {
+	has_global_variable = oe_sj_stage
+	global_var:oe_sj_stage = $STAGE$
+}
+
+# ---- 前线将帅（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
+
+# 作用域：角色。宋方前线将帅：天子的直属封臣，公爵级以上，辖境与金帝一国（含伪齐等封臣）接壤
+oe_sj_song_frontier_general_trigger = {
+	is_alive = yes
+	is_ruler = yes
+	is_imprisoned = no
+	highest_held_title_tier >= tier_duchy
+	# 独立统治者的 liege 是他自己，须把君主本人排除在外
+	NOT = { this = scope:oe_sj_song_ruler }
+	liege ?= scope:oe_sj_song_ruler
+	any_sub_realm_county = {
+		any_neighboring_county = {
+			holder ?= { top_liege = scope:oe_sj_jin_ruler }
+		}
+	}
+}
+
+# 作用域：角色。金方前线将帅：金帝的直属封臣，公爵级以上，辖境与天子一国接壤
+oe_sj_jin_frontier_general_trigger = {
+	is_alive = yes
+	is_ruler = yes
+	is_imprisoned = no
+	highest_held_title_tier >= tier_duchy
+	# 独立统治者的 liege 是他自己，须把君主本人排除在外
+	NOT = { this = scope:oe_sj_jin_ruler }
+	liege ?= scope:oe_sj_jin_ruler
+	any_sub_realm_county = {
+		any_neighboring_county = {
+			holder ?= { top_liege = scope:oe_sj_song_ruler }
+		}
+	}
+}
+
+# 作用域：角色。主战：勇敢、野心、暴怒、狂热、公正任一，且不怯懦（用于前线将帅）
+oe_sj_hawk_trigger = {
+	OR = {
+		has_trait = brave
+		has_trait = ambitious
+		has_trait = wrathful
+		has_trait = zealous
+		has_trait = just
+	}
+	NOT = { has_trait = craven }
+}
+
+# 作用域：角色。史实的主和大臣：秦桧、汪伯彦（宋），挞懒（金），不论性格
+oe_sj_known_dove_trigger = {
+	OR = {
+		this = character:jiangning_qin_006
+		this = character:qimen_wang_002
+		this = character:jurchen315
+	}
+}
+
+# 作用域：角色（秦桧）。天子能任他为枢密使、宰相：有这个职位，他合乎资格，现任不是玩家。需要 scope:oe_sj_song_ruler
+oe_sj_can_take_grand_marshal_trigger = {
+	scope:oe_sj_song_ruler = {
+		tgp_has_access_to_ministry_trigger = yes
+		NOT = {
+			any_councillor = {
+				is_ai = no
+				has_council_position = minister_grand_marshal
+			}
+		}
+	}
+	tgp_can_be_grand_marshal_trigger = { COURT_OWNER = scope:oe_sj_song_ruler }
+}
+
+oe_sj_can_take_chancellor_trigger = {
+	scope:oe_sj_song_ruler = {
+		NOT = {
+			any_councillor = {
+				is_ai = no
+				has_council_position = councillor_chancellor
+			}
+		}
+	}
+	can_be_chancellor_trigger = { COURT_OWNER = scope:oe_sj_song_ruler }
+}
+
+# 作用域：角色。史实的主战派：李纲、张浚、虞允文、陈康伯（宋），宗弼、仆散忠义（金），不论性格，都不算主和权臣
+oe_sj_known_hawk_trigger = {
+	OR = {
+		this = character:shaowu_li_006
+		this = character:shixing_zhang_308
+		this = character:renshou_yu_014
+		this = character:yiyang_chen_004
+		this = character:jurchen112
+		this = character:jurchen1266
+	}
+}
+
+# 作用域：角色。主和的大臣（用于君主的议政会成员）：史实的主和大臣；或狡诈、野心且谋略不低于 12、知足、冷静且外交不低于 12，
+# 而又不是勇敢、暴怒、狂热、公正的人，不是武将出身，不是史实的主战派，也不是傀儡国的君主（伪齐刘豫）
+oe_sj_dove_minister_trigger = {
+	is_alive = yes
+	is_adult = yes
+	is_imprisoned = no
+	OR = {
+		oe_sj_known_dove_trigger = yes
+		AND = {
+			oe_sj_known_hawk_trigger = no
+			NOR = {
+				has_trait = brave
+				has_trait = wrathful
+				has_trait = zealous
+				has_trait = just
+				has_trait = education_martial
+				any_held_title = {
+					OR = {
+						this = title:k_puppet_qi
+						has_variable = puppet_overlord
+					}
+				}
+			}
+			OR = {
+				has_trait = deceitful
+				AND = {
+					has_trait = ambitious
+					intrigue >= 12
+				}
+				has_trait = content
+				AND = {
+					has_trait = calm
+					diplomacy >= 12
+				}
+			}
+		}
+	}
+}
+
+# 作用域：角色。执政大臣：宰相、掌兵的大臣（宋的枢密使）。主和权臣只从这几人里挑，任其他官职的不足以左右朝议
+oe_sj_chief_minister_trigger = {
+	OR = {
+		has_council_position = councillor_chancellor
+		has_council_position = councillor_marshal
+		has_council_position = minister_grand_marshal
+	}
+}
+
+# ---- 争夺区与目标 ----
+
+# 作用域：州。在争夺区内：南侵一至三段的各头衔（河北、河东、幽蓟、代北；京西、京东、关内、夏绥；淮南、襄邓、兴元）
+oe_sj_zone_county_trigger = {
+	OR = {
+		target_is_de_jure_liege_or_above = title:k_hebei
+		target_is_de_jure_liege_or_above = title:k_hedong
+		target_is_de_jure_liege_or_above = title:k_youji
+		target_is_de_jure_liege_or_above = title:k_daibei
+		target_is_de_jure_liege_or_above = title:k_henan
+		target_is_de_jure_liege_or_above = title:k_qingxu
+		target_is_de_jure_liege_or_above = title:k_guannei
+		target_is_de_jure_liege_or_above = title:d_xiasui
+		target_is_de_jure_liege_or_above = title:k_huainan
+		target_is_de_jure_liege_or_above = title:d_xiangdeng
+		target_is_de_jure_liege_or_above = title:k_xingyuan
+	}
+}
+
+# 任意作用域。$TITLE$ 里有金帝治下（含伪齐等封臣）的州；需要 scope:oe_sj_jin_ruler
+oe_sj_title_has_jin_land_trigger = {
+	title:$TITLE$ = {
+		OR = {
+			AND = {
+				tier = tier_county
+				holder ?= { target_is_same_character_or_above = scope:oe_sj_jin_ruler }
+			}
+			any_in_de_jure_hierarchy = {
+				continue = { tier > tier_county }
+				tier = tier_county
+				holder ?= { target_is_same_character_or_above = scope:oe_sj_jin_ruler }
+			}
+		}
+	}
+}
+
+# 任意作用域。各段里还有金帝治下的州（分段同 oe_jurchen_invasion_triggers.txt 的南侵四段）。宋方北伐从南往北，取金方仍有领地的最南一段
+oe_sj_jin_tier_4_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_jiangdong }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_jiangxi }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_hunan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_shannan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_dongchuan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_xichuan }
+	}
+}
+
+oe_sj_jin_tier_3_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_huainan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = d_xiangdeng }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_xingyuan }
+	}
+}
+
+oe_sj_jin_tier_2_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_henan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_qingxu }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_guannei }
+		oe_sj_title_has_jin_land_trigger = { TITLE = d_xiasui }
+	}
+}
+
+oe_sj_jin_tier_1_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_hebei }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_hedong }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_youji }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_daibei }
+	}
+}
+
+oe_sj_jin_any_tier_trigger = {
+	OR = {
+		oe_sj_jin_tier_4_trigger = yes
+		oe_sj_jin_tier_3_trigger = yes
+		oe_sj_jin_tier_2_trigger = yes
+		oe_sj_jin_tier_1_trigger = yes
+	}
+}
+
+# ---- 交战（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
+
+# 作用域：战争。宋金两国之间的战争：一方领兵者属天子一国，另一方领兵者属金帝一国（含封臣领兵）
+oe_sj_realm_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = { top_liege = scope:oe_sj_jin_ruler }
+			primary_defender = { top_liege = scope:oe_sj_song_ruler }
+		}
+		AND = {
+			primary_attacker = { top_liege = scope:oe_sj_song_ruler }
+			primary_defender = { top_liege = scope:oe_sj_jin_ruler }
+		}
+	}
+}
+
+# 任意作用域。两国正在交战（任一位君主参与的两国之间的战争）
+oe_sj_at_war_trigger = {
+	OR = {
+		scope:oe_sj_jin_ruler = {
+			any_character_war = { oe_sj_realm_war_trigger = yes }
+		}
+		scope:oe_sj_song_ruler = {
+			any_character_war = { oe_sj_realm_war_trigger = yes }
+		}
+	}
+}
+
+# 作用域：战争。两国之间的战争里，$OWN$ 一方（song 或 jin）的战争分数不低于 $SCORE$
+oe_sj_war_side_score_trigger = {
+	oe_sj_realm_war_trigger = yes
+	trigger_if = {
+		limit = {
+			primary_attacker = { top_liege = scope:oe_sj_$OWN$_ruler }
+		}
+		attacker_war_score >= $SCORE$
+	}
+	trigger_else = {
+		defender_war_score >= $SCORE$
+	}
+}
+
+# 任意作用域。$OWN$ 一方（song 或 jin）在某场两国之间的战争里战争分数不低于 $SCORE$
+oe_sj_side_war_score_trigger = {
+	OR = {
+		scope:oe_sj_jin_ruler = {
+			any_character_war = { oe_sj_war_side_score_trigger = { OWN = $OWN$ SCORE = $SCORE$ } }
+		}
+		scope:oe_sj_song_ruler = {
+			any_character_war = { oe_sj_war_side_score_trigger = { OWN = $OWN$ SCORE = $SCORE$ } }
+		}
+	}
+}
+
+# ---- 和战之议（全局变量 oe_sj_court_song、oe_sj_court_jin：-100 主和 ～ +100 主战）----
+# 五档：主和当道（不高于 -60）、主和占优（-60 至 -20）、两议相持、主战占优（20 至 60）、主战当道（不低于 60）。战局与对峙面板都不在时两条判定都不成立
+
+# 任意作用域。$SIDE$（song 或 jin）朝廷的和战之议不低于 $VALUE$
+oe_sj_court_at_least_trigger = {
+	oe_sj_engaged_trigger = yes
+	has_global_variable = oe_sj_court_$SIDE$
+	global_var:oe_sj_court_$SIDE$ >= $VALUE$
+}
+
+# 任意作用域。$SIDE$（song 或 jin）朝廷的和战之议不高于 $VALUE$
+oe_sj_court_at_most_trigger = {
+	oe_sj_engaged_trigger = yes
+	has_global_variable = oe_sj_court_$SIDE$
+	global_var:oe_sj_court_$SIDE$ <= $VALUE$
+}
+
+# ---- 议和 ----
+
+# 任意作用域。此刻与天子议和的是金帝：南北议和是通用的决议，对手是第三国时不该受宋金的和战之议影响
+oe_sj_peace_court_applies_trigger = {
+	oe_sj_engaged_trigger = yes
+	exists = global_var:oe_sj_jin_ruler
+	global_var:oe_sj_jin_ruler = {
+		is_alive = yes
+		oe_standoff_posture_trigger = yes
+	}
+}
+
+# 任意作用域。与天子议和的是金帝，且 $SIDE$（song 或 jin）朝廷的和战之议不低于 $VALUE$
+oe_sj_peace_court_at_least_trigger = {
+	oe_sj_peace_court_applies_trigger = yes
+	oe_sj_court_at_least_trigger = { SIDE = $SIDE$ VALUE = $VALUE$ }
+}
+
+# 任意作用域。与天子议和的是金帝，且 $SIDE$（song 或 jin）朝廷的和战之议不高于 $VALUE$
+oe_sj_peace_court_at_most_trigger = {
+	oe_sj_peace_court_applies_trigger = yes
+	oe_sj_court_at_most_trigger = { SIDE = $SIDE$ VALUE = $VALUE$ }
+}
+
+# 任意作用域。1134 年开局、1138 年十二月以前：史实上绍兴八年十二月（1139 年初）宋金才初次议和，此前两国不议和，AI 天子也不召还将帅。
+# 不论第一场战争打没打完都算；战局与对峙面板都不在时不成立。只看日期，议和的入口用下面的 oe_sj_peace_locked_trigger
+oe_sj_peace_date_locked_trigger = {
+	game_start_date = 1134.5.26
+	current_date < 1138.12.1
+	oe_sj_engaged_trigger = yes
+}
+
+# 任意作用域。此刻与天子议和的是金帝，而且还没到 1138 年十二月（见上）。天子与第三国议和不受限制
+oe_sj_peace_locked_trigger = {
+	oe_sj_peace_date_locked_trigger = yes
+	oe_sj_peace_court_applies_trigger = yes
+	oe_sj_decisive_result_trigger = no # 一方已经全胜的，胜负已分，不必再等
+}
+
+# 任意作用域。近年两国之间的战事已分胜负：打退了金方的进攻（oe_sj_song_triumph = 100；北伐告捷记 50，已由战争目标得地，不算），或金方全胜（oe_sj_jin_triumph）
+oe_sj_decisive_result_trigger = {
+	OR = {
+		AND = {
+			has_global_variable = oe_sj_song_triumph
+			global_var:oe_sj_song_triumph >= 100
+		}
+		has_global_variable = oe_sj_jin_triumph
+	}
+}
+
+# 作用域：角色。能参议和战、又不是前线将帅的人（“宋金朝议”面板 oe_story_song_jin_court 的主人）：
+# 宋金两国治下的议政会成员、公爵以上的封臣、强力封臣、君主近亲。战局进行中的前线将帅另有将帅面板，不在此列；对峙期没有将帅面板，将帅也归这里。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_courtier_trigger = {
+	is_alive = yes
+	is_imprisoned = no
+	OR = {
+		oe_sj_courtier_of_trigger = { OWN = song }
+		oe_sj_courtier_of_trigger = { OWN = jin }
+	}
+	NAND = {
+		has_global_variable = oe_sj_active
+		OR = {
+			oe_sj_song_frontier_general_trigger = yes
+			oe_sj_jin_frontier_general_trigger = yes
+		}
+	}
+}
+
+# 作用域：角色。此刻可以上疏：朝臣（见上）或两国的前线将帅；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_petitioner_trigger = {
+	OR = {
+		oe_sj_courtier_trigger = yes
+		oe_sj_song_frontier_general_trigger = yes
+		oe_sj_jin_frontier_general_trigger = yes
+	}
+}
+
+oe_sj_courtier_of_trigger = {
+	top_liege = scope:oe_sj_$OWN$_ruler
+	NOT = { this = scope:oe_sj_$OWN$_ruler }
+	save_temporary_scope_as = oe_sj_courtier_check
+	OR = {
+		is_councillor_of = scope:oe_sj_$OWN$_ruler
+		highest_held_title_tier >= tier_duchy
+		is_powerful_vassal_of = scope:oe_sj_$OWN$_ruler
+		# 君主近亲只算潜在继承人：头衔的第一继承人，或继承序列里的近亲
+		is_primary_heir_of = scope:oe_sj_$OWN$_ruler
+		AND = {
+			is_close_family_of = scope:oe_sj_$OWN$_ruler
+			scope:oe_sj_$OWN$_ruler.primary_title = {
+				any_title_heir = { this = scope:oe_sj_courtier_check }
+			}
+		}
+		# 天命局势里的派系首领，不论爵位
+		is_any_movement_leader = yes
+	}
+}
+
+# 任意作用域。两国可以议和（和战之议双方同时主和当道满一年时的自动议和、金帝惨败求和用）；不看相持的年限，但开战未满两年的不算
+oe_sj_auto_peace_valid_trigger = {
+	scope:oe_sj_song_ruler = {
+		is_independent_ruler = yes
+		oe_standoff_peace_single_rival_trigger = yes
+	}
+	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	NOT = { oe_standoff_victory_peace_holds_trigger = yes } # 宋胜式和约仍在：没有岁贡，另行判断
+	oe_standoff_peace_phase_trigger = yes
+	scope:oe_sj_jin_ruler = {
+		oe_standoff_posture_trigger = yes
+		save_temporary_scope_as = oe_peace_rival
+	}
+	scope:oe_sj_song_ruler = { save_temporary_scope_as = oe_peace_emperor }
+	oe_standoff_peace_war_window_passed_trigger = yes
+	oe_sj_peace_locked_trigger = no
+}
+
+# ---- 其他 ----
+
+# 任意作用域。战局进行中且已过南渡：南渡、相持或南北再战
+oe_sj_late_stage_trigger = {
+	has_global_variable = oe_sj_active
+	has_global_variable = oe_sj_stage
+	OR = {
+		global_var:oe_sj_stage = 3
+		global_var:oe_sj_stage = 4
+		global_var:oe_sj_stage = 9
+	}
+}
+
+# 作用域：角色（事件 oe_song_jin.0010 的 root，受命北伐的将帅）。北伐之命是否仍可成立；需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_sj_expedition_order_valid_trigger = {
+	oe_sj_engaged_trigger = yes
+	exists = scope:oe_sj_song_ruler
+	exists = scope:oe_sj_jin_ruler
+	scope:oe_sj_jin_ruler = { is_alive = yes }
+	scope:oe_sj_song_ruler = {
+		is_alive = yes
+		has_title = title:h_china
+	}
+	oe_sj_song_frontier_general_trigger = yes
+	oe_sj_at_war_trigger = no
+	oe_sj_jin_any_tier_trigger = yes
+	trigger_if = {
+		limit = { has_global_variable = oe_sj_active }
+		scope:oe_sj_song_ruler = {
+			NOT = { has_truce = scope:oe_sj_jin_ruler }
+		}
+		oe_jurchen_invasion_standoff_trigger = no
+		# 灭辽以前不北伐；下令之后朝议转为主和当道的，也作罢
+		NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+		NOT = {
+			oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+		}
+	}
+	trigger_else = {
+		# 对峙期的毁约北伐：和约已由天子撕毁（oe_sj_break_treaty_effect），不再看停战；朝议须仍是主战当道
+		oe_jurchen_invasion_standoff_trigger = yes
+		oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+	}
+}
+
+# 宣战花费里用（scope:attacker、scope:defender）。开战控制：玩家进攻方带着 oe_sj_war_focus_modifier，而守方不属于宋金任何一国
+# （其最高领主身上没有开战控制）时花费加倍；灭辽前对辽不加
+oe_sj_war_focus_surcharge_trigger = {
+	has_global_variable = oe_sj_active
+	exists = scope:attacker
+	exists = scope:defender
+	scope:attacker = {
+		is_ai = no
+		has_character_modifier = oe_sj_war_focus_modifier
+	}
+	scope:defender.top_liege = {
+		NOT = { has_character_modifier = oe_sj_war_focus_modifier }
+		NOT = {
+			AND = {
+				oe_jurchen_invasion_liao_fallen_trigger = no
+				this = title:e_great_liao.holder
+			}
+		}
+	}
+}
+
+# ---- 靖康、南渡、还都（第三批）----
+
+# 作用域：战争。天子本人参战、对面主方属金的战争（金方占领天子都城时了结的就是这一场）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_jingkang_war_trigger = {
+	OR = {
+		AND = {
+			is_attacker = scope:oe_sj_song_ruler
+			primary_defender = { top_liege = scope:oe_sj_jin_ruler }
+		}
+		AND = {
+			is_defender = scope:oe_sj_song_ruler
+			primary_attacker = { top_liege = scope:oe_sj_jin_ruler }
+		}
+	}
+}
+
+# 作用域：角色。靖康时可以另立为君的宗室：成年男性、未被囚、不是上皇，与故君同王朝，在其治下或宫廷里；需要 scope:oe_sj_old_emperor
+oe_sj_jingkang_successor_trigger = {
+	is_alive = yes
+	is_adult = yes
+	is_male = yes
+	is_imprisoned = no
+	NOT = { this = scope:oe_sj_old_emperor }
+	NOR = {
+		has_trait = shanghuang
+		has_trait = incapable
+	}
+	exists = dynasty
+	dynasty = scope:oe_sj_old_emperor.dynasty
+	OR = {
+		is_courtier_of = scope:oe_sj_old_emperor
+		top_liege = scope:oe_sj_old_emperor
+	}
+	# 故君是玩家时要把玩家换到新君身上，所以不挑别的玩家
+	trigger_if = {
+		limit = { scope:oe_sj_old_emperor = { is_ai = no } }
+		is_ai = yes
+	}
+}
+
+# 作用域：角色。靖康时随天子被俘的人（天子本人另算）：不含另立的人选，不含玩家
+oe_sj_jingkang_captive_trigger = {
+	is_alive = yes
+	is_ai = yes
+	is_imprisoned = no
+	trigger_if = {
+		limit = { exists = scope:oe_sj_new_emperor }
+		NOT = { this = scope:oe_sj_new_emperor }
+	}
+}
+
+# 作用域：角色（金帝的囚徒）。宋军攻占金帝都城时救回的人：靖康被俘者与天子的同族；需要 scope:oe_sj_song_ruler
+oe_sj_rescuable_captive_trigger = {
+	OR = {
+		has_character_flag = oe_sj_jingkang_captive
+		AND = {
+			exists = dynasty
+			dynasty ?= scope:oe_sj_song_ruler.dynasty
+		}
+	}
+}
+
+# 作用域：角色（金帝的囚徒）。可以纵其南归的被俘朝臣：野心且狡诈，不是天子的同族；需要 scope:oe_sj_song_ruler
+oe_sj_returnee_candidate_trigger = {
+	has_character_flag = oe_sj_jingkang_captive
+	is_adult = yes
+	is_ai = yes
+	has_trait = ambitious
+	has_trait = deceitful
+	NOT = { dynasty ?= scope:oe_sj_song_ruler.dynasty }
+}
+
+# 作用域：头衔（州）。江南：两浙、江东
+oe_sj_jiangnan_county_trigger = {
+	tier = tier_county
+	OR = {
+		target_is_de_jure_liege_or_above = title:k_liangzhe
+		target_is_de_jure_liege_or_above = title:k_jiangdong
+	}
+}
+
+# 作用域：头衔（州）。天子可以从封臣手中收来定都的江南州：持有者是 AI，且不止一州
+oe_sj_southern_capital_takeable_trigger = {
+	oe_sj_jiangnan_county_trigger = yes
+	exists = holder
+	holder = {
+		is_ai = yes
+		# 只数实际的州，贵族家族头衔等无地头衔不算
+		any_held_title = {
+			tier = tier_county
+			is_noble_family_title = no
+			is_landless_type_title = no
+			count >= 2
+		}
+	}
+}
+
+# 作用域：角色（天子）。都城在江南
+oe_sj_capital_in_jiangnan_trigger = {
+	exists = capital_county
+	capital_county = { oe_sj_jiangnan_county_trigger = yes }
+}
+
+# 作用域：角色（天子）。江南有可以定都的州：本人直辖，或可从封臣手中收来
+oe_sj_has_southern_capital_candidate_trigger = {
+	OR = {
+		any_held_title = { oe_sj_jiangnan_county_trigger = yes }
+		any_sub_realm_county = { oe_sj_southern_capital_takeable_trigger = yes }
+	}
+}
+
+# 任意作用域。中原（南侵第二段：河南、青徐、关内、夏绥）大半已失：其中天子治下的州少于金帝治下的；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_central_plains_mostly_lost_trigger = {
+	oe_sj_tier2_song_count_value < oe_sj_tier2_jin_count_value
+}
+
+# 作用域：头衔（州）。南侵第二段的州
+oe_sj_tier2_county_trigger = {
+	OR = {
+		target_is_de_jure_liege_or_above = title:k_henan
+		target_is_de_jure_liege_or_above = title:k_qingxu
+		target_is_de_jure_liege_or_above = title:k_guannei
+		target_is_de_jure_liege_or_above = title:d_xiasui
+	}
+}
+
+# 作用域：角色（天子）。南渡的条件已具备：都城失守（靖康）或中原大半已失，尚未南渡；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_nandu_ready_trigger = {
+	has_global_variable = oe_sj_active
+	NOT = { has_global_variable = oe_sj_nandu_done }
+	OR = {
+		has_global_variable = oe_sj_jingkang_done
+		oe_sj_central_plains_mostly_lost_trigger = yes
+	}
+}
+
+# ---- 人物线（第四批）----
+
+# 作用域：战争。宋方将帅领兵的北伐（主攻方是天子治下的封臣，守方是金帝）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_expedition_war_trigger = {
+	using_cb = oe_recover_lost_lands_cb
+	primary_attacker = {
+		NOT = { this = scope:oe_sj_song_ruler }
+		top_liege = scope:oe_sj_song_ruler
+	}
+	primary_defender = scope:oe_sj_jin_ruler
+}
+
+# 任意作用域。局势对宋不利（主和权臣进言的时机）：金方在一场两国之间的战争里战分不低于 25，或金帝扣押着天子的父母、配偶。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_song_unfavorable_trigger = {
+	OR = {
+		oe_sj_side_war_score_trigger = { OWN = jin SCORE = 25 }
+		scope:oe_sj_jin_ruler = {
+			any_prisoner = {
+				OR = {
+					is_spouse_of = scope:oe_sj_song_ruler
+					any_child = { this = scope:oe_sj_song_ruler }
+				}
+			}
+		}
+	}
+}
+
+# 作用域：角色（天子）。此刻可以发动北伐（与决议“命将北伐”的条件一致，不含威望花费）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_expedition_allowed_trigger = {
+	NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+	oe_sj_jin_any_tier_trigger = yes
+	oe_sj_at_war_trigger = no
+	oe_jurchen_invasion_standoff_trigger = no
+	NOT = { has_truce = scope:oe_sj_jin_ruler }
+	any_owned_story = {
+		story_type = oe_story_song_jin_war
+		NOT = { has_variable = oe_sj_expedition_cooldown }
+	}
+	NOT = {
+		oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+	}
+}
+
+# 作用域：角色。会主动请战的宋方将帅：AI、主战的前线将帅，对天子好感不低于 -20；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_petitioning_general_trigger = {
+	is_ai = yes
+	oe_sj_song_frontier_general_trigger = yes
+	oe_sj_hawk_trigger = yes
+	opinion = {
+		target = scope:oe_sj_song_ruler
+		value >= -20
+	}
+}
+
+# 作用域：角色（天子的直属封臣）。议和之后金人可能索杀的名将：立过战功（变量 oe_sj_merit，打赢北伐或北伐战果大时记）
+oe_sj_demandable_general_trigger = {
+	is_alive = yes
+	is_adult = yes
+	is_imprisoned = no
+	has_variable = oe_sj_merit
+	var:oe_sj_merit >= 1
+}
+
+# 作用域：角色（金帝的封臣）。傀儡之主：主头衔是伪齐，或是扶植傀儡决议所建、带 puppet_overlord 变量的王国
+oe_sj_puppet_ruler_trigger = {
+	primary_title = {
+		OR = {
+			this = title:k_puppet_qi
+			has_variable = puppet_overlord
+		}
+	}
+}
+
+# 作用域：角色。金方主战的前线将帅；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_jin_hawk_general_trigger = {
+	oe_sj_jin_frontier_general_trigger = yes
+	oe_sj_hawk_trigger = yes
+}
+
+# 作用域：战争。班师诏已经发给这场战争现在的主帅（变量 oe_sj_recall_issued 记的是接诏的人；主帅换了人可以另发）
+oe_sj_recall_pending_trigger = {
+	has_variable = oe_sj_recall_issued
+	var:oe_sj_recall_issued = primary_attacker
+}
+
+# ---- 南北对峙期（第五批）----
+
+# 作用域：角色（金帝）。可与天子组成对峙期的一对：不是天子本人，与天子接壤
+oe_sj_standoff_pair_trigger = {
+	oe_jin_emperor_trigger = yes
+	exists = title:h_china.holder
+	NOT = { this = title:h_china.holder }
+	any_neighboring_top_liege_realm_owner = { this = title:h_china.holder }
+}
+
+# 任意作用域。两国之间的岁贡之约仍在：岁贡的全局变量在，受贡方是金帝（按所记头衔的持有者或所记王朝认）；需要 scope:oe_sj_jin_ruler
+oe_sj_treaty_in_force_trigger = {
+	has_global_variable = oe_struggle_compromise_tribute_receiver_title
+	OR = {
+		global_var:oe_struggle_compromise_tribute_receiver_title.holder ?= scope:oe_sj_jin_ruler
+		AND = {
+			has_global_variable = oe_struggle_compromise_tribute_receiver_dynasty
+			scope:oe_sj_jin_ruler = { dynasty ?= global_var:oe_struggle_compromise_tribute_receiver_dynasty }
+		}
+	}
+}
+
+# 任意作用域。两国上一次议和已满五年（毁约兴兵的条件之一；oe_sj_post_peace 由每次议和设下，宋胜式和约也算）
+oe_sj_treaty_breakable_trigger = {
+	NOT = { has_global_variable = oe_sj_post_peace }
+}
+
+# 作用域：角色（天子）。对峙期里 AI 天子可以毁约北伐：与决议 oe_sj_break_treaty_north_decision 的条件一致，另看军力。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_north_ai_trigger = {
+	is_ai = yes
+	is_available_adult = yes
+	oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+	oe_sj_at_war_trigger = no
+	NOT = { has_global_variable = oe_sj_standoff_war_cooldown }
+	oe_sj_treaty_breakable_trigger = yes
+	oe_sj_jin_any_tier_trigger = yes
+	oe_sj_song_strength_ratio_value >= oe_sj_expedition_strength_ratio_value
+	any_vassal = {
+		oe_sj_song_frontier_general_trigger = yes
+		opinion = {
+			target = scope:oe_sj_song_ruler
+			value >= -20
+		}
+	}
+}
+
+# 作用域：角色（金帝）。对峙期里 AI 金帝可以毁约南征：与决议 oe_sj_break_treaty_south_decision 的条件一致，另看军力与军费。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_south_ai_trigger = {
+	is_ai = yes
+	is_available_adult = yes
+	oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+	oe_sj_at_war_trigger = no
+	NOT = { has_global_variable = oe_sj_standoff_war_cooldown }
+	oe_sj_treaty_breakable_trigger = yes
+	oe_jurchen_invasion_any_tier_trigger = yes
+	oe_sj_jin_strength_ratio_value >= oe_sj_expedition_strength_ratio_value
+	gold >= ai_war_chest_desired_gold_value
+}
+
+# ---- 靖康的处置（设计 7.3 J5）----
+
+# 作用域：角色（金帝）。靖康仍可结算：都城仍在金方手里，占领时记下的那场战争（scope:oe_sj_jingkang_war）还没打完
+oe_sj_jingkang_valid_trigger = {
+	has_global_variable = oe_sj_active
+	NOT = { has_global_variable = oe_sj_jingkang_done }
+	oe_sj_rulers_trigger = yes
+	this = scope:oe_sj_jin_ruler
+	scope:oe_sj_song_ruler = {
+		exists = capital_county
+		capital_county.county_controller.top_liege = scope:oe_sj_jin_ruler
+	}
+	exists = scope:oe_sj_jingkang_war
+	scope:oe_sj_jingkang_war = { oe_sj_jingkang_war_trigger = yes }
+}
+
+# 作用域：角色。靖康时可立为傀儡之主的宋臣：成年男性、AI、汉地文化、没有封地，不是故君的同族；需要 scope:oe_sj_old_emperor
+oe_sj_jingkang_puppet_candidate_trigger = {
+	is_alive = yes
+	is_ai = yes
+	is_adult = yes
+	is_male = yes
+	is_landed = no
+	NOT = { has_trait = incapable }
+	NOT = { this = scope:oe_sj_old_emperor }
+	NOT = { dynasty ?= scope:oe_sj_old_emperor.dynasty }
+	culture = { has_cultural_pillar = heritage_chinese }
+}
+
+# ---- 天下大乱（设计 15.4）：没有天子时，金帝南侵的对象改为南侵各段里的独立统治者 ----
+
+# 作用域：角色。乱世里金帝南侵的对象：不属金帝一国、未与金帝交战的独立统治者；需要 scope:oe_sj_jin_ruler
+oe_sj_chaos_target_ruler_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_independent_ruler = yes
+	NOT = { this = scope:oe_sj_jin_ruler }
+	NOT = { is_at_war_with = scope:oe_sj_jin_ruler }
+}
+
+# 任意作用域。$TITLE$ 里有可作南侵对象的独立统治者治下的州；需要 scope:oe_sj_jin_ruler
+oe_sj_chaos_title_has_target_trigger = {
+	title:$TITLE$ = {
+		any_de_jure_county = {
+			exists = holder
+			holder.top_liege = { oe_sj_chaos_target_ruler_trigger = yes }
+		}
+	}
+}
+
+# 作用域：角色（金帝）。南侵四段里还有可作南侵对象的独立统治者
+oe_sj_chaos_any_target_trigger = {
+	save_temporary_scope_as = oe_sj_jin_ruler
+	OR = {
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_hebei }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_hedong }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_youji }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_daibei }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_henan }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_qingxu }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_guannei }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = d_xiasui }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_huainan }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = d_xiangdeng }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_xingyuan }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_jiangdong }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_jiangxi }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_hunan }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_shannan }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_dongchuan }
+		oe_sj_chaos_title_has_target_trigger = { TITLE = k_xichuan }
+	}
+}
+
+# 任意作用域。$TITLE$ 里有 scope:oe_sj_chaos_target 治下的州
+oe_sj_chaos_title_has_land_trigger = {
+	title:$TITLE$ = {
+		any_de_jure_county = {
+			holder ?= { target_is_same_character_or_above = scope:oe_sj_chaos_target }
+		}
+	}
+}
+
+# 任意作用域。南侵各段里有 scope:oe_sj_chaos_target 治下的州（分段同 oe_jurchen_invasion_triggers.txt）
+oe_sj_chaos_tier_1_trigger = {
+	OR = {
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_hebei }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_hedong }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_youji }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_daibei }
+	}
+}
+
+oe_sj_chaos_tier_2_trigger = {
+	OR = {
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_henan }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_qingxu }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_guannei }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = d_xiasui }
+	}
+}
+
+oe_sj_chaos_tier_3_trigger = {
+	OR = {
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_huainan }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = d_xiangdeng }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_xingyuan }
+	}
+}
+
+oe_sj_chaos_tier_4_trigger = {
+	OR = {
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_jiangdong }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_jiangxi }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_hunan }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_shannan }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_dongchuan }
+		oe_sj_chaos_title_has_land_trigger = { TITLE = k_xichuan }
+	}
+}
+
+# ---- 郭药师（设计 11 D5；需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler）----
+
+# 作用域：郭药师。可以举州归宋：还在辽一方，其最高领主正被天子联兵攻打（oe_liao_alliance_cb），战事已对辽不利或已到史实的时候（1122 年十月）
+oe_sj_guo_can_join_song_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_imprisoned = no
+	is_independent_ruler = no
+	NOT = { has_character_flag = oe_sj_guo_song_asked }
+	NOT = { has_character_flag = oe_sj_guo_jin_asked }
+	top_liege = {
+		save_temporary_scope_as = oe_sj_guo_liege
+		NOR = {
+			this = scope:oe_sj_song_ruler
+			this = scope:oe_sj_jin_ruler
+		}
+		any_character_war = {
+			using_cb = oe_liao_alliance_cb
+			is_defender = scope:oe_sj_guo_liege
+			is_attacker = scope:oe_sj_song_ruler
+			OR = {
+				attacker_war_score >= oe_sj_guo_join_song_war_score_value
+				current_date >= 1122.10.25
+			}
+		}
+	}
+}
+
+# 作用域：郭药师。事件 oe_song_jin.0300 送达与作答时重新核验：仍在原主麾下，天子仍在联兵攻打其主
+oe_sj_guo_join_song_valid_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_imprisoned = no
+	is_independent_ruler = no
+	exists = scope:oe_sj_song_ruler
+	scope:oe_sj_song_ruler = { is_alive = yes }
+	top_liege = {
+		save_temporary_scope_as = oe_sj_guo_liege
+		NOR = {
+			this = scope:oe_sj_song_ruler
+			this = scope:oe_sj_jin_ruler
+		}
+		any_character_war = {
+			using_cb = oe_liao_alliance_cb
+			is_defender = scope:oe_sj_guo_liege
+			is_attacker = scope:oe_sj_song_ruler
+		}
+	}
+}
+
+# 作用域：郭药师。可以降金：已是天子的封臣，金帝正领兵攻打天子，其辖地与金境接壤或已被金方占领
+oe_sj_guo_can_join_jin_trigger = {
+	NOT = { has_character_flag = oe_sj_guo_jin_asked }
+	oe_sj_guo_join_jin_valid_trigger = yes
+}
+
+# 作用域：郭药师。事件 oe_song_jin.0301 送达与作答时重新核验（当地战况也在内：金兵已退、辖地不再临敌则作罢）
+oe_sj_guo_join_jin_valid_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_imprisoned = no
+	exists = scope:oe_sj_song_ruler
+	exists = scope:oe_sj_jin_ruler
+	NOT = { this = scope:oe_sj_song_ruler }
+	top_liege = scope:oe_sj_song_ruler
+	scope:oe_sj_jin_ruler = {
+		is_alive = yes
+		any_character_war = {
+			primary_attacker = scope:oe_sj_jin_ruler
+			primary_defender = scope:oe_sj_song_ruler
+		}
+	}
+	any_sub_realm_county = {
+		OR = {
+			county_controller ?= { top_liege = scope:oe_sj_jin_ruler }
+			any_neighboring_county = {
+				holder ?= { top_liege = scope:oe_sj_jin_ruler }
+			}
+		}
+	}
+}
+
+# ---- 暗通金人 ----
+
+# 作用域：角色。与金人有约且未败露；$MODE$ 为 gold（每年受金帛）或 leverage（积攒在金廷的人情）
+oe_sj_jin_pact_trigger = {
+	is_alive = yes
+	has_variable = oe_sj_jin_pact
+	var:oe_sj_jin_pact = flag:$MODE$
+	NOT = { has_character_flag = oe_sj_collaborator_exposed }
+	any_secret = { secret_type = oe_secret_jin_collaborator }
+}
+
+# 作用域：金帝扣押的囚犯。天子的父母、配偶、子女；上皇另有“迎还上皇”处置，不在此列。需要 scope:oe_sj_song_ruler
+oe_sj_imperial_kin_captive_trigger = {
+	NOT = { has_trait = shanghuang }
+	OR = {
+		is_spouse_of = scope:oe_sj_song_ruler
+		is_child_of = scope:oe_sj_song_ruler
+		is_parent_of = scope:oe_sj_song_ruler
+	}
+}
+
+# 任意作用域。可以动用人情的时候：宋方两年内败给过金方，或两国和约有效。需要 scope:oe_sj_jin_ruler
+oe_sj_leverage_window_trigger = {
+	OR = {
+		has_global_variable = oe_sj_song_defeated
+		oe_sj_treaty_in_force_trigger = yes
+	}
+}
+
+# 作用域：角色。此刻可以与金人立约：已带着秘密而尚未选过的南归者，或天子的议政会成员。需要 scope:oe_sj_song_ruler
+oe_sj_can_make_pact_trigger = {
+	scope:oe_sj_jin_ruler = { oe_jin_emperor_trigger = yes }
+	top_liege = scope:oe_sj_song_ruler
+	NOT = { has_character_flag = oe_sj_collaborator_exposed }
+	NOT = { has_variable = oe_sj_jin_pact }
+	OR = {
+		any_secret = { secret_type = oe_secret_jin_collaborator }
+		AND = {
+			is_councillor_of = scope:oe_sj_song_ruler
+			is_available_adult = yes
+		}
+	}
+}
+
+# 作用域：角色。此刻可以动用 $COST$ 份人情
+oe_sj_leverage_usable_trigger = {
+	oe_sj_rulers_trigger = yes
+	# 金帝退位而故事尚未换主时，不以旧帝为对象
+	scope:oe_sj_jin_ruler = { oe_jin_emperor_trigger = yes }
+	top_liege = scope:oe_sj_song_ruler
+	oe_sj_jin_pact_trigger = { MODE = leverage }
+	oe_sj_leverage_window_trigger = yes
+	has_variable = oe_sj_jin_leverage
+	var:oe_sj_jin_leverage >= $COST$
+}
+
+# 作用域：出奔者。有世族头衔，可以举族改奉金帝，不论金国是什么政体：胡里只的定义里没有 noble_families，但说明文字称其“在农耕地以官僚体系统治”，
+# 且原版只在君主改换政体时（on_liege_government_change）才重新核对封臣的世族，改奉新主不会触发清理
+oe_sj_flee_with_family_trigger = {
+	any_held_title = { is_noble_family_title = yes }
+}
+
+# 任意作用域。金帝（AI）手里有可以赐给出奔者的县。需要 scope:oe_sj_jin_ruler
+oe_sj_flee_to_county_trigger = {
+	scope:oe_sj_jin_ruler = {
+		is_ai = yes
+		any_held_title = { oe_sj_refuge_county_trigger = yes }
+	}
+}
+
+# 作用域：头衔。金帝直领的县，都城除外
+oe_sj_refuge_county_trigger = {
+	tier = tier_county
+	is_landless_type_title = no
+	NOT = { this = scope:oe_sj_jin_ruler.capital_county }
+}
+
+# 作用域：州。在河北、河东、河南、青徐、关内的法理之内
+oe_sj_central_plains_county_trigger = {
+	OR = {
+		target_is_de_jure_liege_or_above = title:k_hebei
+		target_is_de_jure_liege_or_above = title:k_hedong
+		target_is_de_jure_liege_or_above = title:k_henan
+		target_is_de_jure_liege_or_above = title:k_qingxu
+		target_is_de_jure_liege_or_above = title:k_guannei
+	}
+}

@@ -1,0 +1,645 @@
+﻿# [OE] 南北对峙（天命局势新阶段）判定
+#   对峙态势 = 天子与一位接壤的独立帝国级君主各占华夏地区 ≥20%、合计 ≥60%
+#   进入南北对峙 = 危世、新朝征服时议和成立（南北议和、塞上局势“划界而治”），直接切换阶段，不走积分（仿原版的新朝征服）
+#   对峙维持 = 双方各占 ≥12%、合计 ≥60%
+#   重归一统 = 天子持有天下法理郡 ≥50%，且没有接壤的统治者占华夏地区 ≥12%
+# 对手存于 situation:dynastic_cycle 的 var:oe_standoff_rival，每年由 oe_standoff_update_rival_effect 更新
+
+# 作用域：角色。与天子接壤、帝国级的独立君主
+oe_standoff_rival_trigger = {
+	exists = title:h_china.holder
+	NOT = { title:h_china.holder = this }
+	is_alive = yes
+	is_landed = yes
+	is_independent_ruler = yes
+	highest_held_title_tier >= tier_empire
+	any_neighboring_top_liege_realm_owner = {
+		this = title:h_china.holder
+	}
+}
+
+# 作用域：对手。对峙态势
+oe_standoff_posture_trigger = {
+	oe_standoff_rival_trigger = yes
+	oe_standoff_region_share_value >= oe_standoff_side_share_value
+	title:h_china.holder = {
+		oe_standoff_region_share_value >= oe_standoff_side_share_value
+	}
+	oe_standoff_combined_share_value >= oe_standoff_combined_share_min_value
+	oe_standoff_balanced_trigger = yes
+}
+
+# 作用域：对手。势均力敌：任一方在华夏地区的占比都不到另一方的 oe_standoff_imbalance_ratio_value 倍
+oe_standoff_balanced_trigger = {
+	oe_standoff_region_share_value < oe_standoff_hegemon_share_scaled_value
+	oe_standoff_hegemon_share_value < oe_standoff_rival_share_scaled_value
+}
+
+# 作用域：对手。对峙维持（不满足且未重归一统时，南北对峙每年向危世推进）
+oe_standoff_sustained_trigger = {
+	oe_standoff_rival_trigger = yes
+	oe_standoff_region_share_value >= oe_standoff_hold_share_value
+	title:h_china.holder = {
+		oe_standoff_region_share_value >= oe_standoff_hold_share_value
+	}
+	oe_standoff_combined_share_value >= oe_standoff_combined_share_min_value
+	oe_standoff_balanced_trigger = yes
+}
+
+# 任意作用域。天子持有的天下法理郡不足五成（与原版 catalyst_hegemony_too_few_lands 同一判定）
+oe_standoff_hegemon_too_few_lands_trigger = {
+	exists = title:h_china.holder
+	title:h_china = {
+		any_de_jure_county = {
+			percent < catalyst_hegemony_too_few_lands_value
+			holder.top_liege ?= title:h_china.holder
+		}
+	}
+}
+
+# 任意作用域。重归一统
+oe_standoff_reunified_trigger = {
+	exists = title:h_china.holder
+	oe_standoff_hegemon_too_few_lands_trigger = no
+	title:h_china.holder = {
+		NOT = {
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_region_share_value >= oe_standoff_hold_share_value
+			}
+		}
+	}
+}
+
+# 作用域：天子。恰好只有一位接壤君主形成对峙态势（三方鼎立时不算南北，南北议和不可用）
+oe_standoff_peace_single_rival_trigger = {
+	NOT = {
+		any_neighboring_top_liege_realm_owner = {
+			count >= 2
+			oe_standoff_posture_trigger = yes
+		}
+	}
+}
+
+# 南北议和可用的天命阶段：危世、新朝征服（议和后直接进入南北对峙），或已在南北对峙（阶段不变，供战后重订和约）
+oe_standoff_peace_phase_trigger = {
+	situation:dynastic_cycle ?= {
+		OR = {
+			situation_current_phase = situation_dynastic_cycle_phase_instability
+			situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+			situation_current_phase = situation_dynastic_cycle_phase_standoff
+		}
+	}
+}
+
+# 任意作用域。天命局势处在危世或新朝征服：此时议和成立会直接进入南北对峙（oe_standoff_enter_by_treaty_effect）
+oe_standoff_enter_phase_trigger = {
+	situation:dynastic_cycle ?= {
+		OR = {
+			situation_current_phase = situation_dynastic_cycle_phase_instability
+			situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+		}
+	}
+}
+
+# 作用域：对手（事件 oe_dynastic_standoff.0011 的 root）。玩家对手作答时，南北议和是否仍可成立；需要 scope:oe_peace_emperor
+oe_standoff_peace_offer_valid_trigger = {
+	exists = scope:oe_peace_emperor
+	scope:oe_peace_emperor = {
+		has_title = title:h_china
+		is_independent_ruler = yes
+		oe_standoff_peace_single_rival_trigger = yes
+	}
+	oe_standoff_posture_trigger = yes
+	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	NOT = { oe_standoff_victory_peace_holds_trigger = yes } # 宋胜式和约仍在：没有岁贡，另行判断
+	oe_standoff_peace_phase_trigger = yes
+	oe_standoff_peace_wars_ready_trigger = yes
+	oe_sj_peace_locked_trigger = no
+}
+
+# 作用域：对手。南北议和是否同时以“划界而治”结束塞上局势：局势仍在，且对手是局内人（不限阶段）
+oe_standoff_peace_ends_struggle_trigger = {
+	exists = struggle:tartaria_struggle
+	any_character_struggle = {
+		involvement = involved
+		is_struggle_type = tartaria_struggle
+	}
+}
+
+# ---- 南北议和·交战中的门槛（需要 scope:oe_peace_emperor、scope:oe_peace_rival）----
+
+# 作用域：战争。由对手领兵、对方领兵者是天子或天子封臣的战争（1134 年开局的战争由岳飞领兵，天子本人不在其中）
+oe_standoff_peace_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = scope:oe_peace_rival
+			primary_defender = { top_liege = scope:oe_peace_emperor }
+		}
+		AND = {
+			primary_defender = scope:oe_peace_rival
+			primary_attacker = { top_liege = scope:oe_peace_emperor }
+		}
+	}
+}
+
+# 作用域：战争。两国之间的战争：一方领兵者属天子一方，另一方领兵者属对手一方（议和时一律罢兵）
+oe_standoff_peace_realm_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = { top_liege = scope:oe_peace_rival }
+			primary_defender = { top_liege = scope:oe_peace_emperor }
+		}
+		AND = {
+			primary_defender = { top_liege = scope:oe_peace_rival }
+			primary_attacker = { top_liege = scope:oe_peace_emperor }
+		}
+	}
+}
+
+# 作用域：战争。相持：已打满 3 年，对手一方仍未占明显上风（宋廷主和当道时放宽，见 oe_standoff_peace_stalemate_max_score_value）
+oe_standoff_peace_war_stalemate_trigger = {
+	war_days >= oe_standoff_peace_stalemate_days_value
+	trigger_if = {
+		limit = { primary_attacker = scope:oe_peace_rival }
+		attacker_war_score <= oe_standoff_peace_stalemate_max_score_value
+	}
+	trigger_else = {
+		defender_war_score <= oe_standoff_peace_stalemate_max_score_value
+	}
+}
+
+# 作用域：战争。大败：对手一方的战争分数已跌到门槛以下
+oe_standoff_peace_war_rout_trigger = {
+	trigger_if = {
+		limit = { primary_attacker = scope:oe_peace_rival }
+		attacker_war_score <= oe_standoff_peace_rout_score_value
+	}
+	trigger_else = {
+		defender_war_score <= oe_standoff_peace_rout_score_value
+	}
+}
+
+# 作用域：战争。惨败：对手一方的战争分数已跌到更低的门槛以下（和约改为“宋胜式”）
+oe_standoff_peace_war_crush_trigger = {
+	trigger_if = {
+		limit = { primary_attacker = scope:oe_peace_rival }
+		attacker_war_score <= oe_standoff_peace_crush_score_value
+	}
+	trigger_else = {
+		defender_war_score <= oe_standoff_peace_crush_score_value
+	}
+}
+
+# 作用域：战争。封臣边战：AI 封臣自行发动的战争（不含奉命北伐用的“收复失地”与金方南侵）。议和不必等它，也不凭它定和约的轻重；立约时一并罢兵。
+# 守方领兵者是两位君主以外的玩家时不算边战，照常等待
+oe_standoff_peace_side_war_trigger = {
+	primary_attacker = {
+		is_ai = yes
+		NOR = {
+			this = scope:oe_peace_emperor
+			this = scope:oe_peace_rival
+		}
+	}
+	NOR = {
+		using_cb = oe_recover_lost_lands_cb
+		using_cb = oe_jurchen_invasion_cb
+	}
+	primary_defender = {
+		OR = {
+			is_ai = yes
+			this = scope:oe_peace_emperor
+			this = scope:oe_peace_rival
+		}
+	}
+}
+
+# 作用域：对手。由其领兵、与天子一方的战事都已到可以议和的时候（没有交战也算，封臣边战不计）：相持（年限见 oe_standoff_peace_stalemate_days_value）或大败；另须过了两年的速战期
+oe_standoff_peace_wars_ready_trigger = {
+	NOT = {
+		any_character_war = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+			NOT = { oe_standoff_peace_war_stalemate_trigger = yes }
+			NOT = { oe_standoff_peace_war_rout_trigger = yes }
+		}
+	}
+	oe_standoff_peace_war_window_passed_trigger = yes
+}
+
+# 作用域：战争。还在速战期内、议和不该打断的战争：两国之间、开战未满两年，且有一边领兵的是天子、对手或玩家。
+# 双方 AI 封臣之间的边衅、AI 封臣自行发动的边战都不算，免得此起彼伏，议和遥遥无期
+# （曾有一局韩世忠 1139 年自行攻寿州，金帝是守方领兵者，议和因此又被推迟到 1142 年以后）
+oe_standoff_peace_fresh_war_trigger = {
+	war_days < oe_standoff_peace_min_war_days_value
+	oe_standoff_peace_realm_war_trigger = yes
+	NOT = { oe_standoff_peace_side_war_trigger = yes }
+	OR = {
+		primary_attacker = scope:oe_peace_emperor
+		primary_attacker = scope:oe_peace_rival
+		primary_defender = scope:oe_peace_emperor
+		primary_defender = scope:oe_peace_rival
+		primary_attacker = { is_ai = no }
+		primary_defender = { is_ai = no }
+	}
+}
+
+# 任意作用域。两国之间没有还在速战期内的战争
+oe_standoff_peace_war_window_passed_trigger = {
+	scope:oe_peace_rival = {
+		NOT = {
+			any_character_war = { oe_standoff_peace_fresh_war_trigger = yes }
+		}
+	}
+	scope:oe_peace_emperor = {
+		NOT = {
+			any_character_war = { oe_standoff_peace_fresh_war_trigger = yes }
+		}
+	}
+	# 玩家是封臣、两位君主都不在其中的战争
+	NOT = {
+		any_player = {
+			is_at_war = yes
+			any_character_war = { oe_standoff_peace_fresh_war_trigger = yes }
+		}
+	}
+}
+
+# 作用域：对手。正领兵与天子一方交战
+oe_standoff_peace_at_war_trigger = {
+	any_character_war = { oe_standoff_peace_war_trigger = yes }
+}
+
+# 作用域：对手。在与天子一方的战事中已大败（和约改为“隆兴式”）
+oe_standoff_peace_rival_routed_trigger = {
+	any_character_war = {
+		oe_standoff_peace_war_trigger = yes
+		NOT = { oe_standoff_peace_side_war_trigger = yes }
+		oe_standoff_peace_war_rout_trigger = yes
+	}
+}
+
+# 作用域：对手。在与天子一方的战事中已惨败（和约改为“宋胜式”）；战事已经以宋方全胜了结、两国还没有重新开战的，也算
+oe_standoff_peace_rival_crushed_trigger = {
+	OR = {
+		any_character_war = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+			oe_standoff_peace_war_crush_trigger = yes
+		}
+		oe_standoff_peace_rival_repulsed_trigger = yes
+	}
+}
+
+# 作用域：对手。宋方近年全胜（oe_sj_song_triumph，见 oe_song_jin_effects.txt），而两国眼下没有交战。
+# 战争一了结，战争分数就读不到了；不另记的话，打赢之后再议和，反倒按“绍兴式”称臣纳贡（1161 年开局曾出现）。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+oe_standoff_peace_rival_repulsed_trigger = {
+	has_global_variable = oe_sj_song_triumph
+	oe_jin_emperor_trigger = yes
+	NOT = {
+		any_character_war = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+		}
+	}
+}
+
+# 作用域：天子。此时议和即为“宋胜式”（决议的说明文字用）
+oe_standoff_peace_terms_victory_trigger = {
+	save_temporary_scope_as = oe_peace_emperor
+	any_neighboring_top_liege_realm_owner = {
+		oe_standoff_posture_trigger = yes
+		save_temporary_scope_as = oe_peace_rival
+		oe_standoff_peace_rival_crushed_trigger = yes
+	}
+}
+
+# 任意作用域。“宋胜式”和约仍在：立约时记下对手的王朝（oe_standoff_victory_peace，有效期同停战），两国重新开战即清除。
+# 这种和约没有岁贡，不能凭岁贡的全局变量判断；不另记的话，立约之后还能再议一次，改成称臣纳贡。另有别的对手与天子对峙时不算
+oe_standoff_victory_peace_holds_trigger = {
+	has_global_variable = oe_standoff_victory_peace
+	exists = title:h_china.holder
+	title:h_china.holder = {
+		any_neighboring_top_liege_realm_owner = { dynasty ?= global_var:oe_standoff_victory_peace }
+		NOT = {
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_posture_trigger = yes
+				NOT = { dynasty ?= global_var:oe_standoff_victory_peace }
+			}
+		}
+	}
+}
+
+# ---- 宋金和约边界的换地（oe_standoff_song_jin_border_effect；需要 scope:oe_peace_emperor、scope:oe_peace_rival）----
+
+# 任意作用域。天子是否让出越界的州：绍兴式一律互换；隆兴式是金人大败后立的，天子换得的州须多于让出的州，否则只收不让
+oe_standoff_border_exchange_trigger = {
+	OR = {
+		NOT = { exists = scope:oe_peace_longxing }
+		scope:oe_peace_rival.oe_standoff_border_song_side_count_value > scope:oe_peace_emperor.oe_standoff_border_jin_side_count_value
+	}
+}
+
+# 作用域：头衔。天子直领、不在让出之列的县，都城除外：可以赐给失地的玩家
+oe_standoff_border_refuge_county_trigger = {
+	tier = tier_county
+	is_landless_type_title = no
+	NOT = { this = scope:oe_peace_emperor.capital_county }
+	NOT = { oe_song_jin_border_jin_side_trigger = yes }
+}
+
+# 任意作用域。天子（AI）手里有这样的县
+oe_standoff_border_refuge_available_trigger = {
+	scope:oe_peace_emperor = {
+		is_ai = yes
+		any_held_title = { oe_standoff_border_refuge_county_trigger = yes }
+	}
+}
+
+# ---- 宋胜式和约的划界（oe_standoff_peace_border_collect_effect；需要 scope:oe_peace_side_winner、scope:oe_peace_side_loser）。作用域都是州 ----
+
+# 现属胜方
+oe_standoff_peace_border_winner_held_trigger = {
+	holder ?= { top_liege = scope:oe_peace_side_winner }
+}
+
+# 现属败方
+oe_standoff_peace_border_loser_held_trigger = {
+	holder ?= { top_liege = scope:oe_peace_side_loser }
+}
+
+# 作用域：州（败方的）。失地：宋胜式和约按战果收回的范围。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+#   天子一方进攻、对手惨败的战争：其目标之内的州
+#   对手是金帝：另加和约边界归天子一侧的州；若惨败的只有金方自己发动的战争（宋方没有战争目标），按开局北伐的京西、荆湖北、关内算
+oe_standoff_peace_border_goal_trigger = {
+	is_landless_type_title = no
+	save_temporary_scope_as = oe_pb_goal_county
+	OR = {
+		AND = {
+			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+			OR = {
+				oe_song_jin_border_song_side_trigger = yes
+				AND = {
+					scope:oe_peace_rival = {
+						NOT = {
+							any_character_war = { oe_standoff_peace_war_goal_won_trigger = yes }
+						}
+					}
+					any_this_title_or_de_jure_above = {
+						OR = {
+							this = title:k_henan
+							this = title:k_shannan
+							this = title:k_guannei
+						}
+					}
+				}
+			}
+		}
+		scope:oe_peace_rival = {
+			any_character_war = {
+				oe_standoff_peace_war_goal_won_trigger = yes
+				casus_belli = {
+					any_target_title = {
+						OR = {
+							this = scope:oe_pb_goal_county
+							is_de_jure_liege_or_above_target = scope:oe_pb_goal_county
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+# 作用域：战争。天子一方进攻、对手领兵防守而惨败的战争
+oe_standoff_peace_war_goal_won_trigger = {
+	oe_standoff_peace_war_trigger = yes
+	NOT = { oe_standoff_peace_side_war_trigger = yes }
+	primary_defender = scope:oe_peace_rival
+	oe_standoff_peace_war_crush_trigger = yes
+}
+
+# 还没按战果取到、且挨着胜方现有的州或拟划走的州
+oe_standoff_peace_border_claimable_trigger = {
+	NOT = { is_in_list = oe_pb_claimed }
+	any_neighboring_county = {
+		OR = {
+			oe_standoff_peace_border_winner_held_trigger = yes
+			is_in_list = oe_pb_held
+		}
+	}
+}
+
+# 作用域：角色。对手的宗亲，或与对手同文化的将领（只在对手与天子不是同一文化传承时算，免得两个汉地王朝相争时人人都算本族）。
+# 划界时只失地、不改投天子。没有世族头衔的玩家除外，免得失去全部头衔
+oe_standoff_border_rival_kin_trigger = {
+	NOT = { this = scope:oe_peace_rival }
+	OR = {
+		AND = {
+			exists = scope:oe_peace_rival.dynasty
+			dynasty ?= scope:oe_peace_rival.dynasty
+		}
+		AND = {
+			culture = scope:oe_peace_rival.culture
+			culture = {
+				NOT = { has_same_culture_heritage = scope:oe_peace_emperor.culture }
+			}
+		}
+	}
+	OR = {
+		is_ai = yes
+		any_held_title = { is_noble_family_title = yes }
+	}
+}
+
+# 拟划走、且没有被剔除
+oe_standoff_peace_border_kept_trigger = {
+	is_in_list = oe_pb_cur
+	NOT = { is_in_list = oe_pb_out }
+}
+
+# 被胜方占着（或按战果收回）、与胜方连成一片、且没有被剔除
+oe_standoff_peace_border_kept_occupied_trigger = {
+	is_in_list = oe_pb_held
+	NOT = { is_in_list = oe_pb_out }
+}
+
+# 作用域：战争。由 scope:oe_recall_leader（天子的封臣）领兵、对方领兵者属对手一方的战争（金牌召还）
+oe_standoff_peace_recall_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = scope:oe_recall_leader
+			primary_defender = { top_liege = scope:oe_peace_rival }
+		}
+		AND = {
+			primary_defender = scope:oe_recall_leader
+			primary_attacker = { top_liege = scope:oe_peace_rival }
+		}
+	}
+}
+
+# 作用域：战争。不许白和的战争（white_peace_possible = no），对它下 end_war = white_peace 会被引擎静默忽略
+# 名单按 1.21 原版与本 MOD 的战争类型列出，以后新增此类战争类型时一并补上
+oe_war_white_peace_impossible_trigger = {
+	OR = {
+		using_cb = oe_recover_lost_lands_cb
+		using_cb = steppe_war
+		using_cb = shatuo_unite_war
+		using_cb = mandate_war
+		using_cb = kingmaker_war
+		using_cb = revolt_independence_war
+		using_cb = undirected_great_holy_war
+		using_cb = directed_great_holy_war
+		using_cb = dismantle_holy_pretender_cb
+		using_cb = dismantle_byz_pretender_cb
+		using_cb = fp3_zanj_rebellion_war
+		using_cb = migration_cb
+		using_cb = domination_cb
+		using_cb = mpo_great_war_of_defiance_cb
+	}
+}
+
+# ---- 南北议和·迎还（需要 scope:oe_peace_emperor）----
+
+# 作用域：囚犯。天子的父母、配偶或子女（前代天子另由事件 oe_dynastic_standoff.0031 处理）
+oe_standoff_peace_captive_kin_trigger = {
+	OR = {
+		is_spouse_of = scope:oe_peace_emperor
+		father ?= scope:oe_peace_emperor
+		mother ?= scope:oe_peace_emperor
+		any_child = { this = scope:oe_peace_emperor }
+	}
+	NOT = { has_trait = shanghuang }
+}
+
+# 作用域：囚犯。与天子同王朝的前代天子（有上皇特质，如靖康之变后的徽宗、钦宗）
+oe_standoff_peace_captive_former_emperor_trigger = {
+	has_trait = shanghuang
+	exists = scope:oe_peace_emperor.dynasty
+	dynasty ?= scope:oe_peace_emperor.dynasty
+}
+
+# 作用域：对手。扣押着天子的父母或配偶（AI 天子议和的动机，仿高宗为迎还徽宗与韦太后求和）
+oe_standoff_peace_holds_emperor_kin_trigger = {
+	any_prisoner = {
+		OR = {
+			is_spouse_of = scope:oe_peace_emperor
+			any_child = { this = scope:oe_peace_emperor }
+		}
+	}
+}
+
+# ---- 北族交融 ----
+
+# 作用域：人物。南北对峙中入主华夏地区的北族对手：通古斯、蒙古、突厥、羌系文化（蒙古本族除外，元朝不加速汉化），且持有华夏地区的汉地文化郡
+oe_standoff_northern_fusion_ruler_trigger = {
+	situation:dynastic_cycle ?= {
+		situation_current_phase = situation_dynastic_cycle_phase_standoff
+		var:oe_standoff_rival ?= prev
+	}
+	culture = {
+		OR = {
+			has_cultural_pillar = heritage_tungusic
+			has_cultural_pillar = heritage_mongolic
+			has_cultural_pillar = heritage_turkic
+			has_cultural_pillar = heritage_qiangic
+		}
+		NOT = { this = culture:mongol }
+	}
+	any_realm_county = {
+		title_province = { geographical_region = world_asia_china }
+		culture = { has_cultural_pillar = heritage_chinese }
+	}
+}
+
+# [OE] 宋金和约边界（绍兴和议定、隆兴和议沿用）：京西、关内、荆湖北、淮南各州的归属，供南北议和交割领土
+# 依据后续剧本的开局版图：历史文件推到 1143.1.1（和议刚定）与 1178.10.1 剧本，两者一致。例外如下：
+#   商州：1143 年历史文件仍记在宋，按 1178 剧本和绍兴和议割商州归金
+#   隋州、郢州、申州（信阳）：历史文件里襄邓的上级一直挂在已撤销的伪齐上，按史实（1143 年由赵构、岳飞持有）归宋
+# 作用域：州。和约边界上归天子（宋）一侧
+oe_song_jin_border_song_side_trigger = {
+	OR = {
+		# 荆湖北：安州、鄂州、房州、复州、归州、汉阳、黄州、江陵、均州、朗州、醴州、蕲州、隋州、襄阳、峡州、郢州、岳州
+		this = title:c_anzhou
+		this = title:c_ezhou
+		this = title:c_fangzhou_1
+		this = title:c_fuzhou_3
+		this = title:c_guizhou
+		this = title:c_hanyang
+		this = title:c_huangzhou
+		this = title:c_jiangling
+		this = title:c_junzhou
+		this = title:c_langzhou
+		this = title:c_liyang
+		this = title:c_qizhou_1
+		this = title:c_suizhou_1
+		this = title:c_xiangyang
+		this = title:c_xiazhou_1
+		this = title:c_yingzhou_2
+		this = title:c_yuezhou_1
+		# 关内：成州、凤州、阶州、金州、岷州、兴州
+		this = title:c_chengzhou
+		this = title:c_fengzhou
+		this = title:c_jiezhou
+		this = title:c_jinzhou_1
+		this = title:c_minzhou
+		this = title:c_xingqing
+		# 京西：申州
+		this = title:c_shenzhou
+		# 淮南：濠州、和州、庐州、寿州、舒州、泰州、扬州、楚州、滁州、光州（1134 年开局寿、光二州在伪齐手里）
+		this = title:c_haozhou
+		this = title:c_liyang_2
+		this = title:c_lujiang
+		this = title:c_shouzhou
+		this = title:c_shuzhou
+		this = title:c_taizhou_1
+		this = title:c_yangzhou
+		this = title:c_chuzhou_1
+		this = title:c_chuzhou_2
+		this = title:c_guangzhou
+	}
+}
+
+# 作用域：州。和约边界上归金一侧
+oe_song_jin_border_jin_side_trigger = {
+	OR = {
+		# 荆湖北：邓州、唐州
+		this = title:c_dengzhou_1
+		this = title:c_tangzhou
+		# 关内：邠州、丹州、坊州、岐州、鄜州、环州、华州、京兆、泾州、宁州、陇州、庆州、秦州、商州、同州、渭州、萧关、延州、耀州、原州
+		this = title:c_binzhou
+		this = title:c_danzhou
+		this = title:c_fangzhou
+		this = title:c_fengxiang
+		this = title:c_fuzhou_5
+		this = title:c_huanzhou
+		this = title:c_huayin
+		this = title:c_jingzhao
+		this = title:c_jingzhou
+		this = title:c_jinzhou
+		this = title:c_longzhou_2
+		this = title:c_qingyang
+		this = title:c_qinzhou_1
+		this = title:c_shangzhou
+		this = title:c_tongzhou
+		this = title:c_weizhou_2
+		this = title:c_xiaoguan
+		this = title:c_yan_an
+		this = title:c_yaozhou
+		this = title:c_yuanzhou_2
+		# 京西：汴州、亳州、蔡州、虢州、河南、陈州、滑州、汝州、单州、陕州、宋州、许州、颍州、郑州
+		this = title:c_bianzhou
+		this = title:c_bozhou
+		this = title:c_caizhou
+		this = title:c_guozhou
+		this = title:c_henan
+		this = title:c_huaining
+		this = title:c_huazhou
+		this = title:c_ruzhou
+		this = title:c_shanzhou
+		this = title:c_shanzhou_2
+		this = title:c_songzhou
+		this = title:c_yingchuan
+		this = title:c_yingzhou
+		this = title:c_zhengzhou
+	}
+}
