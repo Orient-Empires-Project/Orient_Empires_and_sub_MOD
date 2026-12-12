@@ -225,6 +225,9 @@ oe_sj_master_monthly_effect = {
 			}
 		}
 
+		# 开战控制
+		oe_sj_refresh_war_focus_effect = yes
+
 		# 玩家是前线将帅时，给他建将帅面板
 		oe_sj_create_general_stories_effect = yes
 	}
@@ -234,6 +237,7 @@ oe_sj_master_monthly_effect = {
 			name = oe_sj_stage
 			value = 8
 		}
+		oe_sj_clear_war_focus_effect = yes
 	}
 }
 
@@ -533,6 +537,54 @@ oe_sj_copy_list_effect = {
 	}
 }
 
+# ---- 开战控制 ----
+# 战局期间，两位君主和两国的前线将帅身上挂 oe_sj_war_focus_modifier（AI 主动宣战的倾向大减）；玩家带着它对两国以外宣战时花费加倍（oe_override_zz_casus_belli_values.txt）
+
+# 作用域：角色。需要 scope:oe_sj_jin_story
+oe_sj_add_war_focus_effect = {
+	if = {
+		limit = { NOT = { has_character_modifier = oe_sj_war_focus_modifier } }
+		add_character_modifier = oe_sj_war_focus_modifier
+	}
+	save_scope_as = oe_sj_list_item
+	scope:oe_sj_jin_story = {
+		add_to_variable_list = {
+			name = oe_sj_focus_list
+			target = scope:oe_sj_list_item
+		}
+	}
+}
+
+# 作用域：金方故事。撤掉名单上所有人的开战控制
+oe_sj_clear_war_focus_effect = {
+	every_in_list = {
+		variable = oe_sj_focus_list
+		limit = {
+			is_alive = yes
+			has_character_modifier = oe_sj_war_focus_modifier
+		}
+		remove_character_modifier = oe_sj_war_focus_modifier
+	}
+	clear_variable_list = oe_sj_focus_list
+}
+
+# 作用域：金方故事（scope:oe_sj_jin_story）。每月重排开战控制的名单
+oe_sj_refresh_war_focus_effect = {
+	oe_sj_clear_war_focus_effect = yes
+	scope:oe_sj_jin_ruler = { oe_sj_add_war_focus_effect = yes }
+	scope:oe_sj_song_ruler = { oe_sj_add_war_focus_effect = yes }
+	every_in_list = {
+		variable = oe_sj_song_general_list
+		limit = { is_alive = yes }
+		oe_sj_add_war_focus_effect = yes
+	}
+	every_in_list = {
+		variable = oe_sj_jin_general_list
+		limit = { is_alive = yes }
+		oe_sj_add_war_focus_effect = yes
+	}
+}
+
 # ---- 结束 ----
 
 # 任意作用域。在天命局势历代记里记一条（按当前阶段）
@@ -588,6 +640,7 @@ oe_sj_record_history_effect = {
 
 # 作用域：金方故事（故事的 on_end）。收尾：撤掉修正、关掉宋方故事、记下怎么收场（变量 oe_sj_end_reason 由结束处先设好）
 oe_sj_cleanup_effect = {
+	oe_sj_clear_war_focus_effect = yes
 	every_player = {
 		every_owned_story = {
 			limit = {
