@@ -97,3 +97,245 @@ oe_song_jin.0010 = {
 		}
 	}
 }
+
+# ---- 靖康（第三批）----
+
+# 靖康（隐藏）：金方占了天子的都城，一天后在金帝身上结算。届时都城已不在金方手里，或那场战争（scope:oe_sj_jingkang_war）已了则作罢。由 on_county_occupied 触发（oe_song_jin_on_actions.txt）
+oe_song_jin.0100 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		oe_sj_jingkang_valid_trigger = yes
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+		scope:oe_sj_song_ruler = { save_scope_as = oe_sj_old_emperor }
+		# 金帝是玩家时由其决定怎么处置（oe_song_jin.0101，设计 7.3 J5）；AI 金帝押其君臣北去，
+		# 天子的廷臣里有合适的人选时，有一定机会在此之外另立异姓为傀儡（不会选“纵掠而还”）
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_song_jin.0101
+		}
+		else = {
+			if = {
+				limit = {
+					scope:oe_sj_old_emperor = {
+						OR = {
+							any_courtier = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+							any_councillor = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+						}
+					}
+				}
+				random = {
+					chance = oe_sj_jingkang_ai_puppet_chance_value
+					save_scope_value_as = {
+						name = oe_sj_jingkang_puppet
+						value = yes
+					}
+				}
+			}
+			oe_sj_jingkang_effect = yes
+		}
+	}
+}
+
+# 靖康：金帝（玩家）决定怎么处置（设计 7.3 J5）：押其君臣北去、另立异姓为傀儡、纵掠而还。作答时重新核验，都城已失或战争已了则作罢。
+# 需要 scope:oe_sj_old_emperor、scope:oe_sj_jingkang_war
+oe_song_jin.0101 = {
+	type = character_event
+	title = oe_song_jin.0101.t
+	desc = oe_song_jin.0101.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = personality_bold
+	}
+	right_portrait = {
+		character = scope:oe_sj_old_emperor
+		animation = shame
+	}
+
+	option = { # 押其君臣北去
+		name = oe_song_jin.0101.a
+		custom_tooltip = oe_song_jin.0101.a.tt
+		hidden_effect = {
+			if = {
+				limit = { oe_sj_jingkang_valid_trigger = yes }
+				oe_sj_save_rulers_effect = yes
+				oe_sj_jingkang_effect = yes
+			}
+		}
+	}
+
+	option = { # 另立异姓为傀儡
+		name = oe_song_jin.0101.b
+		trigger = {
+			scope:oe_sj_old_emperor = {
+				OR = {
+					any_courtier = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+					any_councillor = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+				}
+			}
+		}
+		custom_tooltip = oe_song_jin.0101.b.tt
+		hidden_effect = {
+			if = {
+				limit = { oe_sj_jingkang_valid_trigger = yes }
+				oe_sj_save_rulers_effect = yes
+				save_scope_value_as = {
+					name = oe_sj_jingkang_puppet
+					value = yes
+				}
+				oe_sj_jingkang_effect = yes
+			}
+		}
+	}
+
+	option = { # 纵掠而还
+		name = oe_song_jin.0101.c
+		custom_tooltip = oe_song_jin.0101.c.tt
+		hidden_effect = {
+			if = {
+				limit = { oe_sj_jingkang_valid_trigger = yes }
+				oe_sj_save_rulers_effect = yes
+				save_scope_value_as = {
+					name = oe_sj_jingkang_loot
+					value = yes
+				}
+				oe_sj_jingkang_effect = yes
+			}
+		}
+		stress_impact = {
+			greedy = minor_stress_impact_loss
+			ambitious = minor_stress_impact_gain
+		}
+	}
+}
+
+# 靖康：被俘的天子是玩家。宗室另立新君，玩家改为扮演新君（用户 2026-12-12 定：直接废立，不留“留在故君身上”一项）。
+# 另立在选项里执行：先交接头衔，再切换人物。需要 scope:oe_sj_new_emperor、scope:oe_sj_old_emperor（即 root）、scope:oe_sj_jin_ruler
+oe_song_jin.0102 = {
+	type = character_event
+	title = oe_song_jin.0102.t
+	desc = oe_song_jin.0102.desc
+	theme = prison
+	left_portrait = {
+		character = root
+		animation = shame
+	}
+	right_portrait = {
+		character = scope:oe_sj_new_emperor
+		animation = worry
+	}
+
+	option = {
+		name = oe_song_jin.0102.a
+		custom_tooltip = oe_song_jin.0102.a.tt
+		hidden_effect = {
+			if = {
+				limit = {
+					scope:oe_sj_new_emperor = {
+						is_alive = yes
+						is_imprisoned = no
+					}
+				}
+				# 先交接头衔，新君成了有地的君主再切换人物（原版都是先让对方可玩再 set_player_character，如 easteregg_decisions.txt）；
+				# 两步在同一次执行里完成。另立效果里发即位事件时新君还是 AI，所以在这里补发
+				oe_sj_jingkang_enthrone_effect = yes
+				if = {
+					limit = {
+						scope:oe_sj_new_emperor = { has_title = title:h_china }
+					}
+					set_player_character = scope:oe_sj_new_emperor
+					scope:oe_sj_new_emperor = { trigger_event = oe_song_jin.0103 }
+				}
+			}
+		}
+	}
+}
+
+# 靖康：被拥立的新君是玩家（设计 7.2 E7；被俘的故君是玩家时，玩家已在 oe_song_jin.0102 里换到新君身上，也会收到）。即位时定下国是：誓复中原、驻跸东南或先安人心。
+# 需要 scope:oe_sj_old_emperor、scope:oe_sj_jin_ruler
+oe_song_jin.0103 = {
+	type = character_event
+	title = oe_song_jin.0103.t
+	desc = oe_song_jin.0103.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_old_emperor
+		animation = sadness
+	}
+
+	option = { # 誓复中原
+		name = oe_song_jin.0103.a
+		custom_tooltip = oe_song_jin.0103.tt
+		custom_tooltip = oe_song_jin.0103.a.tt
+		add_prestige = minor_prestige_gain
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = 15 }
+		}
+		stress_impact = {
+			craven = medium_stress_impact_gain
+			content = minor_stress_impact_gain
+			brave = minor_stress_impact_loss
+			wrathful = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 驻跸东南，徐图后举
+		name = oe_song_jin.0103.b
+		custom_tooltip = oe_song_jin.0103.tt
+		custom_tooltip = oe_song_jin.0103.b.tt
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = -15 }
+		}
+		stress_impact = {
+			brave = minor_stress_impact_gain
+			wrathful = minor_stress_impact_gain
+			craven = minor_stress_impact_loss
+			content = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 先安人心
+		name = oe_song_jin.0103.c
+		custom_tooltip = oe_song_jin.0103.tt
+		add_legitimacy = minor_legitimacy_gain
+	}
+}
+
+# 救回被俘君臣：宋方攻占金帝都城，天子（玩家）得报。上皇在其中时显示在右侧
+oe_song_jin.0110 = {
+	type = character_event
+	title = oe_song_jin.0110.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sj_rescued_emperor }
+				desc = oe_song_jin.0110.desc.emperor
+			}
+			desc = oe_song_jin.0110.desc
+		}
+	}
+	theme = war
+	left_portrait = {
+		character = root
+		animation = happiness
+	}
+	right_portrait = {
+		character = scope:oe_sj_rescued_emperor
+		trigger = { exists = scope:oe_sj_rescued_emperor }
+		animation = sadness
+	}
+
+	option = {
+		name = oe_song_jin.0110.a
+		custom_tooltip = oe_song_jin.0110.a.tt
+	}
+}
