@@ -186,6 +186,7 @@ oe_sj_master_monthly_effect = {
 		}
 		title:h_china.holder = { save_scope_as = oe_sj_song_ruler }
 		oe_sj_update_stage_effect = yes
+		oe_sj_update_recovery_effect = yes
 
 		# 宋方故事：天子没有就建一个
 		scope:oe_sj_song_ruler = {
@@ -337,6 +338,39 @@ oe_sj_stage_to_stalemate_effect = {
 			value = 4
 		}
 	}
+}
+
+# 任意作用域。$COUNTY$ 曾落入金方之手、如今回到天子治下时，给一次推向治世的催化剂（每局一次）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_recovery_check_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sj_$NAME$_lost }
+			title:$COUNTY$.holder ?= { top_liege = scope:oe_sj_jin_ruler }
+		}
+		set_global_variable = {
+			name = oe_sj_$NAME$_lost
+			value = yes
+		}
+	}
+	else_if = {
+		limit = {
+			has_global_variable = oe_sj_$NAME$_lost
+			NOT = { has_global_variable = oe_sj_$NAME$_recovered }
+			title:$COUNTY$.holder ?= { top_liege = scope:oe_sj_song_ruler }
+		}
+		set_global_variable = {
+			name = oe_sj_$NAME$_recovered
+			value = yes
+		}
+		oe_sj_stability_catalyst_effect = { NAME = catalyst_oe_sj_recovered_$NAME$ }
+	}
+}
+
+# 任意作用域。每月查一次东京（汴州）、西京（河南府）、关中（京兆）的失而复得
+oe_sj_update_recovery_effect = {
+	oe_sj_recovery_check_effect = { NAME = dongjing COUNTY = c_bianzhou }
+	oe_sj_recovery_check_effect = { NAME = xijing COUNTY = c_henan }
+	oe_sj_recovery_check_effect = { NAME = guanzhong COUNTY = c_jingzhao }
 }
 
 # ---- 面板列表 ----
@@ -676,6 +710,106 @@ oe_sj_start_war_effect = {
 	}
 }
 
+# 任意作用域。发动一次北伐：从天子的前线将帅里挑兵力最强、对天子好感不低于 -20 的一位领兵。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler。人选是玩家时由其在事件 oe_song_jin.0010 里决定是否受命
+oe_sj_launch_expedition_effect = {
+	scope:oe_sj_song_ruler = {
+		ordered_vassal = {
+			limit = {
+				oe_sj_song_frontier_general_trigger = yes
+				opinion = {
+					target = scope:oe_sj_song_ruler
+					value >= -20
+				}
+			}
+			order_by = max_military_strength
+			save_scope_as = oe_sj_expedition_leader
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_expedition_leader }
+		scope:oe_sj_expedition_leader = {
+			if = {
+				limit = { is_ai = no }
+				trigger_event = oe_song_jin.0010
+			}
+			else = {
+				oe_sj_expedition_declare_effect = yes
+			}
+		}
+	}
+}
+
+# 作用域：角色（领兵的宋方将帅）。以“收复失地”对金帝宣战，目标为宋方本轮北伐目标；其余主战的 AI 前线将帅一同出兵。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_expedition_declare_effect = {
+	save_scope_as = oe_sj_expedition_leader
+	oe_sj_song_collect_targets_effect = { SLOT = oe_sj_expedition_target }
+	if = {
+		limit = { exists = scope:oe_sj_expedition_target_1 }
+		oe_sj_start_war_effect = { CB = oe_recover_lost_lands_cb DEFENDER = scope:oe_sj_jin_ruler SLOT = oe_sj_expedition_target }
+		random_character_war = {
+			limit = {
+				using_cb = oe_recover_lost_lands_cb
+				primary_attacker = scope:oe_sj_expedition_leader
+				primary_defender = scope:oe_sj_jin_ruler
+			}
+			save_scope_as = oe_sj_expedition_war
+		}
+		if = {
+			limit = { exists = scope:oe_sj_expedition_war }
+			scope:oe_sj_song_ruler = {
+				every_vassal = {
+					limit = {
+						is_ai = yes
+						NOT = { this = scope:oe_sj_expedition_leader }
+						oe_sj_song_frontier_general_trigger = yes
+						oe_sj_hawk_trigger = yes
+					}
+					save_scope_as = oe_sj_list_item
+					scope:oe_sj_expedition_war = {
+						if = {
+							limit = { NOT = { is_participant = scope:oe_sj_list_item } }
+							add_attacker = scope:oe_sj_list_item
+						}
+					}
+				}
+			}
+		}
+		debug_log = "OE song-jin: northern expedition declared"
+		debug_log_date = yes
+	}
+}
+
+# ---- 战后结算（on_war_won_attacker、on_war_won_defender、on_war_white_peace，见 oe_song_jin_on_actions.txt；需要 scope:attacker、scope:defender）----
+
+# 任意作用域。天命局势里有 $CATALYST$ 这一项时触发它
+oe_sj_catalyst_effect = {
+	situation:dynastic_cycle ?= {
+		if = {
+			limit = { situation_top_has_catalyst = $CATALYST$ }
+			trigger_situation_catalyst = $CATALYST$
+		}
+	}
+}
+
+# 任意作用域。推向治世的催化剂各有开疆拓土、政通人和两份，按天子的倾向触发其一（同南北对峙的重归一统）
+oe_sj_stability_catalyst_effect = {
+	situation:dynastic_cycle ?= {
+		if = {
+			limit = { hegemon_favors_expansion_trigger = yes }
+			if = {
+				limit = { situation_top_has_catalyst = $NAME$_expansion }
+				trigger_situation_catalyst = $NAME$_expansion
+			}
+		}
+		else_if = {
+			limit = { situation_top_has_catalyst = $NAME$_advancement }
+			trigger_situation_catalyst = $NAME$_advancement
+		}
+	}
+}
+
 # 任意作用域。记一场两国之间的战事；$WINNER$ = song、jin 或 none
 oe_sj_count_war_effect = {
 	if = {
@@ -698,6 +832,18 @@ oe_sj_count_war_effect = {
 oe_sj_song_victory_effect = {
 	oe_sj_count_war_effect = { WINNER = song }
 	oe_sj_stage_to_stalemate_effect = yes
+	# 减少向乱世的积分；不够减时不减，免得减成负数
+	situation:dynastic_cycle ?= {
+		if = {
+			limit = {
+				situation_top_has_catalyst = catalyst_oe_sj_victory_relief
+				situation_top_sub_region = {
+					phase_takeover_points:situation_dynastic_cycle_phase_chaos >= 150
+				}
+			}
+			trigger_situation_catalyst = catalyst_oe_sj_victory_relief
+		}
+	}
 }
 
 # 金方得胜（南侵得手，或打退一次北伐）
@@ -725,6 +871,7 @@ oe_sj_war_won_attacker_effect = {
 					scope:defender.top_liege = scope:oe_sj_jin_ruler
 				}
 				oe_sj_song_victory_effect = yes
+				oe_sj_stability_catalyst_effect = { NAME = catalyst_oe_sj_expedition_won }
 			}
 			else_if = {
 				limit = {
@@ -757,6 +904,11 @@ oe_sj_war_won_defender_effect = {
 					scope:defender.top_liege = scope:oe_sj_jin_ruler
 				}
 				oe_sj_jin_victory_effect = yes
+				# 原版的天子战败催化剂只在天子本人领兵时计；北伐由将帅领兵，这里补上
+				if = {
+					limit = { NOT = { scope:attacker = scope:oe_sj_song_ruler } }
+					oe_sj_catalyst_effect = { CATALYST = catalyst_oe_sj_expedition_lost }
+				}
 			}
 			else_if = {
 				limit = {

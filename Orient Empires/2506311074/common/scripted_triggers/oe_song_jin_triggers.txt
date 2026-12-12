@@ -226,3 +226,56 @@ oe_sj_late_stage_trigger = {
 		global_var:oe_sj_stage = 9
 	}
 }
+
+# 作用域：角色（事件 oe_song_jin.0010 的 root，受命北伐的将帅）。北伐之命是否仍可成立；需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_sj_expedition_order_valid_trigger = {
+	oe_sj_engaged_trigger = yes
+	exists = scope:oe_sj_song_ruler
+	exists = scope:oe_sj_jin_ruler
+	scope:oe_sj_jin_ruler = { is_alive = yes }
+	scope:oe_sj_song_ruler = {
+		is_alive = yes
+		has_title = title:h_china
+	}
+	oe_sj_song_frontier_general_trigger = yes
+	oe_sj_at_war_trigger = no
+	oe_sj_jin_any_tier_trigger = yes
+	trigger_if = {
+		limit = { has_global_variable = oe_sj_active }
+		scope:oe_sj_song_ruler = {
+			NOT = { has_truce = scope:oe_sj_jin_ruler }
+		}
+		oe_jurchen_invasion_standoff_trigger = no
+		# 灭辽以前不北伐；下令之后朝议转为主和当道的，也作罢
+		NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+	}
+	trigger_else = {
+		# 对峙期的毁约北伐：和约已由天子撕毁（oe_sj_break_treaty_effect），不再看停战；朝议须仍是主战当道
+		oe_jurchen_invasion_standoff_trigger = yes
+	}
+}
+
+# ---- 人物线（第四批）----
+
+# 作用域：战争。宋方将帅领兵的北伐（主攻方是天子治下的封臣，守方是金帝）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_expedition_war_trigger = {
+	using_cb = oe_recover_lost_lands_cb
+	primary_attacker = {
+		NOT = { this = scope:oe_sj_song_ruler }
+		top_liege = scope:oe_sj_song_ruler
+	}
+	primary_defender = scope:oe_sj_jin_ruler
+}
+
+# 作用域：角色（天子）。此刻可以发动北伐（与决议“命将北伐”的条件一致，不含威望花费）；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_expedition_allowed_trigger = {
+	NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+	oe_sj_jin_any_tier_trigger = yes
+	oe_sj_at_war_trigger = no
+	oe_jurchen_invasion_standoff_trigger = no
+	NOT = { has_truce = scope:oe_sj_jin_ruler }
+	any_owned_story = {
+		story_type = oe_story_song_jin_war
+		NOT = { has_variable = oe_sj_expedition_cooldown }
+	}
+}

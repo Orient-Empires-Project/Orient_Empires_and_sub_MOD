@@ -1,0 +1,231 @@
+﻿# [OE] 宋金战局里给两国君主用的决议，显示在故事面板上（宋方面板 oe_story_song_jin_war、金方面板 oe_story_jurchen_southern_invasion；
+# 南北对峙期的精简面板 oe_story_song_jin_standoff_song、oe_story_song_jin_standoff_jin 上的决议在文件末尾）
+
+# 命将北伐（天子）：由前线将帅领兵，以“收复失地”对金帝宣战，目标为面板上的本轮北伐目标。AI 天子不用这个决议，由宋方故事按概率议定
+oe_sj_northern_expedition_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
+	}
+	decision_group_type = major
+	sort_order = 91
+
+	is_shown = {
+		has_title = title:h_china
+		any_owned_story = { story_type = oe_story_song_jin_war }
+		NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_targets_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_jin_any_tier_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_truce_tt
+			oe_sj_rulers_trigger = yes
+			NOT = { has_truce = scope:oe_sj_jin_ruler }
+		}
+		# 将帅领兵的战事打完，停战只在将帅与金帝之间，所以另查间隔（同 AI 天子）
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_cooldown_tt
+			any_owned_story = {
+				story_type = oe_story_song_jin_war
+				NOT = { has_variable = oe_sj_expedition_cooldown }
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_general_tt
+			oe_sj_rulers_trigger = yes
+			any_vassal = {
+				oe_sj_song_frontier_general_trigger = yes
+				opinion = {
+					target = root
+					value >= -20
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	# 主和占优时花费加倍
+	cost = {
+		prestige = {
+			value = oe_sj_expedition_prestige_cost_value
+		}
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_northern_expedition_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					exists = scope:oe_sj_jin_ruler
+					exists = scope:oe_sj_song_ruler
+				}
+				oe_sj_launch_expedition_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 请命出征（玩家前线将帅，显示在将帅面板上）：宋将请命北伐，由本人以“收复失地”对金帝宣战；金将请命南征，由金帝以“南侵”对天子宣战。
+# 君主是 AI 时，准奏的条件直接写成决议的条件（朝中不是主和一侧占上风、君主对你的好感不低于 0）；
+# 君主是玩家时不看这两条，请命送到君主手里，由其在将帅请战事件里作答（天子 oe_song_jin.0202、金帝 oe_song_jin.0241；设计 7.5 K1）
+oe_sj_request_campaign_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
+	}
+	decision_group_type = major
+	sort_order = 91
+	cooldown = { years = 2 }
+
+	is_shown = {
+		has_global_variable = oe_sj_active
+		any_owned_story = { story_type = oe_story_song_jin_general }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_general_tt
+			oe_sj_rulers_trigger = yes
+			OR = {
+				oe_sj_song_frontier_general_trigger = yes
+				oe_sj_jin_frontier_general_trigger = yes
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_truce_tt
+			oe_sj_rulers_trigger = yes
+			trigger_if = {
+				limit = { liege ?= scope:oe_sj_song_ruler }
+				scope:oe_sj_song_ruler = {
+					NOT = { has_truce = scope:oe_sj_jin_ruler }
+				}
+			}
+			trigger_else = {
+				scope:oe_sj_jin_ruler = {
+					NOT = { has_truce = scope:oe_sj_song_ruler }
+				}
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_targets_tt
+			oe_sj_rulers_trigger = yes
+			trigger_if = {
+				limit = { liege ?= scope:oe_sj_song_ruler }
+				NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+				oe_sj_jin_any_tier_trigger = yes
+				scope:oe_sj_song_ruler = {
+					any_owned_story = {
+						story_type = oe_story_song_jin_war
+						NOT = { has_variable = oe_sj_expedition_cooldown }
+					}
+				}
+			}
+			trigger_else = {
+				oe_jurchen_invasion_liao_fallen_trigger = yes
+				oe_jurchen_invasion_any_tier_trigger = yes
+				scope:oe_sj_jin_ruler = {
+					any_owned_story = {
+						story_type = oe_story_jurchen_southern_invasion
+						NOT = { has_variable = oe_invasion_cooldown }
+					}
+				}
+			}
+		}
+		# 君主是 AI 时的准奏条件
+		trigger_if = {
+			limit = {
+				liege ?= { is_ai = yes }
+			}
+			custom_tooltip = {
+				text = oe_sj_request_campaign_decision_opinion_tt
+				liege ?= {
+					opinion = {
+						target = root
+						value >= 0
+					}
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		# 君主是玩家：请命送到其手中，由其作答
+		if = {
+			limit = {
+				liege ?= { is_ai = no }
+			}
+			custom_tooltip = oe_sj_request_campaign_decision_ask_tt
+			hidden_effect = {
+				oe_sj_save_rulers_effect = yes
+				save_scope_as = oe_sj_petitioner
+			}
+		}
+		else_if = {
+			limit = {
+				exists = title:h_china.holder
+				liege ?= title:h_china.holder
+			}
+			custom_tooltip = oe_sj_request_campaign_decision_song_effect_tt
+			hidden_effect = {
+				oe_sj_save_rulers_effect = yes
+				if = {
+					limit = {
+						exists = scope:oe_sj_jin_ruler
+						exists = scope:oe_sj_song_ruler
+					}
+					oe_sj_expedition_declare_effect = yes
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_sj_request_campaign_decision_jin_effect_tt
+			hidden_effect = {
+				liege ?= {
+					if = {
+						limit = {
+							any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+						}
+						jurchen_war_target_evaluation_and_declaration_effect = yes
+					}
+				}
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
