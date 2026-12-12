@@ -429,7 +429,7 @@ oe_standoff_northern_fusion_clear_effect = {
 
 # [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界换地，交割京西、关内、荆湖北、淮南四地的州县
 # 需要 scope:oe_peace_emperor、scope:oe_peace_rival。只交割天子一方与金一方之间越界的州，第三方的州不动。
-#   归宋的州：领主若整个辖地都要划走，就带着辖地改投天子；否则只把越界的州交给天子
+#   归宋的州：领主若整个辖地都要划走，就带着辖地改投天子；否则只把越界的州交给天子。金帝的宗亲与本族将领不改投，见 oe_standoff_border_uproot_effect
 #   归金的州：只换地、不带人（用户 2026-12-12：“只要当地角色别跑金那边去”），见 oe_standoff_song_jin_border_cede_effect
 #   隆兴式：天子换得的州须多于让出的州，否则只收不让，见 oe_standoff_border_exchange_trigger
 oe_standoff_song_jin_border_effect = {
@@ -465,6 +465,7 @@ oe_standoff_song_jin_border_effect = {
 				always = yes
 			}
 		}
+		oe_standoff_border_uproot_effect = { LIST = oe_border_to_emperor }
 		create_title_and_vassal_change = {
 			type = conquest
 			save_scope_as = oe_border_change
@@ -706,6 +707,161 @@ oe_standoff_song_jin_border_cede_effect = {
 }
 
 
+# 划归天子的州里，对手的宗亲与本族将领（oe_standoff_border_rival_kin_trigger）只失地、不带地改投：整个辖地都要划走的，
+# 先把州与公爵以上头衔收归其君，本人与廷臣回到其君朝中，州再由后面的划界交给天子；其手下的封臣先改隶其君，辖地也全在其中的非宗亲仍会随地改投。
+# 公爵以上头衔的法理内不再有州留给对手的，归天子。庄园在这些州里的世族迁到其君都城。
+# $LIST$ 是要划归天子的州。须在划界的变更（oe_border_change）建立之前调用。写法与 oe_standoff_song_jin_border_cede_effect 对应
+oe_standoff_border_uproot_effect = {
+	every_in_list = {
+		list = $LIST$
+		holder = {
+			if = {
+				limit = {
+					NOT = { is_in_list = oe_rb_uprooted }
+					oe_standoff_border_rival_kin_trigger = yes
+					# 伯爵级的世族头衔也算在辖县里，要排除
+					NOT = {
+						any_sub_realm_county = {
+							is_landless_type_title = no
+							NOT = { is_in_list = $LIST$ }
+						}
+					}
+				}
+				add_to_list = oe_rb_uprooted
+			}
+		}
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_rb_uprooted
+				always = yes
+			}
+		}
+		every_in_list = {
+			list = oe_rb_uprooted
+			add_to_list = oe_rb_locals
+			every_courtier = { add_to_list = oe_rb_locals }
+			every_held_title = {
+				limit = {
+					tier > tier_county
+					is_landless_type_title = no
+				}
+				add_to_list = oe_rb_titles
+			}
+			if = {
+				limit = {
+					NOR = {
+						liege = scope:oe_peace_rival
+						is_in_list = oe_rb_rehomed
+					}
+				}
+				add_to_list = oe_rb_rehomed
+			}
+			every_vassal = {
+				limit = {
+					highest_held_title_tier >= tier_county
+					NOT = { is_in_list = oe_rb_rehomed }
+				}
+				add_to_list = oe_rb_rehomed
+			}
+		}
+		if = {
+			limit = {
+				any_in_list = {
+					list = oe_rb_rehomed
+					always = yes
+				}
+			}
+			create_title_and_vassal_change = {
+				type = swear_fealty
+				save_scope_as = oe_rb_rehome_change
+				add_claim_on_loss = no
+			}
+			every_in_list = {
+				list = oe_rb_rehomed
+				change_liege = {
+					liege = scope:oe_peace_rival
+					change = scope:oe_rb_rehome_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_rb_rehome_change
+		}
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_rb_recall_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = $LIST$
+			limit = {
+				holder = { is_in_list = oe_rb_uprooted }
+			}
+			change_title_holder = {
+				holder = scope:oe_peace_rival
+				change = scope:oe_rb_recall_change
+				take_baronies = yes
+			}
+		}
+		every_in_list = {
+			list = oe_rb_titles
+			change_title_holder = {
+				holder = scope:oe_peace_rival
+				change = scope:oe_rb_recall_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_rb_recall_change
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = oe_rb_title_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_rb_titles
+			limit = {
+				NOT = {
+					any_de_jure_county = {
+						NOT = { is_in_list = $LIST$ }
+						holder ?= { top_liege = scope:oe_peace_rival }
+					}
+				}
+			}
+			change_title_holder = {
+				holder = scope:oe_peace_emperor
+				change = scope:oe_rb_title_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_rb_title_change
+		every_in_list = {
+			list = oe_rb_locals
+			limit = {
+				is_alive = yes
+				is_ruler = no
+				is_imprisoned = no
+				OR = {
+					NOT = { exists = liege_or_court_owner }
+					liege_or_court_owner = {
+						NOT = { top_liege = scope:oe_peace_rival }
+					}
+				}
+			}
+			save_scope_as = oe_rb_local
+			scope:oe_peace_rival = { add_courtier = scope:oe_rb_local }
+		}
+		every_in_list = {
+			list = oe_rb_uprooted
+			limit = {
+				is_alive = yes
+				any_held_title = { is_noble_family_title = yes }
+				domicile ?= {
+					domicile_location.county = { is_in_list = $LIST$ }
+				}
+			}
+			domicile = { move_domicile = scope:oe_peace_rival.capital_province }
+		}
+	}
+}
+
 # 把 $LIST$ 里的州交给 $TO$；整个辖地都在 $LIST$ 里的领主记入 $SWAP$，带辖地改投 $TO$
 oe_standoff_song_jin_border_transfer_effect = {
 	every_in_list = {
@@ -795,6 +951,7 @@ oe_standoff_peace_keep_occupied_effect = {
 				always = yes
 			}
 		}
+		oe_standoff_border_uproot_effect = { LIST = oe_pb_final }
 		create_title_and_vassal_change = {
 			type = conquest
 			save_scope_as = oe_border_change
