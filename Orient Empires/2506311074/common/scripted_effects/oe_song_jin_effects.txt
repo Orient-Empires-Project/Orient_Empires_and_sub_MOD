@@ -81,6 +81,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 #   人物变量：oe_sj_merit（战功）、oe_sj_recall_count（第几道班师诏）
 #   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）
 #   议和之后（战局结束后仍保留）：oe_sj_post_peace（议和后五年内）、oe_sj_strip_done（已收兵权）、oe_sj_wronged_general / oe_sj_wronging_emperor（被处死的名将与处死他的天子）、oe_sj_hawks_silenced_song（主战派噤声）、oe_sj_rehabilitation_done（已议过昭雪）
+#   战后立约：oe_sj_song_triumph（宋方近五年全胜：打退金方进攻记 100，北伐告捷记 50）、oe_sj_jin_triumph（金方近五年全胜）；议和、重新开战或另一方全胜时清
 #   第七批：oe_sj_jin_sued_for_peace（金帝刚求过和或两国刚议过一次，一年内不再因惨败求和）；郭药师身上的角色标记 oe_sj_guo_song_asked / oe_sj_guo_jin_asked（归宋、降金各只议一次）
 # 两个故事上的变量（面板显示用）：oe_sj_zone_gain（开战以来本方在争夺区的净得失，百分比，只写在和战之议的提示里）、oe_sj_court（本方和战之议）、oe_sj_d_*（上月各项推力）、
 #   oe_invasion_target_list、oe_sj_song_target_list、oe_sj_song_general_list、oe_sj_jin_general_list、oe_sj_dove_minister、oe_sj_war_months；
@@ -241,6 +242,7 @@ oe_sj_master_monthly_effect = {
 
 		oe_sj_auto_peace_check_effect = yes
 		oe_sj_jin_sue_for_peace_check_effect = yes
+		oe_sj_jin_victor_peace_check_effect = yes
 
 		# 南渡、被俘朝臣南归
 		oe_sj_nandu_check_effect = yes
@@ -1303,7 +1305,54 @@ oe_sj_apply_court_tier_effect = {
 	}
 }
 
-# 任意作用域（两个每月结算里紧跟 oe_sj_auto_peace_check_effect 调用）。AI 金帝在与天子一方的战事中惨败时遣使求和，议成即宋胜式和约（设计 14.4）：
+# 任意作用域（两个每月结算里紧跟 oe_sj_jin_sue_for_peace_check_effect 调用）。AI 金帝全胜（oe_sj_jin_triumph）之后遣使议和，议成即绍兴式和约；
+# 金廷主战当道时乘胜再进，不议和。只在南渡以后或对峙期里提，免得靖康之前就划界。天子是玩家则由其在 oe_jurchen_invasion.0020 里作答；AI 天子在朝中主和占优时应允。
+# 提过一次后隔一年才会再提（与金帝惨败求和共用间隔）。需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_sj_jin_victor_peace_check_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sj_jin_triumph
+			NOT = { has_global_variable = oe_sj_jin_sued_for_peace }
+			exists = scope:oe_sj_song_ruler
+			exists = scope:oe_sj_jin_ruler
+			OR = {
+				oe_sj_late_stage_trigger = yes
+				has_global_variable = oe_sj_standoff_active
+			}
+			scope:oe_sj_jin_ruler = {
+				is_ai = yes
+				save_temporary_scope_as = oe_peace_rival
+			}
+			NOT = {
+				oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+			}
+			oe_sj_at_war_trigger = no
+			oe_sj_auto_peace_valid_trigger = yes
+			scope:oe_sj_song_ruler = { oe_jurchen_peace_proposal_valid_trigger = yes }
+		}
+		set_global_variable = {
+			name = oe_sj_jin_sued_for_peace
+			value = yes
+			days = oe_sj_jin_sue_for_peace_cooldown_days_value
+		}
+		scope:oe_sj_song_ruler = { save_scope_as = oe_peace_emperor }
+		scope:oe_sj_jin_ruler = { save_scope_as = oe_peace_rival }
+		if = {
+			limit = { scope:oe_sj_song_ruler = { is_ai = no } }
+			scope:oe_sj_song_ruler = { trigger_event = oe_jurchen_invasion.0020 }
+		}
+		else_if = {
+			limit = {
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+			}
+			oe_standoff_peace_treaty_effect = yes
+			debug_log = "OE song-jin: peace dictated by a victorious Jin"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 任意作用域（两个每月结算里紧跟 oe_sj_auto_peace_check_effect 调用）。AI 金帝在与天子一方的战事中惨败（含南侵已被全数打退）时遣使求和，议成即宋胜式和约（设计 14.4）：
 # 天子是玩家则由其在 oe_jurchen_invasion.0020 里作答；AI 天子主战当道时拒绝（乘胜直进），否则应允。提过一次后隔一年才会再提。
 # 需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
 oe_sj_jin_sue_for_peace_check_effect = {
@@ -1925,6 +1974,29 @@ oe_sj_jin_victory_effect = {
 	}
 }
 
+# 任意作用域。记下 $WINNER$（song 或 jin）一方全胜，五年内议和按此立约：宋胜为“宋胜式”（战争分数按 $VALUE$ 算），金胜为“绍兴式”、由金使来议。
+# 防守方全胜时战争本身只有威望与赔款；不另记的话，打赢之后议和，条款仍按没有打过算
+oe_sj_record_triumph_effect = {
+	oe_sj_clear_triumph_effect = yes
+	set_global_variable = {
+		name = oe_sj_$WINNER$_triumph
+		value = $VALUE$
+		days = oe_sj_triumph_days_value
+	}
+}
+
+# 任意作用域。清掉双方全胜的记录（议和已成、两国重新开战、或换另一方全胜）
+oe_sj_clear_triumph_effect = {
+	if = {
+		limit = { has_global_variable = oe_sj_song_triumph }
+		remove_global_variable = oe_sj_song_triumph
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_jin_triumph }
+		remove_global_variable = oe_sj_jin_triumph
+	}
+}
+
 # 进攻方获胜
 oe_sj_war_won_attacker_effect = {
 	if = {
@@ -1946,6 +2018,20 @@ oe_sj_war_won_attacker_effect = {
 				}
 				oe_sj_song_victory_effect = yes
 				oe_sj_stability_catalyst_effect = { NAME = catalyst_oe_sj_expedition_won }
+				# 领兵的是两国君主或奉命北伐的将帅时，记下这次全胜，备议和时用（AI 封臣的边战不算）
+				if = {
+					limit = {
+						scope:defender = scope:oe_sj_jin_ruler
+						OR = {
+							scope:attacker = scope:oe_sj_song_ruler
+							AND = {
+								exists = scope:war
+								scope:war = { oe_sj_expedition_war_trigger = yes }
+							}
+						}
+					}
+					oe_sj_record_triumph_effect = { WINNER = song VALUE = 50 } # 战争目标已得地，议和时只是不称臣纳贡
+				}
 				# 将帅领兵的北伐打赢了：领兵的将帅记一次战功（封臣以别的理由打赢金方不算）
 				if = {
 					limit = {
@@ -1961,6 +2047,10 @@ oe_sj_war_won_attacker_effect = {
 					scope:defender.top_liege = scope:oe_sj_song_ruler
 				}
 				oe_sj_jin_victory_effect = yes
+				if = {
+					limit = { scope:attacker = scope:oe_sj_jin_ruler }
+					oe_sj_record_triumph_effect = { WINNER = jin VALUE = 100 }
+				}
 			}
 		}
 	}
@@ -1986,6 +2076,19 @@ oe_sj_war_won_defender_effect = {
 					scope:defender.top_liege = scope:oe_sj_jin_ruler
 				}
 				oe_sj_jin_victory_effect = yes
+				if = {
+					limit = {
+						scope:defender = scope:oe_sj_jin_ruler
+						OR = {
+							scope:attacker = scope:oe_sj_song_ruler
+							AND = {
+								exists = scope:war
+								scope:war = { oe_sj_expedition_war_trigger = yes }
+							}
+						}
+					}
+					oe_sj_record_triumph_effect = { WINNER = jin VALUE = 100 }
+				}
 				# 原版的天子战败催化剂只在天子本人领兵时计；北伐由将帅领兵，这里补上
 				if = {
 					limit = { NOT = { scope:attacker = scope:oe_sj_song_ruler } }
@@ -1998,6 +2101,10 @@ oe_sj_war_won_defender_effect = {
 					scope:defender.top_liege = scope:oe_sj_song_ruler
 				}
 				oe_sj_song_victory_effect = yes
+				if = {
+					limit = { scope:attacker = scope:oe_sj_jin_ruler }
+					oe_sj_record_triumph_effect = { WINNER = song VALUE = 100 }
+				}
 			}
 		}
 	}
@@ -3798,6 +3905,7 @@ oe_sj_standoff_monthly_effect = {
 			limit = { NOT = { has_global_variable = oe_sj_panel_opening } }
 			oe_sj_auto_peace_check_effect = yes
 			oe_sj_jin_sue_for_peace_check_effect = yes
+			oe_sj_jin_victor_peace_check_effect = yes
 		}
 	}
 }

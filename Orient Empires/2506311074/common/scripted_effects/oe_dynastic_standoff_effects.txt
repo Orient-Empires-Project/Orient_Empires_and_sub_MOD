@@ -94,12 +94,24 @@ oe_standoff_peace_treaty_effect = {
 			name = oe_peace_victory_counties
 			value = scope:oe_peace_rival.oe_standoff_peace_victory_quota_value
 		}
+		# 战事早已了结的没有占领地，只按全胜收回失地，提示另写
 		if = {
-			limit = { scope:oe_peace_victory_counties >= 1 }
-			custom_tooltip = oe_standoff_peace_victory_claim_tt
+			limit = {
+				scope:oe_peace_rival = { oe_standoff_peace_rival_repulsed_trigger = yes }
+			}
+			if = {
+				limit = { scope:oe_peace_victory_counties >= 1 }
+				custom_tooltip = oe_standoff_peace_victory_triumph_border_tt
+			}
+		}
+		else = {
+			if = {
+				limit = { scope:oe_peace_victory_counties >= 1 }
+				custom_tooltip = oe_standoff_peace_victory_claim_tt
+			}
+			custom_tooltip = oe_standoff_peace_victory_border_tt
 		}
 		# 按战果与占领划界并取直：须在罢兵之前结算，罢兵后占领即解除、战争分数也读不到了
-		custom_tooltip = oe_standoff_peace_victory_border_tt
 		hidden_effect = { oe_standoff_peace_keep_occupied_effect = yes }
 	}
 	else_if = {
@@ -343,6 +355,65 @@ oe_standoff_peace_treaty_effect = {
 	# [OE] 宋金战局：议和之后的后续（金人索杀名将、收兵权），见 oe_song_jin_effects.txt
 	hidden_effect = {
 		oe_sj_post_peace_effect = yes
+		# 已按胜负立约，全胜的记录作废
+		oe_sj_clear_triumph_effect = yes
+		# “宋胜式”没有岁贡可凭，另记和约仍在（oe_standoff_victory_peace_holds_trigger）
+		if = {
+			limit = {
+				exists = scope:oe_peace_victory
+				exists = scope:oe_peace_rival.dynasty
+			}
+			set_global_variable = {
+				name = oe_standoff_victory_peace
+				value = scope:oe_peace_rival.dynasty
+				days = oe_standoff_peace_truce_days_value
+			}
+		}
+		else_if = {
+			limit = { has_global_variable = oe_standoff_victory_peace }
+			remove_global_variable = oe_standoff_victory_peace
+		}
+	}
+}
+
+# 任意作用域。两国重新开战：作废“宋胜式”和约与此前全胜的记录。只认天子、对手或奉命北伐的将帅领兵的战争，AI 封臣的边战不算。
+# 由 oe_standoff_on_war_started 调用，需要 scope:attacker、scope:defender、scope:war
+oe_standoff_new_war_check_effect = {
+	if = {
+		limit = {
+			scope:attacker = { is_independent_ruler = yes }
+			scope:defender.top_liege = title:h_china.holder
+		}
+		scope:attacker = { save_scope_as = oe_new_war_rival }
+	}
+	else_if = {
+		limit = {
+			scope:attacker.top_liege = title:h_china.holder
+			OR = {
+				scope:attacker = title:h_china.holder
+				scope:war = { using_cb = oe_recover_lost_lands_cb }
+			}
+		}
+		scope:defender.top_liege = { save_scope_as = oe_new_war_rival }
+	}
+	if = {
+		limit = {
+			exists = scope:oe_new_war_rival
+			NOT = { scope:oe_new_war_rival = title:h_china.holder }
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_standoff_victory_peace
+				scope:oe_new_war_rival = { dynasty ?= global_var:oe_standoff_victory_peace }
+			}
+			remove_global_variable = oe_standoff_victory_peace
+		}
+		if = {
+			limit = {
+				scope:oe_new_war_rival = { oe_jin_emperor_trigger = yes }
+			}
+			oe_sj_clear_triumph_effect = yes
+		}
 	}
 }
 

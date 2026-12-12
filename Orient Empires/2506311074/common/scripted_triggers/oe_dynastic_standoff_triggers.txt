@@ -111,6 +111,7 @@ oe_standoff_peace_offer_valid_trigger = {
 	}
 	oe_standoff_posture_trigger = yes
 	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	NOT = { oe_standoff_victory_peace_holds_trigger = yes } # 宋胜式和约仍在：没有岁贡，另行判断
 	oe_standoff_peace_phase_trigger = yes
 	oe_standoff_peace_wars_ready_trigger = yes
 	oe_sj_peace_locked_trigger = no
@@ -277,12 +278,54 @@ oe_standoff_peace_rival_routed_trigger = {
 	}
 }
 
-# 作用域：对手。在与天子一方的战事中已惨败（和约改为“宋胜式”）
+# 作用域：对手。在与天子一方的战事中已惨败（和约改为“宋胜式”）；战事已经以宋方全胜了结、两国还没有重新开战的，也算
 oe_standoff_peace_rival_crushed_trigger = {
-	any_character_war = {
-		oe_standoff_peace_war_trigger = yes
-		NOT = { oe_standoff_peace_side_war_trigger = yes }
-		oe_standoff_peace_war_crush_trigger = yes
+	OR = {
+		any_character_war = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+			oe_standoff_peace_war_crush_trigger = yes
+		}
+		oe_standoff_peace_rival_repulsed_trigger = yes
+	}
+}
+
+# 作用域：对手。宋方近年全胜（oe_sj_song_triumph，见 oe_song_jin_effects.txt），而两国眼下没有交战。
+# 战争一了结，战争分数就读不到了；不另记的话，打赢之后再议和，反倒按“绍兴式”称臣纳贡（1161 年开局曾出现）。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+oe_standoff_peace_rival_repulsed_trigger = {
+	has_global_variable = oe_sj_song_triumph
+	oe_jin_emperor_trigger = yes
+	NOT = {
+		any_character_war = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+		}
+	}
+}
+
+# 作用域：天子。此时议和即为“宋胜式”（决议的说明文字用）
+oe_standoff_peace_terms_victory_trigger = {
+	save_temporary_scope_as = oe_peace_emperor
+	any_neighboring_top_liege_realm_owner = {
+		oe_standoff_posture_trigger = yes
+		save_temporary_scope_as = oe_peace_rival
+		oe_standoff_peace_rival_crushed_trigger = yes
+	}
+}
+
+# 任意作用域。“宋胜式”和约仍在：立约时记下对手的王朝（oe_standoff_victory_peace，有效期同停战），两国重新开战即清除。
+# 这种和约没有岁贡，不能凭岁贡的全局变量判断；不另记的话，立约之后还能再议一次，改成称臣纳贡。另有别的对手与天子对峙时不算
+oe_standoff_victory_peace_holds_trigger = {
+	has_global_variable = oe_standoff_victory_peace
+	exists = title:h_china.holder
+	title:h_china.holder = {
+		any_neighboring_top_liege_realm_owner = { dynasty ?= global_var:oe_standoff_victory_peace }
+		NOT = {
+			any_neighboring_top_liege_realm_owner = {
+				oe_standoff_posture_trigger = yes
+				NOT = { dynasty ?= global_var:oe_standoff_victory_peace }
+			}
+		}
 	}
 }
 
