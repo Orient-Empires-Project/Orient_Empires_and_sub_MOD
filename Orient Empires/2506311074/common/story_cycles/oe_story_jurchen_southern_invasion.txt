@@ -2,6 +2,8 @@
 # 由 oe_jurchen_invasion_on_actions.txt 在开局时及每年检查创建：1143 年前、天命局势未入南北对峙、有完颜氏皇帝时，每局一次。
 # 史实进程：
 #   灭辽（1125 年擒天祚帝）以前不南侵；其间金占有燕京一带时，触发一次燕山归属（mandate.0007，1123 年金以燕京及六州归宋）。
+#   1121 年开局的联兵伐辽（oe_liao_alliance_cb）一打赢，辽在战争目标里的土地当场易手，按 oe_jurchen_invasion_liao_fallen_trigger 已算辽亡；
+#   该理由战胜时另开两个月的窗口（全局变量 oe_sj_yanshan_window），窗口内照样触发燕山归属，其间 AI 不议南侵。
 #   辽亡后从北往南逐段南侵，各段目标见 oe_jurchen_invasion_triggers.txt。每次南侵前约三个月发边报；一场战事结束后隔两年再南侵。
 #   议和进入南北对峙即结束（1140 年兀术毁约是因 1139 年和约归还了河南、陕西，本 MOD 的议和按绍兴和议的边界交割，不再有这一层）；
 #   到 1143 年也结束（绍兴和议后不再有成规模的南侵，1161 年完颜亮南征由 1161 开局的历史战争体现）。
@@ -141,13 +143,16 @@ oe_story_jurchen_southern_invasion = {
 		}
 	}
 
-	# 燕山归属：灭辽以前，金占有幽州（燕京一带）时触发一次（史实 1122 年底金入燕京，次年以燕京及六州归宋）
+	# 燕山归属：灭辽以前，或联兵伐辽刚打赢的两个月内（oe_sj_yanshan_window），金占有幽州（燕京一带）时触发一次（史实 1122 年底金入燕京，次年以燕京及六州归宋）
 	effect_group = {
 		days = 30
 
 		trigger = {
 			NOT = { has_variable = oe_yanshan_done }
-			oe_jurchen_invasion_liao_fallen_trigger = no
+			OR = {
+				oe_jurchen_invasion_liao_fallen_trigger = no
+				has_global_variable = oe_sj_yanshan_window
+			}
 			exists = title:h_china.holder
 			story_owner = {
 				oe_jin_emperor_trigger = yes
@@ -166,6 +171,10 @@ oe_story_jurchen_southern_invasion = {
 					name = oe_yanshan_done
 					value = yes
 				}
+				if = {
+					limit = { has_global_variable = oe_sj_yanshan_window }
+					remove_global_variable = oe_sj_yanshan_window
+				}
 				story_owner = {
 					trigger_event = mandate.0007
 				}
@@ -181,6 +190,7 @@ oe_story_jurchen_southern_invasion = {
 
 		trigger = {
 			oe_jurchen_invasion_liao_fallen_trigger = yes
+			NOT = { has_global_variable = oe_sj_yanshan_window }
 			NOT = { has_variable = oe_invasion_cooldown }
 			NOT = { has_variable = oe_invasion_at_war }
 			NOT = { has_variable = oe_invasion_planned }
