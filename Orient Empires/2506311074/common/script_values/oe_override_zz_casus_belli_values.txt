@@ -1,0 +1,110 @@
+﻿# [OE] 覆盖原版 99_casus_belli_values.txt 里的两个数值，只在末尾各加一段“宋金战局·开战控制”：
+# 战局期间，带着 oe_sj_war_focus_modifier 的玩家（两位君主与两国前线将帅）对宋金两国以外宣战，威望、虔诚花费加倍（判定见 oe_sj_war_focus_surcharge_trigger）。
+# 威望花费经 common_cb_prestige_cost_multiplier 乘到 common_cb_cost_multiplier，虔诚花费直接用 common_cb_piety_cost_multiplier；
+# 两段以外照抄 1.21 原版，原版改动时要同步
+
+common_cb_cost_multiplier = {
+	value = common_cb_cost_multiplier_core
+	# Struggle Multipliers
+	if = {
+		limit = {
+			scope:attacker = {
+				OR = {
+					any_character_struggle = {
+						involvement = involved
+						is_struggle_parameter_active_variable_cb_target_secondary_county_trigger = { PARAMETER = involved_or_interloper_wars_in_struggle_region_cheaper_costs }
+					}
+					any_character_struggle = {
+						involvement = interloper
+						is_struggle_parameter_active_variable_cb_target_secondary_county_trigger = { PARAMETER = involved_or_interloper_wars_in_struggle_region_cheaper_costs }
+					}
+				}
+			}
+		}
+		multiply = {
+			value = 0.5
+			desc = CB_STRUGGLE_PHASE_DISCOUNT
+		}
+	}
+	if = {
+		limit = {
+			scope:attacker.confederation ?= { has_cohesion_level_parameter = any_member_casus_belli_cost_reduction }
+		}
+		multiply = {
+			value = 0.85
+			desc = CB_COHESION_PARAMETER_DISCOUNT
+		}
+	}
+	# [OE] 宋金战局·开战控制
+	if = {
+		limit = { oe_sj_war_focus_surcharge_trigger = yes }
+		multiply = {
+			value = 2
+			desc = CB_OE_SJ_WAR_FOCUS
+		}
+	}
+}
+
+common_cb_piety_cost_multiplier = {
+	value = common_cb_piety_cost_multiplier_core
+	# Struggle Multipliers
+	## Generic modifiers.
+	if = {
+		limit = {
+			scope:attacker = {
+				OR = {
+					any_character_struggle = {
+						involvement = involved
+						is_struggle_parameter_active_variable_cb_target_secondary_county_trigger = { PARAMETER = involved_or_interloper_wars_in_struggle_region_cheaper_piety_costs }
+					}
+					any_character_struggle = {
+						involvement = interloper
+						is_struggle_parameter_active_variable_cb_target_secondary_county_trigger = { PARAMETER = involved_or_interloper_wars_in_struggle_region_cheaper_piety_costs }
+					}
+				}
+			}
+		}
+		multiply = {
+			value = 0.5
+			desc = CB_STRUGGLE_PHASE_DISCOUNT
+		}
+	}
+	#Guelphs & Ghibellines 
+	if = {
+		limit = {
+			OR = {
+				#Dictatus Papae, Ad Interim and Agitation phases
+				AND = {
+					gg_phase_has_cheaper_opposite_party_wars_trigger = yes
+					gg_first_and_second_are_opposite_sides_trigger = { FIRST = scope:attacker SECOND = scope:defender }
+				}
+				#Guelph Advantage phase
+				AND = {
+					situation:guelph_ghibelline ?= { situation_current_phase = guelph_advantage }
+					scope:attacker = { is_ghibelline_trigger = yes }
+					scope:defender = { is_guelph_trigger = yes }
+				}
+				#Ghibelline Advantage phase
+				AND = {
+					situation:guelph_ghibelline ?= { situation_current_phase = ghibelline_advantage }
+					scope:attacker = { is_guelph_trigger = yes }
+					scope:defender = { is_ghibelline_trigger = yes }
+				}
+			}
+		}
+		multiply = {
+			value = 0.5
+			desc = CB_SITUATION_PHASE_DISCOUNT
+		}
+	}
+	# Common multiplier
+	multiply = common_cb_cost_multiplier_core
+	# [OE] 宋金战局·开战控制
+	if = {
+		limit = { oe_sj_war_focus_surcharge_trigger = yes }
+		multiply = {
+			value = 2
+			desc = CB_OE_SJ_WAR_FOCUS
+		}
+	}
+}
