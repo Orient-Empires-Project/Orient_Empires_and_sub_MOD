@@ -851,6 +851,34 @@ oe_sj_court_monthly_effect = {
 		name = oe_sj_d_strength
 		value = 0
 	}
+	if = {
+		limit = { has_global_variable = oe_sj_standoff_active }
+		if = {
+			limit = { oe_sj_treaty_in_force_trigger = yes }
+			set_variable = {
+				name = oe_sj_d_treaty
+				value = -1
+			}
+		}
+		if = {
+			limit = {
+				scope:oe_sj_$OWN$_ruler = { oe_sj_$OWN$_strength_ratio_value >= oe_sj_court_strong_ratio_value }
+			}
+			set_variable = {
+				name = oe_sj_d_strength
+				value = 2
+			}
+		}
+		else_if = {
+			limit = {
+				scope:oe_sj_$OWN$_ruler = { oe_sj_$OWN$_strength_ratio_value <= oe_sj_court_weak_ratio_value }
+			}
+			set_variable = {
+				name = oe_sj_d_strength
+				value = -2
+			}
+		}
+	}
 
 	# 久战厌战、向两议相持回归
 	set_variable = {
@@ -1138,7 +1166,50 @@ oe_sj_court_sync_effect = {
 			global_var:oe_sj_jin_ruler = { is_alive = yes }
 		}
 		global_var:oe_sj_jin_ruler = {
+			every_owned_story = {
+				limit = {
+					OR = {
+						story_type = oe_story_jurchen_southern_invasion
+						story_type = oe_story_song_jin_standoff_jin
+					}
+				}
+				set_variable = {
+					name = oe_sj_court
+					value = global_var:oe_sj_court_jin
+				}
+			}
 			oe_sj_apply_court_tier_effect = { SIDE = jin }
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_sj_court_song
+			exists = title:h_china.holder
+		}
+		title:h_china.holder = {
+			if = {
+				limit = {
+					any_owned_story = {
+						OR = {
+							story_type = oe_story_song_jin_war
+							story_type = oe_story_song_jin_standoff_song
+						}
+					}
+				}
+				every_owned_story = {
+					limit = {
+						OR = {
+							story_type = oe_story_song_jin_war
+							story_type = oe_story_song_jin_standoff_song
+						}
+					}
+					set_variable = {
+						name = oe_sj_court
+						value = global_var:oe_sj_court_song
+					}
+				}
+				oe_sj_apply_court_tier_effect = { SIDE = song }
+			}
 		}
 	}
 }
@@ -1352,6 +1423,11 @@ oe_sj_cleanup_effect = {
 			limit = { var:oe_sj_end_reason = flag:new_mandate }
 			oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_new_mandate }
 		}
+		# 以进入南北对峙收场：接着给两国建对峙期的精简面板，和战之议延续下去（第五批）
+		if = {
+			limit = { var:oe_sj_end_reason = flag:standoff }
+			oe_sj_try_open_standoff_effect = yes
+		}
 	}
 }
 
@@ -1534,6 +1610,15 @@ oe_sj_stability_catalyst_effect = {
 
 # 任意作用域。记一场两国之间的战事；$WINNER$ = song、jin 或 none
 oe_sj_count_war_effect = {
+	# 对峙期里两国刚打完一场：两年内不得再毁约兴兵。战争一结束就记下，不等对峙面板的每月结算（那里只作兜底）
+	if = {
+		limit = { has_global_variable = oe_sj_standoff_active }
+		set_global_variable = {
+			name = oe_sj_standoff_war_cooldown
+			value = yes
+			days = oe_sj_expedition_cooldown_days_value
+		}
+	}
 	if = {
 		limit = { has_global_variable = oe_sj_war_count }
 		change_global_variable = {
@@ -2663,6 +2748,11 @@ oe_sj_post_peace_effect = {
 			value = yes
 			days = oe_sj_post_peace_days_value
 		}
+		# 和约重订：此前的毁约记录作废
+		if = {
+			limit = { has_global_variable = oe_sj_treaty_broken }
+			remove_global_variable = oe_sj_treaty_broken
+		}
 		scope:oe_peace_emperor = {
 			save_scope_as = oe_sj_song_ruler
 			ordered_vassal = {
@@ -2950,6 +3040,35 @@ oe_sj_puppet_failure_effect = {
 	}
 }
 
+# ---- 南北对峙期（第五批）：和战之议延续到对峙期，两国各有一个精简面板（oe_story_song_jin_standoff.txt）----
+# 金方对峙面板 oe_story_song_jin_standoff_jin 是主控，每月结算（oe_sj_standoff_monthly_effect）；宋方对峙面板 oe_story_song_jin_standoff_song 由它建立。
+# 对峙期里的战争不重开战局：主战当道的一方可以毁约兴兵（决议 oe_sj_break_treaty_north_decision、oe_sj_break_treaty_south_decision，AI 按性格），
+# 打完可用南北议和重订和约；天命局势离开南北对峙后面板结束，按原有规则重开一轮“南北再战”
+
+# 任意作用域。天命局势在南北对峙、战局与对峙面板都不在时，给金帝建对峙面板（开局、每年、战局以议和收场时调用）
+oe_sj_try_open_standoff_effect = {
+	if = {
+		limit = {
+			oe_jurchen_invasion_standoff_trigger = yes
+			NOT = { has_global_variable = oe_sj_active }
+			NOT = { has_global_variable = oe_sj_standoff_active }
+			exists = title:h_china.holder
+		}
+		oe_jin_emperor_find_effect = yes
+		scope:oe_jin_emperor ?= {
+			if = {
+				limit = {
+					oe_sj_standoff_pair_trigger = yes
+					NOT = {
+						any_owned_story = { story_type = oe_story_song_jin_standoff_jin }
+					}
+				}
+				create_story = oe_story_song_jin_standoff_jin
+			}
+		}
+	}
+}
+
 # 任意作用域。战局不在进行、天命局势不在南北对峙时，建立或重开战局（开局、每年、对峙面板结束时调用）。
 # 首轮：有完颜氏皇帝、有天子。重开：上一轮以进入南北对峙收场，金帝仍与天子接壤
 oe_sj_try_open_round_effect = {
@@ -2984,6 +3103,281 @@ oe_sj_try_open_round_effect = {
 				}
 				create_story = oe_story_jurchen_southern_invasion
 			}
+		}
+	}
+}
+
+# 作用域：金方对峙面板（on_setup）
+oe_sj_standoff_setup_effect = {
+	set_global_variable = {
+		name = oe_sj_standoff_active
+		value = yes
+	}
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_standoff_seen } }
+		set_global_variable = {
+			name = oe_sj_standoff_seen
+			value = yes
+		}
+	}
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_court_song } }
+		set_global_variable = {
+			name = oe_sj_court_song
+			value = 0
+		}
+	}
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_court_jin } }
+		set_global_variable = {
+			name = oe_sj_court_jin
+			value = 0
+		}
+	}
+	set_global_variable = {
+		name = oe_sj_both_dovish_months
+		value = 0
+	}
+	# 记下这一轮以南北对峙收场：对峙瓦解后据此重开战局。旧存档里战局结束时没记过（旧版故事的 on_end 只写日志），在这里补上
+	set_global_variable = {
+		name = oe_sj_last_end
+		value = flag:standoff
+	}
+	# 先结算一次：建宋方面板，并按当前的和战之议给两位君主挂上修正
+	oe_sj_standoff_monthly_effect = yes
+}
+
+# 作用域：金方对峙面板（on_end）。宋方对峙面板一并结束；战局没有接着开时撤掉和战之议的修正；对峙已瓦解的，当即看能否重开战局
+oe_sj_standoff_cleanup_effect = {
+	if = {
+		limit = { has_global_variable = oe_sj_standoff_active }
+		remove_global_variable = oe_sj_standoff_active
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_standoff_war_cooldown }
+		remove_global_variable = oe_sj_standoff_war_cooldown
+	}
+	every_player = {
+		every_owned_story = {
+			limit = { story_type = oe_story_song_jin_standoff_song }
+			end_story = yes
+		}
+	}
+	title:h_china.holder ?= {
+		every_owned_story = {
+			limit = { story_type = oe_story_song_jin_standoff_song }
+			end_story = yes
+		}
+	}
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_active } }
+		story_owner = { oe_sj_clear_court_modifiers_effect = yes }
+		title:h_china.holder ?= { oe_sj_clear_court_modifiers_effect = yes }
+	}
+	oe_sj_try_open_round_effect = yes
+}
+
+# 作用域：金方对峙面板。每月结算（故事主人是金帝、天命局势仍在南北对峙时才调用）：宋方面板、前线将帅名单、两国战事的记录、和战之议
+oe_sj_standoff_monthly_effect = {
+	save_scope_as = oe_sj_jin_story
+	story_owner = { save_scope_as = oe_sj_jin_ruler }
+	set_global_variable = {
+		name = oe_sj_jin_ruler
+		value = scope:oe_sj_jin_ruler
+	}
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			NOT = { title:h_china.holder = scope:oe_sj_jin_ruler }
+		}
+		title:h_china.holder = { save_scope_as = oe_sj_song_ruler }
+		scope:oe_sj_song_ruler = {
+			if = {
+				limit = {
+					NOT = {
+						any_owned_story = { story_type = oe_story_song_jin_standoff_song }
+					}
+				}
+				create_story = oe_story_song_jin_standoff_song
+			}
+			random_owned_story = {
+				limit = { story_type = oe_story_song_jin_standoff_song }
+				save_scope_as = oe_sj_song_story
+			}
+		}
+		# 前线将帅名单只用来算和战之议（主战的前线将帅），面板上不列
+		oe_sj_refresh_general_lists_effect = yes
+		if = {
+			limit = { exists = scope:oe_sj_song_story }
+			oe_sj_copy_list_effect = { LIST = oe_sj_song_general_list }
+		}
+		# 两国之间的战事：打完后两年内不得再毁约兴兵（同战局里的间隔）
+		if = {
+			limit = { oe_sj_at_war_trigger = yes }
+			set_variable = {
+				name = oe_sj_standoff_at_war
+				value = yes
+			}
+		}
+		else_if = {
+			limit = { has_variable = oe_sj_standoff_at_war }
+			remove_variable = oe_sj_standoff_at_war
+			set_global_variable = {
+				name = oe_sj_standoff_war_cooldown
+				value = yes
+				days = oe_sj_expedition_cooldown_days_value
+			}
+		}
+		# 和战之议
+		oe_sj_court_monthly_effect = { OWN = jin RIVAL = song }
+		if = {
+			limit = { exists = scope:oe_sj_song_story }
+			scope:oe_sj_song_story = {
+				oe_sj_court_monthly_effect = { OWN = song RIVAL = jin }
+			}
+		}
+		# 和约已不在时，双方同时主和当道满一年即自动重订（和约仍在时这一步不成立）
+		oe_sj_auto_peace_check_effect = yes
+	}
+}
+
+# 任意作用域。$BREAKER$ 一方（song 或 jin，对方为 $RIVAL$）撕毁和约：岁贡与榷场停止，毁约者失威望、对方君主记恨，天命局势推向危世，记入历代记。
+# 两国之间已没有岁贡之约时无事发生。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_effect = {
+	if = {
+		limit = { oe_sj_treaty_in_force_trigger = yes }
+		oe_struggle_compromise_tribute_scopes_effect = yes
+		oe_struggle_compromise_tribute_end_effect = yes
+		scope:oe_sj_$BREAKER$_ruler = {
+			add_prestige = oe_sj_break_treaty_prestige_loss_value
+		}
+		scope:oe_sj_$RIVAL$_ruler = {
+			add_opinion = {
+				target = scope:oe_sj_$BREAKER$_ruler
+				modifier = oe_sj_treaty_breaker_opinion
+			}
+		}
+		set_global_variable = {
+			name = oe_sj_treaty_broken
+			value = flag:$BREAKER$
+		}
+		oe_sj_catalyst_effect = { CATALYST = catalyst_oe_sj_treaty_broken }
+		oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_treaty_broken_$BREAKER$ }
+		every_player = {
+			limit = {
+				NOT = { this = scope:oe_sj_$BREAKER$_ruler }
+				OR = {
+					top_liege = scope:oe_sj_jin_ruler
+					top_liege = scope:oe_sj_song_ruler
+				}
+			}
+			send_interface_message = {
+				type = event_generic_bad
+				title = oe_sj_treaty_broken_message_title
+				desc = oe_sj_treaty_broken_message_desc_$BREAKER$
+				left_icon = scope:oe_sj_$BREAKER$_ruler
+				right_icon = scope:oe_sj_$RIVAL$_ruler
+			}
+		}
+		debug_log = "OE song-jin: treaty broken"
+		debug_log_date = yes
+	}
+}
+
+# 作用域：角色（天子）。对峙期里兴兵北伐：和约仍在则先撕毁，再命前线将帅领兵（同战局里的北伐）。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_north_effect = {
+	oe_sj_break_treaty_effect = { BREAKER = song RIVAL = jin }
+	oe_sj_launch_expedition_effect = yes
+}
+
+# 作用域：角色（金帝）。对峙期里兴兵南征：和约仍在则先撕毁，再以“南侵”对天子宣战（同战局里的南侵）。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_south_effect = {
+	oe_sj_break_treaty_effect = { BREAKER = jin RIVAL = song }
+	jurchen_war_target_evaluation_and_declaration_effect = yes
+}
+
+# 作用域：宋方对峙面板（隔三到六个月）。AI 天子在主战当道时按性格决定是否毁约北伐（隆兴、开禧北伐）
+oe_sj_standoff_song_ai_effect = {
+	oe_sj_save_rulers_effect = yes
+	if = {
+		limit = {
+			exists = scope:oe_sj_jin_ruler
+			exists = scope:oe_sj_song_ruler
+			story_owner = {
+				this = scope:oe_sj_song_ruler
+				oe_sj_break_treaty_north_ai_trigger = yes
+			}
+		}
+		random = {
+			chance = 8
+			modifier = {
+				add = 8
+				story_owner = { has_trait = brave }
+			}
+			modifier = {
+				add = 8
+				story_owner = { has_trait = ambitious }
+			}
+			modifier = {
+				add = 5
+				story_owner = { has_trait = wrathful }
+			}
+			modifier = {
+				add = -8
+				story_owner = { has_trait = craven }
+			}
+			modifier = {
+				add = -5
+				story_owner = { has_trait = content }
+			}
+			modifier = {
+				add = -5
+				story_owner = { has_trait = paranoid }
+			}
+			story_owner = { oe_sj_break_treaty_north_effect = yes }
+			debug_log = "OE song-jin: AI emperor breaks the treaty and marches north"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 作用域：金方对峙面板（隔三到六个月）。AI 金帝在主战当道时按性格决定是否毁约南征（1161 年完颜亮南征）
+oe_sj_standoff_jin_ai_effect = {
+	oe_sj_save_rulers_effect = yes
+	if = {
+		limit = {
+			exists = scope:oe_sj_jin_ruler
+			exists = scope:oe_sj_song_ruler
+			story_owner = {
+				this = scope:oe_sj_jin_ruler
+				oe_sj_break_treaty_south_ai_trigger = yes
+			}
+		}
+		random = {
+			chance = 8
+			modifier = {
+				add = 10
+				story_owner = { has_trait = ambitious }
+			}
+			modifier = {
+				add = 8
+				story_owner = { ai_has_warlike_personality = yes }
+			}
+			modifier = {
+				add = 5
+				story_owner = { has_trait = wrathful }
+			}
+			modifier = {
+				add = -8
+				story_owner = { has_trait = content }
+			}
+			modifier = {
+				add = -5
+				story_owner = { has_trait = craven }
+			}
+			story_owner = { oe_sj_break_treaty_south_effect = yes }
+			debug_log = "OE song-jin: AI Jin emperor breaks the treaty and marches south"
+			debug_log_date = yes
 		}
 	}
 }

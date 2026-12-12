@@ -11,6 +11,7 @@ oe_sj_active_trigger = {
 oe_sj_engaged_trigger = {
 	OR = {
 		has_global_variable = oe_sj_active
+		has_global_variable = oe_sj_standoff_active
 	}
 }
 
@@ -549,6 +550,65 @@ oe_sj_jin_hawk_general_trigger = {
 oe_sj_recall_pending_trigger = {
 	has_variable = oe_sj_recall_issued
 	var:oe_sj_recall_issued = primary_attacker
+}
+
+# ---- 南北对峙期（第五批）----
+
+# 作用域：角色（金帝）。可与天子组成对峙期的一对：不是天子本人，与天子接壤
+oe_sj_standoff_pair_trigger = {
+	oe_jin_emperor_trigger = yes
+	exists = title:h_china.holder
+	NOT = { this = title:h_china.holder }
+	any_neighboring_top_liege_realm_owner = { this = title:h_china.holder }
+}
+
+# 任意作用域。两国之间的岁贡之约仍在：岁贡的全局变量在，受贡方是金帝（按所记头衔的持有者或所记王朝认）；需要 scope:oe_sj_jin_ruler
+oe_sj_treaty_in_force_trigger = {
+	has_global_variable = oe_struggle_compromise_tribute_receiver_title
+	OR = {
+		global_var:oe_struggle_compromise_tribute_receiver_title.holder ?= scope:oe_sj_jin_ruler
+		AND = {
+			has_global_variable = oe_struggle_compromise_tribute_receiver_dynasty
+			scope:oe_sj_jin_ruler = { dynasty ?= global_var:oe_struggle_compromise_tribute_receiver_dynasty }
+		}
+	}
+}
+
+# 任意作用域。两国上一次议和已满五年（毁约兴兵的条件之一；oe_sj_post_peace 由每次议和设下，宋胜式和约也算）
+oe_sj_treaty_breakable_trigger = {
+	NOT = { has_global_variable = oe_sj_post_peace }
+}
+
+# 作用域：角色（天子）。对峙期里 AI 天子可以毁约北伐：与决议 oe_sj_break_treaty_north_decision 的条件一致，另看军力。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_north_ai_trigger = {
+	is_ai = yes
+	is_available_adult = yes
+	oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+	oe_sj_at_war_trigger = no
+	NOT = { has_global_variable = oe_sj_standoff_war_cooldown }
+	oe_sj_treaty_breakable_trigger = yes
+	oe_sj_jin_any_tier_trigger = yes
+	oe_sj_song_strength_ratio_value >= oe_sj_expedition_strength_ratio_value
+	any_vassal = {
+		oe_sj_song_frontier_general_trigger = yes
+		opinion = {
+			target = scope:oe_sj_song_ruler
+			value >= -20
+		}
+	}
+}
+
+# 作用域：角色（金帝）。对峙期里 AI 金帝可以毁约南征：与决议 oe_sj_break_treaty_south_decision 的条件一致，另看军力与军费。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_break_treaty_south_ai_trigger = {
+	is_ai = yes
+	is_available_adult = yes
+	oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+	oe_sj_at_war_trigger = no
+	NOT = { has_global_variable = oe_sj_standoff_war_cooldown }
+	oe_sj_treaty_breakable_trigger = yes
+	oe_jurchen_invasion_any_tier_trigger = yes
+	oe_sj_jin_strength_ratio_value >= oe_sj_expedition_strength_ratio_value
+	gold >= ai_war_chest_desired_gold_value
 }
 
 # ---- 靖康的处置（设计 7.3 J5）----

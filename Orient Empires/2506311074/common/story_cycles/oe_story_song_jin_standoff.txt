@@ -1,0 +1,309 @@
+﻿# [OE] 宋金两国在南北对峙期的精简面板（设计第 13.6 节，第五批）。战局（oe_story_jurchen_southern_invasion、oe_story_song_jin_war）以议和收场后接着建立，
+# 1161、1178 年开局即在对峙中的，开局时建立（oe_jurchen_invasion_on_actions.txt）。面板上只有和约状况、和战之议与相关决议。
+#   金方对峙面板是主控，每月结算（oe_sj_standoff_monthly_effect）；宋方对峙面板由它建立。
+#   对峙期里的战争不重开战局：主战当道的一方可以毁约兴兵，打完可用南北议和重订和约。
+#   天命局势离开南北对峙后两个面板结束，按原有规则重开一轮“南北再战”（oe_sj_try_open_round_effect）
+oe_story_song_jin_standoff_jin = {
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/bow_steppe.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/tgp_camp_asia.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_song_jin_standoff_info"
+		tug_of_war_counter = {
+			variable_name = "oe_sj_court"
+			min = -100
+			max = 100
+			label = "oe_sj_court_label"
+			min_label = "oe_sj_court_min_label"
+			max_label = "oe_sj_court_max_label"
+			tooltip = "oe_sj_court_standoff_tt"
+		}
+		character = {
+			variable_name = "oe_sj_dove_minister"
+			label = "oe_sj_dove_minister_label"
+		}
+		decisions = {
+			oe_sj_break_treaty_south_decision
+			oe_jurchen_peace_proposal_decision
+			oe_sj_promote_hawks_decision
+			oe_sj_promote_doves_decision
+		}
+	}
+
+	on_setup = {
+		oe_sj_standoff_setup_effect = yes
+		debug_log = "OE song-jin: standoff panels set up"
+		debug_log_date = yes
+	}
+
+	on_end = {
+		oe_sj_standoff_cleanup_effect = yes
+		debug_log = "OE song-jin: standoff panels ended"
+		debug_log_date = yes
+	}
+
+	# 金帝死后先交给其主继承人，继承人不是金帝时由下面的月度检查改认；没有继承人时直接按王朝找
+	on_owner_death = {
+		if = {
+			limit = { exists = story_owner.primary_heir }
+			set_global_variable = {
+				name = oe_sj_jin_ruler
+				value = story_owner.primary_heir
+			}
+			make_story_owner = story_owner.primary_heir
+		}
+		else = {
+			oe_jin_emperor_find_effect = yes
+			if = {
+				limit = { exists = scope:oe_jin_emperor }
+				set_global_variable = {
+					name = oe_sj_jin_ruler
+					value = scope:oe_jin_emperor
+				}
+				make_story_owner = scope:oe_jin_emperor
+			}
+			else = {
+				end_story = yes
+			}
+		}
+	}
+
+	# 每月：对峙已瓦解、天下已无天子、金帝取得天命则结束；主人不再是金帝则改认
+	effect_group = {
+		days = 30
+
+		first_valid = {
+			triggered_effect = {
+				trigger = {
+					OR = {
+						oe_jurchen_invasion_standoff_trigger = no
+						NOT = { exists = title:h_china.holder }
+						story_owner = { this = title:h_china.holder }
+					}
+				}
+				effect = {
+					end_story = yes
+				}
+			}
+			triggered_effect = {
+				trigger = {
+					story_owner = { oe_jin_emperor_trigger = no }
+				}
+				effect = {
+					oe_jin_emperor_find_effect = yes
+					if = {
+						limit = {
+							exists = scope:oe_jin_emperor
+							scope:oe_jin_emperor = {
+								oe_jin_emperor_trigger = yes
+								NOT = {
+									any_owned_story = { story_type = oe_story_song_jin_standoff_jin }
+								}
+							}
+						}
+						story_owner = { oe_sj_clear_court_modifiers_effect = yes }
+						set_global_variable = {
+							name = oe_sj_jin_ruler
+							value = scope:oe_jin_emperor
+						}
+						make_story_owner = scope:oe_jin_emperor
+					}
+					else = {
+						end_story = yes
+					}
+				}
+			}
+		}
+	}
+
+	# 每月结算：宋方面板、和战之议（oe_sj_standoff_monthly_effect）
+	effect_group = {
+		days = 30
+
+		trigger = {
+			oe_jurchen_invasion_standoff_trigger = yes
+			exists = title:h_china.holder
+			story_owner = {
+				oe_jin_emperor_trigger = yes
+				NOT = { this = title:h_china.holder }
+			}
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_standoff_monthly_effect = yes
+			}
+		}
+	}
+
+	# AI 金帝：主战当道时隔三到六个月议一次毁约南征（玩家金帝用决议）
+	effect_group = {
+		days = { 90 180 }
+
+		trigger = {
+			has_global_variable = oe_sj_standoff_active
+			oe_jurchen_invasion_standoff_trigger = yes
+			story_owner = { is_ai = yes }
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_standoff_jin_ai_effect = yes
+			}
+		}
+	}
+}
+
+oe_story_song_jin_standoff_song = {
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/story_icon_palace_politics.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/tgp_asia_throne_room.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_song_jin_standoff_info"
+		tug_of_war_counter = {
+			variable_name = "oe_sj_court"
+			min = -100
+			max = 100
+			label = "oe_sj_court_label"
+			min_label = "oe_sj_court_min_label"
+			max_label = "oe_sj_court_max_label"
+			tooltip = "oe_sj_court_standoff_tt"
+		}
+		character = {
+			variable_name = "oe_sj_dove_minister"
+			label = "oe_sj_dove_minister_label"
+		}
+		decisions = {
+			oe_sj_break_treaty_north_decision
+			oe_sj_recall_decision
+			oe_standoff_peace_treaty_decision
+			oe_sj_promote_hawks_decision
+			oe_sj_promote_doves_decision
+		}
+	}
+
+	on_setup = {
+		debug_log = "OE song-jin: song standoff panel set up"
+		debug_log_date = yes
+	}
+
+	# 战局接着开时修正留给战局的每月结算，否则撤掉
+	on_end = {
+		if = {
+			limit = { NOT = { has_global_variable = oe_sj_active } }
+			story_owner = { oe_sj_clear_court_modifiers_effect = yes }
+		}
+	}
+
+	# 天子死后交给其主继承人；继承人不是新天子时由下面的月度检查改认
+	on_owner_death = {
+		if = {
+			limit = { exists = story_owner.primary_heir }
+			make_story_owner = story_owner.primary_heir
+		}
+		else = {
+			end_story = yes
+		}
+	}
+
+	# 每月：对峙面板已撤则结束；主人不再是天子则改认
+	effect_group = {
+		days = 30
+
+		first_valid = {
+			triggered_effect = {
+				trigger = {
+					NOT = { has_global_variable = oe_sj_standoff_active }
+				}
+				effect = {
+					end_story = yes
+				}
+			}
+			triggered_effect = {
+				trigger = {
+					exists = title:h_china.holder
+					story_owner = {
+						NOT = { this = title:h_china.holder }
+					}
+				}
+				effect = {
+					story_owner = { oe_sj_clear_court_modifiers_effect = yes }
+					if = {
+						limit = {
+							title:h_china.holder = {
+								NOT = {
+									any_owned_story = { story_type = oe_story_song_jin_standoff_song }
+								}
+							}
+						}
+						make_story_owner = title:h_china.holder
+					}
+					else = {
+						end_story = yes
+					}
+				}
+			}
+		}
+	}
+
+	# AI 天子：主战当道时隔三到六个月议一次毁约北伐（玩家天子用决议）
+	effect_group = {
+		days = { 90 180 }
+
+		trigger = {
+			has_global_variable = oe_sj_standoff_active
+			oe_jurchen_invasion_standoff_trigger = yes
+			story_owner = { is_ai = yes }
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_standoff_song_ai_effect = yes
+			}
+		}
+	}
+
+	# 天子是玩家时：隔半年左右看一次有没有人进言（对峙期里两国交兵、战况不利时，主和权臣照样进言；oe_sj_song_pulse_effect）
+	effect_group = {
+		days = { 150 210 }
+
+		trigger = {
+			has_global_variable = oe_sj_standoff_active
+			story_owner = { is_ai = no }
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_song_pulse_effect = yes
+			}
+		}
+	}
+
+	# 每月：将帅领兵的北伐战果已大时，议一次是否召还（oe_sj_merit_check_effect）
+	effect_group = {
+		days = 30
+
+		trigger = {
+			has_global_variable = oe_sj_standoff_active
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_merit_check_effect = yes
+			}
+		}
+	}
+}
