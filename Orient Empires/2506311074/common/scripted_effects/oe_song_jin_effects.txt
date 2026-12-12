@@ -240,6 +240,9 @@ oe_sj_master_monthly_effect = {
 
 		# 玩家是前线将帅时，给他建将帅面板
 		oe_sj_create_general_stories_effect = yes
+
+		# 南渡、被俘朝臣南归
+		oe_sj_nandu_check_effect = yes
 	}
 	else = {
 		# 乱世：没有天子。战局不结束，阶段记为天下大乱，开战控制解除；面板上的南侵目标改列乱世里的南侵对象（设计 15.4）
@@ -1732,6 +1735,12 @@ oe_sj_jingkang_effect = {
 		name = oe_sj_jingkang_year
 		value = current_year
 	}
+	# 南渡立国的期限；被俘朝臣南归也要等这两年过去
+	set_global_variable = {
+		name = oe_sj_jingkang_recent
+		value = yes
+		days = oe_sj_nandu_deadline_days_value
+	}
 	scope:oe_sj_song_ruler = {
 		save_scope_as = oe_sj_old_emperor
 		capital_county ?= { save_scope_as = oe_sj_fallen_capital }
@@ -2085,6 +2094,126 @@ oe_sj_rescue_captives_effect = {
 	oe_sj_court_change_effect = { SIDE = song VALUE = 10 }
 	debug_log = "OE song-jin: captives rescued from the Jin capital"
 	debug_log_date = yes
+}
+
+# ---- 南渡与还都（第三批）----
+
+# 任意作用域。每月结算里查一次南渡：条件具备（oe_sj_nandu_ready_trigger）时，AI 天子把都城迁到江南；都城已在江南的（玩家自己迁的也算）直接记为已南渡。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_nandu_check_effect = {
+	scope:oe_sj_song_ruler = {
+		if = {
+			limit = {
+				oe_sj_nandu_ready_trigger = yes
+				OR = {
+					oe_sj_capital_in_jiangnan_trigger = yes
+					AND = {
+						is_ai = yes
+						oe_sj_has_southern_capital_candidate_trigger = yes
+					}
+				}
+			}
+			oe_sj_move_capital_south_effect = yes
+		}
+	}
+}
+
+# 作用域：角色（天子）。把都城迁到江南并记为已南渡；靖康后两年内完成的算“南渡立国”，减少向乱世的积分
+oe_sj_move_capital_south_effect = {
+	save_scope_as = oe_sj_moving_emperor
+	if = {
+		limit = { oe_sj_capital_in_jiangnan_trigger = no }
+		# 优先本人直辖的州，没有才从封臣手中收一州
+		if = {
+			limit = {
+				any_held_title = { oe_sj_jiangnan_county_trigger = yes }
+			}
+			ordered_held_title = {
+				limit = { oe_sj_jiangnan_county_trigger = yes }
+				order_by = oe_sj_southern_capital_score_value
+				save_scope_as = oe_sj_new_capital
+			}
+		}
+		else = {
+			ordered_sub_realm_county = {
+				limit = { oe_sj_southern_capital_takeable_trigger = yes }
+				order_by = oe_sj_southern_capital_score_value
+				save_scope_as = oe_sj_new_capital
+			}
+		}
+		if = {
+			limit = { exists = scope:oe_sj_new_capital }
+			oe_sj_take_capital_effect = { COUNTY = scope:oe_sj_new_capital }
+		}
+	}
+	if = {
+		limit = { oe_sj_capital_in_jiangnan_trigger = yes }
+		set_global_variable = {
+			name = oe_sj_nandu_done
+			value = yes
+		}
+		# 南渡立国：减少向乱世的积分；不够减时不减，免得减成负数（同 oe_sj_song_victory_effect）
+		if = {
+			limit = { has_global_variable = oe_sj_jingkang_recent }
+			situation:dynastic_cycle ?= {
+				if = {
+					limit = {
+						situation_top_has_catalyst = catalyst_oe_sj_nandu_relief
+						situation_top_sub_region = {
+							phase_takeover_points:situation_dynastic_cycle_phase_chaos >= 300
+						}
+					}
+					trigger_situation_catalyst = catalyst_oe_sj_nandu_relief
+				}
+			}
+		}
+		oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_nandu }
+		debug_log = "OE song-jin: capital moved south (nandu)"
+		debug_log_date = yes
+	}
+}
+
+# 作用域：角色（天子，即 scope:oe_sj_moving_emperor）。定都 $COUNTY$；不是本人持有的先从封臣手中收来（脚本直接改持有者，不算暴政）
+oe_sj_take_capital_effect = {
+	if = {
+		limit = {
+			NOT = { $COUNTY$.holder ?= scope:oe_sj_moving_emperor }
+		}
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_sj_capital_change
+			add_claim_on_loss = no
+		}
+		$COUNTY$ = {
+			change_title_holder = {
+				holder = scope:oe_sj_moving_emperor
+				change = scope:oe_sj_capital_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sj_capital_change
+	}
+	if = {
+		limit = { $COUNTY$.holder ?= scope:oe_sj_moving_emperor }
+		set_capital_county = $COUNTY$
+	}
+}
+
+# 作用域：角色（天子）。还都东京（汴州）：推向治世，每局一次
+oe_sj_return_dongjing_effect = {
+	save_scope_as = oe_sj_moving_emperor
+	oe_sj_take_capital_effect = { COUNTY = title:c_bianzhou }
+	if = {
+		limit = { capital_county ?= title:c_bianzhou }
+		set_global_variable = {
+			name = oe_sj_returned_dongjing
+			value = yes
+		}
+		oe_sj_stability_catalyst_effect = { NAME = catalyst_oe_sj_return_dongjing }
+		oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_return_dongjing }
+		oe_sj_court_change_effect = { SIDE = song VALUE = 10 }
+		debug_log = "OE song-jin: capital returned to Dongjing"
+		debug_log_date = yes
+	}
 }
 
 # 任意作用域。战局不在进行、天命局势不在南北对峙时，建立或重开战局（开局、每年、对峙面板结束时调用）。
