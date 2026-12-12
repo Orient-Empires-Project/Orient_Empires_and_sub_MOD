@@ -60,7 +60,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 
 # ====== 宋金战局（共用战局、面板、和战之议、北伐）======
 # 金方故事 oe_story_jurchen_southern_invasion 是主控：每月结算一次（oe_sj_master_monthly_effect），宋方故事 oe_story_song_jin_war 只负责面板显示与 AI 北伐；
-# 玩家是前线将帅时另有将帅面板 oe_story_song_jin_general。
+# 玩家是前线将帅时另有将帅面板 oe_story_song_jin_general；是其他朝臣（对峙期里含将帅）时另有朝议面板 oe_story_song_jin_court。
 # 全局变量：
 #   oe_sj_active             战局进行中（金方故事建立时设，结束时清）
 #   oe_sj_jin_ruler          战局里的金帝（金方故事的主人，每月更新）；天子即 title:h_china.holder
@@ -274,6 +274,8 @@ oe_sj_refresh_panels_effect = {
 
 		# 玩家是前线将帅时，给他建将帅面板
 		oe_sj_create_general_stories_effect = yes
+		# 玩家是朝臣时，给他建朝议面板
+		oe_sj_create_court_stories_effect = yes
 	}
 	else = {
 		# 乱世：没有天子。战局不结束，阶段记为天下大乱，开战控制解除；面板上的南侵目标改列乱世里的南侵对象（设计 15.4）
@@ -880,6 +882,26 @@ oe_sj_court_monthly_effect = {
 		}
 	}
 
+	# 朝臣上疏：玩家朝臣、将帅用决议“上疏主战”“上疏主和”后的一年里，每月按变量 oe_sj_petition 推动
+	set_variable = {
+		name = oe_sj_d_petition
+		value = 0
+	}
+	every_player = {
+		limit = {
+			has_variable = oe_sj_petition
+			top_liege = scope:oe_sj_$OWN$_ruler
+			NOT = { this = scope:oe_sj_$OWN$_ruler }
+		}
+		save_scope_as = oe_sj_petition_author
+		prev = {
+			change_variable = {
+				name = oe_sj_d_petition
+				add = scope:oe_sj_petition_author.oe_sj_petition_monthly_value
+			}
+		}
+	}
+
 	# 对峙期才有的两项（战局进行中恒为 0；对峙面板上没有争夺区占比，上面那一项恒为 0）：
 	# 和约仍在时两国都偏向主和；军力远胜对方推向主战，远逊于对方推向主和
 	set_variable = {
@@ -968,6 +990,10 @@ oe_sj_court_monthly_effect = {
 	change_variable = {
 		name = oe_sj_d_total
 		add = var:oe_sj_d_movement
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_petition
 	}
 	change_variable = {
 		name = oe_sj_d_total
@@ -1883,12 +1909,14 @@ oe_sj_war_white_peace_effect = {
 oe_sj_general_story_refresh_effect = {
 	save_scope_as = oe_sj_general_story
 	story_owner = {
-		liege ?= {
+		top_liege ?= {
 			random_owned_story = {
 				limit = {
 					OR = {
 						story_type = oe_story_song_jin_war
 						story_type = oe_story_jurchen_southern_invasion
+						story_type = oe_story_song_jin_standoff_song
+						story_type = oe_story_song_jin_standoff_jin
 					}
 				}
 				save_scope_as = oe_sj_liege_story
@@ -1901,12 +1929,28 @@ oe_sj_general_story_refresh_effect = {
 			NOT = { exists = scope:oe_sj_liege_story }
 			exists = scope:oe_sj_jin_story
 			exists = scope:oe_sj_jin_ruler
-			story_owner = { liege ?= scope:oe_sj_jin_ruler }
+			story_owner = { top_liege = scope:oe_sj_jin_ruler }
 		}
 		scope:oe_sj_jin_story = { save_scope_as = oe_sj_liege_story }
 	}
 	if = {
 		limit = { exists = scope:oe_sj_liege_story }
+		# 和战之议的提示要列出各项推力，一并抄来
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_share }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_war }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_zone }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_captive }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_dove }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_hawk }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_ruler }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_movement }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_petition }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_treasury }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_treaty }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_strength }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_weary }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_revert }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_total }
 		if = {
 			limit = { scope:oe_sj_liege_story = { has_variable = oe_sj_court } }
 			set_variable = {
@@ -1940,8 +1984,123 @@ oe_sj_create_general_stories_effect = {
 				oe_sj_jin_frontier_general_trigger = yes
 			}
 		}
+		# 对峙期里建的朝议面板让位给将帅面板
+		every_owned_story = {
+			limit = { story_type = oe_story_song_jin_court }
+			end_story = yes
+		}
 		create_story = oe_story_song_jin_general
 	}
+}
+
+# 作用域：将帅面板或朝议面板。从本方君主的面板（scope:oe_sj_liege_story）抄一个变量
+oe_sj_copy_panel_variable_effect = {
+	if = {
+		limit = { scope:oe_sj_liege_story = { has_variable = $NAME$ } }
+		set_variable = {
+			name = $NAME$
+			value = scope:oe_sj_liege_story.var:$NAME$
+		}
+	}
+}
+
+# 任意作用域。玩家是两国的朝臣（oe_sj_courtier_trigger）而还没有朝议面板时建立；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler。
+# 战局与对峙期都建，由金方面板建立时和每月结算时调用
+oe_sj_create_court_stories_effect = {
+	every_player = {
+		limit = {
+			NOT = {
+				any_owned_story = { story_type = oe_story_song_jin_court }
+			}
+			oe_sj_courtier_trigger = yes
+		}
+		# 已不是前线将帅的，将帅面板让位给朝议面板
+		every_owned_story = {
+			limit = { story_type = oe_story_song_jin_general }
+			end_story = yes
+		}
+		create_story = oe_story_song_jin_court
+	}
+}
+
+# 作用域：角色（玩家朝臣或前线将帅）。上疏：$KIND$ 为 war 或 peace，$DIRECTION$ 相应为 1 或 -1；$HAWKS$、$DOVES$ 为主战将帅、主和之臣对上疏者的好感修正
+oe_sj_petition_effect = {
+	save_scope_as = oe_sj_petition_author
+	set_variable = {
+		name = oe_sj_petition
+		value = $DIRECTION$
+		years = 1
+	}
+	if = {
+		limit = { top_liege ?= title:h_china.holder }
+		oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_petition_$KIND$_push_value }
+		every_owned_story = {
+			limit = {
+				OR = {
+					story_type = oe_story_song_jin_general
+					story_type = oe_story_song_jin_court
+				}
+			}
+			set_variable = {
+				name = oe_sj_court
+				value = global_var:oe_sj_court_song
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			exists = global_var:oe_sj_jin_ruler
+			top_liege ?= global_var:oe_sj_jin_ruler
+		}
+		oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_petition_$KIND$_push_value }
+		every_owned_story = {
+			limit = {
+				OR = {
+					story_type = oe_story_song_jin_general
+					story_type = oe_story_song_jin_court
+				}
+			}
+			set_variable = {
+				name = oe_sj_court
+				value = global_var:oe_sj_court_jin
+			}
+		}
+	}
+	oe_sj_save_rulers_effect = yes
+	if = {
+		limit = {
+			exists = scope:oe_sj_jin_ruler
+			exists = scope:oe_sj_song_ruler
+		}
+		top_liege = {
+			every_vassal = {
+				limit = {
+					NOT = { this = scope:oe_sj_petition_author }
+					OR = {
+						oe_sj_song_frontier_general_trigger = yes
+						oe_sj_jin_frontier_general_trigger = yes
+					}
+					oe_sj_hawk_trigger = yes
+				}
+				add_opinion = {
+					target = scope:oe_sj_petition_author
+					modifier = $HAWKS$
+				}
+			}
+			every_councillor = {
+				limit = {
+					NOT = { this = scope:oe_sj_petition_author }
+					oe_sj_dove_minister_trigger = yes
+				}
+				add_opinion = {
+					target = scope:oe_sj_petition_author
+					modifier = $DOVES$
+				}
+			}
+		}
+	}
+	debug_log = "OE song-jin: player petition on war or peace"
+	debug_log_date = yes
 }
 
 # ---- 靖康（第三批）----
@@ -3388,6 +3547,8 @@ oe_sj_standoff_monthly_effect = {
 				oe_sj_court_monthly_effect = { OWN = song RIVAL = jin }
 			}
 		}
+		# 玩家是朝臣（对峙期里含前线将帅）时，给他建朝议面板
+		oe_sj_create_court_stories_effect = yes
 		# 和约已不在时，双方同时主和当道满一年即自动重订（和约仍在时这一步不成立）
 		if = {
 			limit = { NOT = { has_global_variable = oe_sj_panel_opening } }

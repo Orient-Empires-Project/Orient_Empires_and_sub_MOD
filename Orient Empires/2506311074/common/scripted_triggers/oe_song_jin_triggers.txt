@@ -289,6 +289,55 @@ oe_sj_peace_locked_trigger = {
 	oe_sj_peace_court_applies_trigger = yes
 }
 
+# 作用域：角色。能参议和战、又不是前线将帅的人（“宋金朝议”面板 oe_story_song_jin_court 的主人）：
+# 宋金两国治下的议政会成员、公爵以上的封臣、强力封臣、君主近亲。战局进行中的前线将帅另有将帅面板，不在此列；对峙期没有将帅面板，将帅也归这里。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_courtier_trigger = {
+	is_alive = yes
+	is_imprisoned = no
+	OR = {
+		oe_sj_courtier_of_trigger = { OWN = song }
+		oe_sj_courtier_of_trigger = { OWN = jin }
+	}
+	NAND = {
+		has_global_variable = oe_sj_active
+		OR = {
+			oe_sj_song_frontier_general_trigger = yes
+			oe_sj_jin_frontier_general_trigger = yes
+		}
+	}
+}
+
+# 作用域：角色。此刻可以上疏：朝臣（见上）或两国的前线将帅；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_petitioner_trigger = {
+	OR = {
+		oe_sj_courtier_trigger = yes
+		oe_sj_song_frontier_general_trigger = yes
+		oe_sj_jin_frontier_general_trigger = yes
+	}
+}
+
+oe_sj_courtier_of_trigger = {
+	top_liege = scope:oe_sj_$OWN$_ruler
+	NOT = { this = scope:oe_sj_$OWN$_ruler }
+	save_temporary_scope_as = oe_sj_courtier_check
+	OR = {
+		is_councillor_of = scope:oe_sj_$OWN$_ruler
+		highest_held_title_tier >= tier_duchy
+		is_powerful_vassal_of = scope:oe_sj_$OWN$_ruler
+		# 君主近亲只算潜在继承人：头衔的第一继承人，或继承序列里的近亲
+		is_primary_heir_of = scope:oe_sj_$OWN$_ruler
+		AND = {
+			is_close_family_of = scope:oe_sj_$OWN$_ruler
+			scope:oe_sj_$OWN$_ruler.primary_title = {
+				any_title_heir = { this = scope:oe_sj_courtier_check }
+			}
+		}
+		# 天命局势里的派系首领，不论爵位
+		is_any_movement_leader = yes
+	}
+}
+
 # 任意作用域。两国可以议和（和战之议双方同时主和当道满一年时的自动议和、金帝惨败求和用）；不看相持的年限，但开战未满两年的不算
 oe_sj_auto_peace_valid_trigger = {
 	scope:oe_sj_song_ruler = {
