@@ -37,6 +37,7 @@ oe_story_song_jin_war = {
 			label = "oe_sj_enemy_generals_label"
 		}
 		decisions = {
+			oe_sj_northern_expedition_decision
 			oe_standoff_peace_treaty_decision
 		}
 	}
@@ -124,6 +125,82 @@ oe_story_song_jin_war = {
 				}
 				effect = {
 					remove_variable = oe_sj_expedition_at_war
+					set_variable = {
+						name = oe_sj_expedition_cooldown
+						value = yes
+						days = oe_sj_expedition_cooldown_days_value
+					}
+				}
+			}
+		}
+	}
+
+	# AI 北伐：辽亡后，与金方无战事、无停战、不在冷却、有前线将帅、军力不太悬殊、朝中不是主和当道时，每三到六个月议一次
+	effect_group = {
+		days = { 90 180 }
+
+		trigger = {
+			oe_sj_rulers_trigger = yes
+			story_owner = {
+				this = scope:oe_sj_song_ruler
+				is_ai = yes
+				NOT = { has_truce = scope:oe_sj_jin_ruler }
+				oe_sj_song_strength_ratio_value >= oe_sj_expedition_strength_ratio_value
+				any_vassal = {
+					oe_sj_song_frontier_general_trigger = yes
+					opinion = {
+						target = scope:oe_sj_song_ruler
+						value >= -20
+					}
+				}
+			}
+			NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+			NOT = { has_variable = oe_sj_expedition_cooldown }
+			NOT = { has_variable = oe_sj_expedition_at_war }
+			oe_sj_at_war_trigger = no
+			oe_sj_jin_any_tier_trigger = yes
+			oe_jurchen_invasion_standoff_trigger = no
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				random = {
+					chance = 20
+					modifier = {
+						add = 15
+						story_owner = { has_trait = brave }
+					}
+					modifier = {
+						add = 15
+						story_owner = { has_trait = ambitious }
+					}
+					modifier = {
+						add = 10
+						story_owner = { has_trait = wrathful }
+					}
+					modifier = {
+						add = -15
+						story_owner = { has_trait = craven }
+					}
+					modifier = {
+						add = -10
+						story_owner = { has_trait = content }
+					}
+					modifier = {
+						add = -10
+						story_owner = { has_trait = paranoid }
+					}
+					oe_sj_save_rulers_effect = yes
+					if = {
+						limit = {
+							exists = scope:oe_sj_jin_ruler
+							exists = scope:oe_sj_song_ruler
+						}
+						oe_sj_launch_expedition_effect = yes
+						debug_log = "OE song-jin: AI emperor orders a northern expedition"
+						debug_log_date = yes
+					}
 				}
 			}
 		}
