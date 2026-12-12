@@ -57,3 +57,831 @@ oe_war_allied_attackers_take_occupied_effect = {
 		}
 	}
 }
+
+# ====== 宋金战局（共用战局、面板、和战之议、北伐）======
+# 金方故事 oe_story_jurchen_southern_invasion 是主控：每月结算一次（oe_sj_master_monthly_effect），宋方故事 oe_story_song_jin_war 只负责面板显示与 AI 北伐；
+# 玩家是前线将帅时另有将帅面板 oe_story_song_jin_general。
+# 全局变量：
+#   oe_sj_active             战局进行中（金方故事建立时设，结束时清）
+#   oe_sj_jin_ruler          战局里的金帝（金方故事的主人，每月更新）；天子即 title:h_china.holder
+#   oe_sj_stage              阶段：1 联兵伐辽、2 靖康、3 南渡、4 相持、8 天下大乱（乱世，没有天子）、9 南北再战
+#   oe_sj_round              第几轮（首轮 1）
+#   oe_sj_start_year、oe_sj_war_count、oe_sj_song_wins、oe_sj_jin_wins   本轮起始年份与战事统计（进入南北对峙的通知里总结）
+#   oe_sj_last_end           上一轮怎么收场：flag:standoff、jin_mandate、song_restored、jin_fallen、song_fallen、new_mandate（天下大乱之后有人取得天命）
+#   oe_sj_standoff_seen      出现过南北对峙（此后重开的轮次算“南北再战”）
+#   oe_sj_court_song、oe_sj_court_jin    两国的和战之议（-100 主和 ～ +100 主战）
+#   oe_sj_both_dovish_months             双方同时主和当道已满几个月
+#   一次性标记：oe_sj_jingkang_done、oe_sj_nandu_done、oe_sj_dongjing_lost / _recovered、oe_sj_xijing_lost / _recovered、oe_sj_guanzhong_lost / _recovered
+#   oe_sj_yanshan_window     联兵伐辽战胜后的燕山归属窗口
+#   靖康与南渡：oe_sj_jingkang_year（靖康之年）、oe_sj_jingkang_recent（靖康后两年内，南渡立国的期限）、oe_sj_returnee_window（靖康后四年内）、oe_sj_returned_dongjing（已还都东京）、oe_sj_returnee_done（已议过纵俘南归）
+#   人物标记：oe_sj_jingkang_captive（靖康被俘）、oe_sj_returnee（被纵南归）、oe_sj_collaborator_exposed（暗通金人已被揭发）、oe_sj_expedition_general（参与过北伐的将帅）、oe_sj_event_busy（玩家近期已有战局事件）
+#   人物变量：oe_sj_merit（战功）、oe_sj_recall_count（第几道班师诏）
+#   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）
+#   议和之后（战局结束后仍保留）：oe_sj_post_peace（议和后五年内）、oe_sj_strip_done（已收兵权）、oe_sj_wronged_general / oe_sj_wronging_emperor（被处死的名将与处死他的天子）、oe_sj_hawks_silenced_song（主战派噤声）、oe_sj_rehabilitation_done（已议过昭雪）
+#   第七批：oe_sj_jin_sued_for_peace（金帝刚求过和或两国刚议过一次，一年内不再因惨败求和）；郭药师身上的角色标记 oe_sj_guo_song_asked / oe_sj_guo_jin_asked（归宋、降金各只议一次）
+# 两个故事上的变量（面板显示用）：oe_sj_share（本方在争夺区所占百分比）、oe_sj_court（本方和战之议）、oe_sj_d_*（上月各项推力）、
+#   oe_invasion_target_list、oe_sj_song_target_list、oe_sj_song_general_list、oe_sj_jin_general_list、oe_sj_dove_minister、oe_sj_war_months；
+#   oe_sj_d_movement（天命局势里两派的实力对比，只对天子一方）；对峙面板上另有 oe_sj_d_treaty、oe_sj_d_strength（对峙期才有的两项推力），金方对峙面板上有 oe_sj_standoff_at_war
+
+# 任意作用域。存下 scope:oe_sj_jin_ruler（金帝）与 scope:oe_sj_song_ruler（天子）；有人不在时对应的作用域不存，调用处要先查 exists
+oe_sj_save_rulers_effect = {
+	if = {
+		limit = {
+			exists = global_var:oe_sj_jin_ruler
+			global_var:oe_sj_jin_ruler = { is_alive = yes }
+		}
+		global_var:oe_sj_jin_ruler = { save_scope_as = oe_sj_jin_ruler }
+	}
+	if = {
+		limit = { exists = title:h_china.holder }
+		title:h_china.holder = { save_scope_as = oe_sj_song_ruler }
+	}
+}
+
+# 作用域：金方故事。战局开始（故事的 on_setup；旧存档里故事已在而没有 oe_sj_active 时由每月结算补调）
+oe_sj_setup_effect = {
+	set_global_variable = {
+		name = oe_sj_active
+		value = yes
+	}
+	story_owner = { save_scope_as = oe_sj_jin_ruler }
+	set_global_variable = {
+		name = oe_sj_jin_ruler
+		value = scope:oe_sj_jin_ruler
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_round }
+		change_global_variable = {
+			name = oe_sj_round
+			add = 1
+		}
+	}
+	else = {
+		set_global_variable = {
+			name = oe_sj_round
+			value = 1
+		}
+	}
+	# 阶段留给每月结算按局面重新判定
+	if = {
+		limit = { has_global_variable = oe_sj_stage }
+		remove_global_variable = oe_sj_stage
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_last_end }
+		remove_global_variable = oe_sj_last_end
+	}
+	set_global_variable = {
+		name = oe_sj_start_year
+		value = current_year
+	}
+	set_global_variable = {
+		name = oe_sj_war_count
+		value = 0
+	}
+	set_global_variable = {
+		name = oe_sj_song_wins
+		value = 0
+	}
+	set_global_variable = {
+		name = oe_sj_jin_wins
+		value = 0
+	}
+	set_global_variable = {
+		name = oe_sj_both_dovish_months
+		value = 0
+	}
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_court_song } }
+		set_global_variable = {
+			name = oe_sj_court_song
+			value = 0
+		}
+	}
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_court_jin } }
+		set_global_variable = {
+			name = oe_sj_court_jin
+			value = 0
+		}
+	}
+}
+
+# 作用域：金方故事。每月结算（故事主人是金帝时才调用）
+oe_sj_master_monthly_effect = {
+	save_scope_as = oe_sj_jin_story
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_active } }
+		oe_sj_setup_effect = yes
+	}
+	story_owner = { save_scope_as = oe_sj_jin_ruler }
+	set_global_variable = {
+		name = oe_sj_jin_ruler
+		value = scope:oe_sj_jin_ruler
+	}
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			NOT = { title:h_china.holder = scope:oe_sj_jin_ruler }
+		}
+		title:h_china.holder = { save_scope_as = oe_sj_song_ruler }
+		oe_sj_update_stage_effect = yes
+
+		# 宋方故事：天子没有就建一个
+		scope:oe_sj_song_ruler = {
+			if = {
+				limit = {
+					NOT = {
+						any_owned_story = { story_type = oe_story_song_jin_war }
+					}
+				}
+				create_story = oe_story_song_jin_war
+			}
+			random_owned_story = {
+				limit = { story_type = oe_story_song_jin_war }
+				save_scope_as = oe_sj_song_story
+			}
+		}
+
+		# 面板列表在金方故事上算一次，再抄给宋方故事（本轮南侵目标 oe_invasion_target_list 由金方故事另一个每月效果组刷新）
+		oe_sj_refresh_song_target_list_effect = yes
+		oe_sj_refresh_general_lists_effect = yes
+		set_variable = {
+			name = oe_sj_share
+			value = oe_sj_zone_jin_share_value
+		}
+		if = {
+			limit = { exists = scope:oe_sj_song_story }
+			oe_sj_copy_list_effect = { LIST = oe_invasion_target_list }
+			oe_sj_copy_list_effect = { LIST = oe_sj_song_target_list }
+			oe_sj_copy_list_effect = { LIST = oe_sj_song_general_list }
+			oe_sj_copy_list_effect = { LIST = oe_sj_jin_general_list }
+			scope:oe_sj_song_story = {
+				set_variable = {
+					name = oe_sj_share
+					value = oe_sj_zone_song_share_value
+				}
+			}
+		}
+
+		# 玩家是前线将帅时，给他建将帅面板
+		oe_sj_create_general_stories_effect = yes
+	}
+	else = {
+		# 乱世：没有天子。战局不结束，阶段记为天下大乱，开战控制解除；面板上的南侵目标改列乱世里的南侵对象（设计 15.4）
+		set_global_variable = {
+			name = oe_sj_stage
+			value = 8
+		}
+	}
+}
+
+# 任意作用域。按局面推进阶段；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler。
+# 南渡转相持（宋打赢一场，或金一次南侵无功而返）在战后结算里推进，见 oe_sj_stage_to_stalemate_effect
+oe_sj_update_stage_effect = {
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_stage } }
+		if = {
+			limit = {
+				OR = {
+					has_global_variable = oe_sj_standoff_seen
+					AND = {
+						has_global_variable = oe_sj_round
+						global_var:oe_sj_round > 1
+					}
+				}
+			}
+			set_global_variable = {
+				name = oe_sj_stage
+				value = 9
+			}
+		}
+		else_if = {
+			limit = { oe_jurchen_invasion_liao_fallen_trigger = no }
+			set_global_variable = {
+				name = oe_sj_stage
+				value = 1
+			}
+		}
+		else_if = {
+			limit = { oe_jurchen_invasion_tier_1_trigger = yes }
+			set_global_variable = {
+				name = oe_sj_stage
+				value = 2
+			}
+		}
+		else = {
+			# 开局（或旧存档接入）时河北河东已失：靖康、南渡都算发生过，一次性节点不再触发
+			set_global_variable = {
+				name = oe_sj_jingkang_done
+				value = yes
+			}
+			set_global_variable = {
+				name = oe_sj_nandu_done
+				value = yes
+			}
+			if = {
+				limit = {
+					scope:oe_sj_jin_ruler = {
+						any_character_war = {
+							oe_sj_realm_war_trigger = yes
+							primary_attacker = { top_liege = scope:oe_sj_song_ruler }
+						}
+					}
+				}
+				set_global_variable = {
+					name = oe_sj_stage
+					value = 4
+				}
+			}
+			else = {
+				set_global_variable = {
+					name = oe_sj_stage
+					value = 3
+				}
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			oe_sj_stage_trigger = { STAGE = 1 }
+			oe_jurchen_invasion_liao_fallen_trigger = yes
+		}
+		set_global_variable = {
+			name = oe_sj_stage
+			value = 2
+		}
+	}
+	else_if = {
+		limit = {
+			oe_sj_stage_trigger = { STAGE = 2 }
+			OR = {
+				oe_jurchen_invasion_tier_1_trigger = no
+				has_global_variable = oe_sj_jingkang_done
+				has_global_variable = oe_sj_nandu_done
+			}
+		}
+		set_global_variable = {
+			name = oe_sj_stage
+			value = 3
+		}
+	}
+}
+
+# 任意作用域。南渡转入相持
+oe_sj_stage_to_stalemate_effect = {
+	if = {
+		limit = { oe_sj_stage_trigger = { STAGE = 3 } }
+		set_global_variable = {
+			name = oe_sj_stage
+			value = 4
+		}
+	}
+}
+
+# ---- 面板列表 ----
+
+# 金帝治下有 $TITLE$ 里的州时，把 $TITLE$ 存进下一个空位 scope:$SLOT$_1～_6；需要 scope:oe_sj_jin_ruler
+oe_sj_song_add_target_effect = {
+	if = {
+		limit = { oe_sj_title_has_jin_land_trigger = { TITLE = $TITLE$ } }
+		if = {
+			limit = { NOT = { exists = scope:$SLOT$_1 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_1 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_2 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_2 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_3 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_3 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_4 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_4 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_5 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_5 }
+		}
+		else_if = {
+			limit = { NOT = { exists = scope:$SLOT$_6 } }
+			title:$TITLE$ = { save_scope_as = $SLOT$_6 }
+		}
+	}
+}
+
+# 选出宋方本轮北伐的目标：从南往北找金方仍有领地的第一段，依次存为 scope:$SLOT$_1、_2……（只取金方有领地的头衔）。
+# 同一次执行里同一个 $SLOT$ 只能用一次（已存的空位不会清掉）
+oe_sj_song_collect_targets_effect = {
+	if = {
+		limit = { oe_sj_jin_tier_4_trigger = yes }
+		oe_sj_song_add_target_effect = { TITLE = k_jiangdong SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_jiangxi SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_hunan SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_shannan SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_dongchuan SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_xichuan SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_sj_jin_tier_3_trigger = yes }
+		oe_sj_song_add_target_effect = { TITLE = k_huainan SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = d_xiangdeng SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_xingyuan SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_sj_jin_tier_2_trigger = yes }
+		oe_sj_song_add_target_effect = { TITLE = k_henan SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_qingxu SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_guannei SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = d_xiasui SLOT = $SLOT$ }
+	}
+	else_if = {
+		limit = { oe_sj_jin_tier_1_trigger = yes }
+		oe_sj_song_add_target_effect = { TITLE = k_hebei SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_hedong SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_youji SLOT = $SLOT$ }
+		oe_sj_song_add_target_effect = { TITLE = k_daibei SLOT = $SLOT$ }
+	}
+}
+
+# 作用域：金方故事。刷新宋方本轮北伐目标 oe_sj_song_target_list
+oe_sj_refresh_song_target_list_effect = {
+	clear_variable_list = oe_sj_song_target_list
+	oe_sj_song_collect_targets_effect = { SLOT = oe_sj_song_display }
+	if = {
+		limit = { exists = scope:oe_sj_song_display_1 }
+		add_to_variable_list = {
+			name = oe_sj_song_target_list
+			target = scope:oe_sj_song_display_1
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_song_display_2 }
+		add_to_variable_list = {
+			name = oe_sj_song_target_list
+			target = scope:oe_sj_song_display_2
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_song_display_3 }
+		add_to_variable_list = {
+			name = oe_sj_song_target_list
+			target = scope:oe_sj_song_display_3
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_song_display_4 }
+		add_to_variable_list = {
+			name = oe_sj_song_target_list
+			target = scope:oe_sj_song_display_4
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_song_display_5 }
+		add_to_variable_list = {
+			name = oe_sj_song_target_list
+			target = scope:oe_sj_song_display_5
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_song_display_6 }
+		add_to_variable_list = {
+			name = oe_sj_song_target_list
+			target = scope:oe_sj_song_display_6
+		}
+	}
+}
+
+# 作用域：金方故事（scope:oe_sj_jin_story）。刷新两国的前线将帅名单
+oe_sj_refresh_general_lists_effect = {
+	clear_variable_list = oe_sj_song_general_list
+	clear_variable_list = oe_sj_jin_general_list
+	scope:oe_sj_song_ruler = {
+		every_vassal = {
+			limit = { oe_sj_song_frontier_general_trigger = yes }
+			save_scope_as = oe_sj_list_item
+			scope:oe_sj_jin_story = {
+				add_to_variable_list = {
+					name = oe_sj_song_general_list
+					target = scope:oe_sj_list_item
+				}
+			}
+		}
+	}
+	scope:oe_sj_jin_ruler = {
+		every_vassal = {
+			limit = { oe_sj_jin_frontier_general_trigger = yes }
+			save_scope_as = oe_sj_list_item
+			scope:oe_sj_jin_story = {
+				add_to_variable_list = {
+					name = oe_sj_jin_general_list
+					target = scope:oe_sj_list_item
+				}
+			}
+		}
+	}
+}
+
+# 作用域：金方故事。把变量列表 $LIST$ 抄给宋方故事 scope:oe_sj_song_story
+oe_sj_copy_list_effect = {
+	scope:oe_sj_song_story = { clear_variable_list = $LIST$ }
+	every_in_list = {
+		variable = $LIST$
+		save_scope_as = oe_sj_list_item
+		scope:oe_sj_song_story = {
+			add_to_variable_list = {
+				name = $LIST$
+				target = scope:oe_sj_list_item
+			}
+		}
+	}
+}
+
+# ---- 结束 ----
+
+# 任意作用域。在天命局势历代记里记一条（按当前阶段）
+oe_sj_record_history_effect = {
+	situation:dynastic_cycle ?= {
+		switch = {
+			trigger = situation_current_phase
+			situation_dynastic_cycle_phase_stability = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_stability
+				}
+			}
+			situation_dynastic_cycle_phase_stability_expansion = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_stability_expansion
+				}
+			}
+			situation_dynastic_cycle_phase_stability_advancement = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_stability_advancement
+				}
+			}
+			situation_dynastic_cycle_phase_instability_conquest = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_instability_conquest
+				}
+			}
+			situation_dynastic_cycle_phase_instability = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_instability
+				}
+			}
+			situation_dynastic_cycle_phase_standoff = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_standoff
+				}
+			}
+			situation_dynastic_cycle_phase_chaos = {
+				record_situation_special_event = {
+					key = $KEY$
+					phase = situation_dynastic_cycle_phase_chaos
+				}
+			}
+		}
+	}
+}
+
+# 作用域：金方故事（故事的 on_end）。收尾：撤掉修正、关掉宋方故事、记下怎么收场（变量 oe_sj_end_reason 由结束处先设好）
+oe_sj_cleanup_effect = {
+	every_player = {
+		every_owned_story = {
+			limit = {
+				OR = {
+					story_type = oe_story_song_jin_war
+					story_type = oe_story_song_jin_general
+				}
+			}
+			end_story = yes
+		}
+	}
+	title:h_china.holder ?= {
+		every_owned_story = {
+			limit = { story_type = oe_story_song_jin_war }
+			end_story = yes
+		}
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_active }
+		remove_global_variable = oe_sj_active
+	}
+	if = {
+		limit = { has_variable = oe_sj_end_reason }
+		set_global_variable = {
+			name = oe_sj_last_end
+			value = var:oe_sj_end_reason
+		}
+		if = {
+			limit = { var:oe_sj_end_reason = flag:standoff }
+			set_global_variable = {
+				name = oe_sj_standoff_seen
+				value = yes
+			}
+		}
+		else_if = {
+			limit = { var:oe_sj_end_reason = flag:jin_mandate }
+			oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_jin_mandate }
+		}
+		else_if = {
+			limit = { var:oe_sj_end_reason = flag:song_restored }
+			oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_song_restored }
+		}
+		else_if = {
+			limit = { var:oe_sj_end_reason = flag:jin_fallen }
+			oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_jin_fallen }
+		}
+		else_if = {
+			limit = { var:oe_sj_end_reason = flag:new_mandate }
+			oe_sj_record_history_effect = { KEY = cycle_history_key_oe_sj_new_mandate }
+		}
+	}
+}
+
+# ---- 北伐 ----
+
+# 作用域：角色（宣战者）。用 $CB$ 对 $DEFENDER$ 宣战，目标为 scope:$SLOT$_1～_6 中存在的各项
+oe_sj_start_war_effect = {
+	if = {
+		limit = { exists = scope:$SLOT$_6 }
+		start_war = {
+			cb = $CB$
+			target = $DEFENDER$
+			target_title = scope:$SLOT$_1
+			target_title = scope:$SLOT$_2
+			target_title = scope:$SLOT$_3
+			target_title = scope:$SLOT$_4
+			target_title = scope:$SLOT$_5
+			target_title = scope:$SLOT$_6
+		}
+	}
+	else_if = {
+		limit = { exists = scope:$SLOT$_5 }
+		start_war = {
+			cb = $CB$
+			target = $DEFENDER$
+			target_title = scope:$SLOT$_1
+			target_title = scope:$SLOT$_2
+			target_title = scope:$SLOT$_3
+			target_title = scope:$SLOT$_4
+			target_title = scope:$SLOT$_5
+		}
+	}
+	else_if = {
+		limit = { exists = scope:$SLOT$_4 }
+		start_war = {
+			cb = $CB$
+			target = $DEFENDER$
+			target_title = scope:$SLOT$_1
+			target_title = scope:$SLOT$_2
+			target_title = scope:$SLOT$_3
+			target_title = scope:$SLOT$_4
+		}
+	}
+	else_if = {
+		limit = { exists = scope:$SLOT$_3 }
+		start_war = {
+			cb = $CB$
+			target = $DEFENDER$
+			target_title = scope:$SLOT$_1
+			target_title = scope:$SLOT$_2
+			target_title = scope:$SLOT$_3
+		}
+	}
+	else_if = {
+		limit = { exists = scope:$SLOT$_2 }
+		start_war = {
+			cb = $CB$
+			target = $DEFENDER$
+			target_title = scope:$SLOT$_1
+			target_title = scope:$SLOT$_2
+		}
+	}
+	else_if = {
+		limit = { exists = scope:$SLOT$_1 }
+		start_war = {
+			cb = $CB$
+			target = $DEFENDER$
+			target_title = scope:$SLOT$_1
+		}
+	}
+}
+
+# 任意作用域。记一场两国之间的战事；$WINNER$ = song、jin 或 none
+oe_sj_count_war_effect = {
+	if = {
+		limit = { has_global_variable = oe_sj_war_count }
+		change_global_variable = {
+			name = oe_sj_war_count
+			add = 1
+		}
+	}
+	if = {
+		limit = { has_global_variable = oe_sj_$WINNER$_wins }
+		change_global_variable = {
+			name = oe_sj_$WINNER$_wins
+			add = 1
+		}
+	}
+}
+
+# 宋方得胜（北伐告捷，或打退一次南侵）
+oe_sj_song_victory_effect = {
+	oe_sj_count_war_effect = { WINNER = song }
+	oe_sj_stage_to_stalemate_effect = yes
+}
+
+# 金方得胜（南侵得手，或打退一次北伐）
+oe_sj_jin_victory_effect = {
+	oe_sj_count_war_effect = { WINNER = jin }
+}
+
+# 进攻方获胜
+oe_sj_war_won_attacker_effect = {
+	if = {
+		limit = {
+			oe_sj_engaged_trigger = yes
+			exists = scope:attacker
+			exists = scope:defender
+		}
+		oe_sj_save_rulers_effect = yes
+		if = {
+			limit = {
+				exists = scope:oe_sj_jin_ruler
+				exists = scope:oe_sj_song_ruler
+			}
+			if = {
+				limit = {
+					scope:attacker.top_liege = scope:oe_sj_song_ruler
+					scope:defender.top_liege = scope:oe_sj_jin_ruler
+				}
+				oe_sj_song_victory_effect = yes
+			}
+			else_if = {
+				limit = {
+					scope:attacker.top_liege = scope:oe_sj_jin_ruler
+					scope:defender.top_liege = scope:oe_sj_song_ruler
+				}
+				oe_sj_jin_victory_effect = yes
+			}
+		}
+	}
+}
+
+# 防守方获胜
+oe_sj_war_won_defender_effect = {
+	if = {
+		limit = {
+			oe_sj_engaged_trigger = yes
+			exists = scope:attacker
+			exists = scope:defender
+		}
+		oe_sj_save_rulers_effect = yes
+		if = {
+			limit = {
+				exists = scope:oe_sj_jin_ruler
+				exists = scope:oe_sj_song_ruler
+			}
+			if = {
+				limit = {
+					scope:attacker.top_liege = scope:oe_sj_song_ruler
+					scope:defender.top_liege = scope:oe_sj_jin_ruler
+				}
+				oe_sj_jin_victory_effect = yes
+			}
+			else_if = {
+				limit = {
+					scope:attacker.top_liege = scope:oe_sj_jin_ruler
+					scope:defender.top_liege = scope:oe_sj_song_ruler
+				}
+				oe_sj_song_victory_effect = yes
+			}
+		}
+	}
+}
+
+# 白和：金方南侵无功而返时，南渡转入相持
+oe_sj_war_white_peace_effect = {
+	if = {
+		limit = {
+			oe_sj_engaged_trigger = yes
+			exists = scope:attacker
+			exists = scope:defender
+		}
+		oe_sj_save_rulers_effect = yes
+		if = {
+			limit = {
+				exists = scope:oe_sj_jin_ruler
+				exists = scope:oe_sj_song_ruler
+			}
+			if = {
+				limit = {
+					scope:attacker.top_liege = scope:oe_sj_jin_ruler
+					scope:defender.top_liege = scope:oe_sj_song_ruler
+				}
+				oe_sj_count_war_effect = { WINNER = none }
+				oe_sj_stage_to_stalemate_effect = yes
+			}
+			else_if = {
+				limit = {
+					scope:attacker.top_liege = scope:oe_sj_song_ruler
+					scope:defender.top_liege = scope:oe_sj_jin_ruler
+				}
+				oe_sj_count_war_effect = { WINNER = none }
+			}
+		}
+	}
+}
+
+# ---- 将帅面板（oe_story_song_jin_general，只给玩家）----
+
+# 作用域：将帅故事。从本方君主的面板抄来争夺区占比与和战之议
+oe_sj_general_story_refresh_effect = {
+	save_scope_as = oe_sj_general_story
+	story_owner = {
+		liege ?= {
+			random_owned_story = {
+				limit = {
+					OR = {
+						story_type = oe_story_song_jin_war
+						story_type = oe_story_jurchen_southern_invasion
+					}
+				}
+				save_scope_as = oe_sj_liege_story
+			}
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_liege_story }
+		if = {
+			limit = { scope:oe_sj_liege_story = { has_variable = oe_sj_share } }
+			set_variable = {
+				name = oe_sj_share
+				value = scope:oe_sj_liege_story.var:oe_sj_share
+			}
+		}
+	}
+}
+
+# 任意作用域。给是前线将帅的玩家建将帅面板；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_create_general_stories_effect = {
+	every_player = {
+		limit = {
+			NOT = {
+				any_owned_story = { story_type = oe_story_song_jin_general }
+			}
+			OR = {
+				oe_sj_song_frontier_general_trigger = yes
+				oe_sj_jin_frontier_general_trigger = yes
+			}
+		}
+		create_story = oe_story_song_jin_general
+	}
+}
+
+# 任意作用域。战局不在进行、天命局势不在南北对峙时，建立或重开战局（开局、每年、对峙面板结束时调用）。
+# 首轮：有完颜氏皇帝、有天子。重开：上一轮以进入南北对峙收场，金帝仍与天子接壤
+oe_sj_try_open_round_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sj_active }
+			exists = title:h_china.holder
+			oe_jurchen_invasion_standoff_trigger = no
+			OR = {
+				NOT = { has_global_variable = oe_jurchen_invasion_story_started }
+				AND = {
+					has_global_variable = oe_sj_last_end
+					global_var:oe_sj_last_end = flag:standoff
+				}
+			}
+		}
+		oe_jin_emperor_find_effect = yes
+		scope:oe_jin_emperor ?= {
+			if = {
+				limit = {
+					oe_jin_emperor_trigger = yes
+					NOT = { this = title:h_china.holder }
+					# 旧存档里故事已在而没有 oe_sj_active 时不重复建
+					NOT = {
+						any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+					}
+					# 重开时须仍与天子接壤
+					OR = {
+						NOT = { has_global_variable = oe_jurchen_invasion_story_started }
+						any_neighboring_top_liege_realm_owner = { this = title:h_china.holder }
+					}
+				}
+				create_story = oe_story_jurchen_southern_invasion
+			}
+		}
+	}
+}

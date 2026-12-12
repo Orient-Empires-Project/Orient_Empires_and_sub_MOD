@@ -1,0 +1,228 @@
+﻿# [OE] 宋金战局（宋金故事链）的判定。总览见 common/story_cycles/oe_story_jurchen_southern_invasion.txt 文件头
+# 战局的两位君主：金帝是金方故事 oe_story_jurchen_southern_invasion 的主人，每月存入全局变量 oe_sj_jin_ruler；
+# 天子即 title:h_china.holder，持有宋方故事 oe_story_song_jin_war。全局变量一览见 oe_song_jin_effects.txt
+
+# 任意作用域。战局进行中
+oe_sj_active_trigger = {
+	has_global_variable = oe_sj_active
+}
+
+# 任意作用域。两国正在战局里，或在南北对峙里（对峙期的精简面板在，见 oe_story_song_jin_standoff.txt）
+oe_sj_engaged_trigger = {
+	OR = {
+		has_global_variable = oe_sj_active
+	}
+}
+
+# 任意作用域。战局进行中（或在对峙期）且两位君主都在；顺带把两人存为临时作用域 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_rulers_trigger = {
+	oe_sj_engaged_trigger = yes
+	exists = global_var:oe_sj_jin_ruler
+	global_var:oe_sj_jin_ruler = {
+		is_alive = yes
+		save_temporary_scope_as = oe_sj_jin_ruler
+	}
+	exists = title:h_china.holder
+	title:h_china.holder = {
+		NOT = { this = scope:oe_sj_jin_ruler }
+		save_temporary_scope_as = oe_sj_song_ruler
+	}
+}
+
+# 任意作用域。战局阶段（全局变量 oe_sj_stage）：1 联兵伐辽、2 靖康、3 南渡、4 相持、8 天下大乱（乱世，没有天子）、9 南北再战
+oe_sj_stage_trigger = {
+	has_global_variable = oe_sj_stage
+	global_var:oe_sj_stage = $STAGE$
+}
+
+# ---- 前线将帅（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
+
+# 作用域：角色。宋方前线将帅：天子的直属封臣，公爵级以上，辖境与金帝一国（含伪齐等封臣）接壤
+oe_sj_song_frontier_general_trigger = {
+	is_alive = yes
+	is_ruler = yes
+	is_imprisoned = no
+	highest_held_title_tier >= tier_duchy
+	liege ?= scope:oe_sj_song_ruler
+	any_sub_realm_county = {
+		any_neighboring_county = {
+			holder ?= { top_liege = scope:oe_sj_jin_ruler }
+		}
+	}
+}
+
+# 作用域：角色。金方前线将帅：金帝的直属封臣，公爵级以上，辖境与天子一国接壤
+oe_sj_jin_frontier_general_trigger = {
+	is_alive = yes
+	is_ruler = yes
+	is_imprisoned = no
+	highest_held_title_tier >= tier_duchy
+	liege ?= scope:oe_sj_jin_ruler
+	any_sub_realm_county = {
+		any_neighboring_county = {
+			holder ?= { top_liege = scope:oe_sj_song_ruler }
+		}
+	}
+}
+
+# 作用域：角色。主战：勇敢、野心、暴怒、狂热、公正任一，且不怯懦（用于前线将帅）
+oe_sj_hawk_trigger = {
+	OR = {
+		has_trait = brave
+		has_trait = ambitious
+		has_trait = wrathful
+		has_trait = zealous
+		has_trait = just
+	}
+	NOT = { has_trait = craven }
+}
+
+# ---- 争夺区与目标 ----
+
+# 作用域：州。在争夺区内：南侵一至三段的各头衔（河北、河东、幽蓟、代北；京西、京东、关内、夏绥；淮南、襄邓、兴元）
+oe_sj_zone_county_trigger = {
+	OR = {
+		target_is_de_jure_liege_or_above = title:k_hebei
+		target_is_de_jure_liege_or_above = title:k_hedong
+		target_is_de_jure_liege_or_above = title:k_youji
+		target_is_de_jure_liege_or_above = title:k_daibei
+		target_is_de_jure_liege_or_above = title:k_henan
+		target_is_de_jure_liege_or_above = title:k_qingxu
+		target_is_de_jure_liege_or_above = title:k_guannei
+		target_is_de_jure_liege_or_above = title:d_xiasui
+		target_is_de_jure_liege_or_above = title:k_huainan
+		target_is_de_jure_liege_or_above = title:d_xiangdeng
+		target_is_de_jure_liege_or_above = title:k_xingyuan
+	}
+}
+
+# 任意作用域。$TITLE$ 里有金帝治下（含伪齐等封臣）的州；需要 scope:oe_sj_jin_ruler
+oe_sj_title_has_jin_land_trigger = {
+	title:$TITLE$ = {
+		OR = {
+			AND = {
+				tier = tier_county
+				holder ?= { target_is_same_character_or_above = scope:oe_sj_jin_ruler }
+			}
+			any_in_de_jure_hierarchy = {
+				continue = { tier > tier_county }
+				tier = tier_county
+				holder ?= { target_is_same_character_or_above = scope:oe_sj_jin_ruler }
+			}
+		}
+	}
+}
+
+# 任意作用域。各段里还有金帝治下的州（分段同 oe_jurchen_invasion_triggers.txt 的南侵四段）。宋方北伐从南往北，取金方仍有领地的最南一段
+oe_sj_jin_tier_4_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_jiangdong }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_jiangxi }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_hunan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_shannan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_dongchuan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_xichuan }
+	}
+}
+
+oe_sj_jin_tier_3_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_huainan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = d_xiangdeng }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_xingyuan }
+	}
+}
+
+oe_sj_jin_tier_2_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_henan }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_qingxu }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_guannei }
+		oe_sj_title_has_jin_land_trigger = { TITLE = d_xiasui }
+	}
+}
+
+oe_sj_jin_tier_1_trigger = {
+	OR = {
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_hebei }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_hedong }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_youji }
+		oe_sj_title_has_jin_land_trigger = { TITLE = k_daibei }
+	}
+}
+
+oe_sj_jin_any_tier_trigger = {
+	OR = {
+		oe_sj_jin_tier_4_trigger = yes
+		oe_sj_jin_tier_3_trigger = yes
+		oe_sj_jin_tier_2_trigger = yes
+		oe_sj_jin_tier_1_trigger = yes
+	}
+}
+
+# ---- 交战（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
+
+# 作用域：战争。宋金两国之间的战争：一方领兵者属天子一国，另一方领兵者属金帝一国（含封臣领兵）
+oe_sj_realm_war_trigger = {
+	OR = {
+		AND = {
+			primary_attacker = { top_liege = scope:oe_sj_jin_ruler }
+			primary_defender = { top_liege = scope:oe_sj_song_ruler }
+		}
+		AND = {
+			primary_attacker = { top_liege = scope:oe_sj_song_ruler }
+			primary_defender = { top_liege = scope:oe_sj_jin_ruler }
+		}
+	}
+}
+
+# 任意作用域。两国正在交战（任一位君主参与的两国之间的战争）
+oe_sj_at_war_trigger = {
+	OR = {
+		scope:oe_sj_jin_ruler = {
+			any_character_war = { oe_sj_realm_war_trigger = yes }
+		}
+		scope:oe_sj_song_ruler = {
+			any_character_war = { oe_sj_realm_war_trigger = yes }
+		}
+	}
+}
+
+# 作用域：战争。两国之间的战争里，$OWN$ 一方（song 或 jin）的战争分数不低于 $SCORE$
+oe_sj_war_side_score_trigger = {
+	oe_sj_realm_war_trigger = yes
+	trigger_if = {
+		limit = {
+			primary_attacker = { top_liege = scope:oe_sj_$OWN$_ruler }
+		}
+		attacker_war_score >= $SCORE$
+	}
+	trigger_else = {
+		defender_war_score >= $SCORE$
+	}
+}
+
+# 任意作用域。$OWN$ 一方（song 或 jin）在某场两国之间的战争里战争分数不低于 $SCORE$
+oe_sj_side_war_score_trigger = {
+	OR = {
+		scope:oe_sj_jin_ruler = {
+			any_character_war = { oe_sj_war_side_score_trigger = { OWN = $OWN$ SCORE = $SCORE$ } }
+		}
+		scope:oe_sj_song_ruler = {
+			any_character_war = { oe_sj_war_side_score_trigger = { OWN = $OWN$ SCORE = $SCORE$ } }
+		}
+	}
+}
+
+# ---- 其他 ----
+
+# 任意作用域。战局进行中且已过南渡：南渡、相持或南北再战
+oe_sj_late_stage_trigger = {
+	has_global_variable = oe_sj_active
+	has_global_variable = oe_sj_stage
+	OR = {
+		global_var:oe_sj_stage = 3
+		global_var:oe_sj_stage = 4
+		global_var:oe_sj_stage = 9
+	}
+}
