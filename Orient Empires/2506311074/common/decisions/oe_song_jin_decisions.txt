@@ -1,0 +1,1141 @@
+﻿# [OE] 宋金战局里给两国君主用的决议，决议窗口里单列一组“宋金决议”（oe_song_jin，见 common/decision_group_types），组内按战和、都城、兵权、和战之议排列；显示在故事面板上（宋方面板 oe_story_song_jin_war、金方面板 oe_story_jurchen_southern_invasion；
+# 南北对峙期的精简面板 oe_story_song_jin_standoff_song、oe_story_song_jin_standoff_jin 上的决议在文件末尾）
+
+# 命将北伐（天子）：由前线将帅领兵，以“收复失地”对金帝宣战，目标为面板上的本轮北伐目标。AI 天子不用这个决议，由宋方故事按概率议定
+oe_sj_northern_expedition_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 100
+
+	is_shown = {
+		has_title = title:h_china
+		any_owned_story = { story_type = oe_story_song_jin_war }
+		NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_targets_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_jin_any_tier_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_truce_tt
+			oe_sj_rulers_trigger = yes
+			NOT = { has_truce = scope:oe_sj_jin_ruler }
+		}
+		# 将帅领兵的战事打完，停战只在将帅与金帝之间，所以另查间隔（同 AI 天子）
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_cooldown_tt
+			any_owned_story = {
+				story_type = oe_story_song_jin_war
+				NOT = { has_variable = oe_sj_expedition_cooldown }
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_general_tt
+			oe_sj_rulers_trigger = yes
+			any_vassal = {
+				oe_sj_song_frontier_general_trigger = yes
+				opinion = {
+					target = root
+					value >= -20
+				}
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_decision_not_dove_dominant_tt
+			NOT = {
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	# 主和占优时花费加倍
+	cost = {
+		prestige = {
+			value = oe_sj_expedition_prestige_cost_value
+			if = {
+				limit = {
+					oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+				}
+				multiply = 2
+			}
+		}
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_northern_expedition_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					exists = scope:oe_sj_jin_ruler
+					exists = scope:oe_sj_song_ruler
+				}
+				oe_sj_launch_expedition_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 起用主战派、起用主和派（两国君主）：花威望把本国的和战之议推向一端（仿钢铁雄心里花政治点数推派系平衡）。AI 不用
+oe_sj_promote_hawks_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 70
+	cooldown = { years = 3 }
+
+	is_shown = {
+		any_owned_story = {
+			OR = {
+				story_type = oe_story_song_jin_war
+				story_type = oe_story_jurchen_southern_invasion
+				story_type = oe_story_song_jin_standoff_song
+				story_type = oe_story_song_jin_standoff_jin
+			}
+		}
+		oe_sj_engaged_trigger = yes
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	cost = {
+		prestige = oe_sj_court_promote_cost_value
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_promote_hawks_decision_effect_tt
+		custom_tooltip = oe_sj_promote_shared_cooldown_tt
+		hidden_effect = {
+			# 与“起用主和派”共用冷却
+			add_decision_cooldown = oe_sj_promote_doves_decision
+			if = {
+				limit = {
+					any_owned_story = {
+						OR = {
+							story_type = oe_story_song_jin_war
+							story_type = oe_story_song_jin_standoff_song
+						}
+					}
+				}
+				oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_promote_push_value }
+			}
+			else = {
+				oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_promote_push_value }
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+oe_sj_promote_doves_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 69
+	cooldown = { years = 3 }
+
+	is_shown = {
+		any_owned_story = {
+			OR = {
+				story_type = oe_story_song_jin_war
+				story_type = oe_story_jurchen_southern_invasion
+				story_type = oe_story_song_jin_standoff_song
+				story_type = oe_story_song_jin_standoff_jin
+			}
+		}
+		oe_sj_engaged_trigger = yes
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	cost = {
+		prestige = oe_sj_court_promote_cost_value
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_promote_doves_decision_effect_tt
+		custom_tooltip = oe_sj_promote_shared_cooldown_tt
+		hidden_effect = {
+			# 与“起用主战派”共用冷却
+			add_decision_cooldown = oe_sj_promote_hawks_decision
+			if = {
+				limit = {
+					any_owned_story = {
+						OR = {
+							story_type = oe_story_song_jin_war
+							story_type = oe_story_song_jin_standoff_song
+						}
+					}
+				}
+				oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_promote_dove_push_value }
+			}
+			else = {
+				oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_promote_dove_push_value }
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 请命出征（玩家前线将帅，显示在将帅面板上）：宋将请命北伐，由本人以“收复失地”对金帝宣战；金将请命南征，由金帝以“南侵”对天子宣战。
+# 君主是 AI 时，准奏的条件直接写成决议的条件（朝中不是主和一侧占上风、君主对你的好感不低于 0）；
+# 君主是玩家时不看这两条，请命送到君主手里，由其在将帅请战事件里作答（天子 oe_song_jin.0202、金帝 oe_song_jin.0241；设计 7.5 K1）
+oe_sj_request_campaign_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 100
+	cooldown = { years = 2 }
+
+	is_shown = {
+		has_global_variable = oe_sj_active
+		any_owned_story = { story_type = oe_story_song_jin_general }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_general_tt
+			oe_sj_rulers_trigger = yes
+			OR = {
+				oe_sj_song_frontier_general_trigger = yes
+				oe_sj_jin_frontier_general_trigger = yes
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_truce_tt
+			oe_sj_rulers_trigger = yes
+			trigger_if = {
+				limit = { liege ?= scope:oe_sj_song_ruler }
+				scope:oe_sj_song_ruler = {
+					NOT = { has_truce = scope:oe_sj_jin_ruler }
+				}
+			}
+			trigger_else = {
+				scope:oe_sj_jin_ruler = {
+					NOT = { has_truce = scope:oe_sj_song_ruler }
+				}
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_request_campaign_decision_targets_tt
+			oe_sj_rulers_trigger = yes
+			trigger_if = {
+				limit = { liege ?= scope:oe_sj_song_ruler }
+				NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+				oe_sj_jin_any_tier_trigger = yes
+				scope:oe_sj_song_ruler = {
+					any_owned_story = {
+						story_type = oe_story_song_jin_war
+						NOT = { has_variable = oe_sj_expedition_cooldown }
+					}
+				}
+			}
+			trigger_else = {
+				oe_jurchen_invasion_liao_fallen_trigger = yes
+				oe_jurchen_invasion_any_tier_trigger = yes
+				scope:oe_sj_jin_ruler = {
+					any_owned_story = {
+						story_type = oe_story_jurchen_southern_invasion
+						NOT = { has_variable = oe_invasion_cooldown }
+					}
+				}
+			}
+		}
+		# 君主是 AI 时的准奏条件
+		trigger_if = {
+			limit = {
+				liege ?= { is_ai = yes }
+			}
+			custom_tooltip = {
+				text = oe_sj_request_campaign_decision_court_tt
+				oe_sj_rulers_trigger = yes
+				trigger_if = {
+					limit = { liege ?= scope:oe_sj_song_ruler }
+					NOT = {
+						oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+					}
+				}
+				trigger_else = {
+					NOT = {
+						oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_leaning_value }
+					}
+				}
+			}
+			custom_tooltip = {
+				text = oe_sj_request_campaign_decision_opinion_tt
+				liege ?= {
+					opinion = {
+						target = root
+						value >= 0
+					}
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		# 君主是玩家：请命送到其手中，由其作答
+		if = {
+			limit = {
+				liege ?= { is_ai = no }
+			}
+			custom_tooltip = oe_sj_request_campaign_decision_ask_tt
+			hidden_effect = {
+				oe_sj_save_rulers_effect = yes
+				save_scope_as = oe_sj_petitioner
+				liege ?= {
+					if = {
+						limit = { has_title = title:h_china }
+						trigger_event = oe_song_jin.0202
+					}
+					else = {
+						trigger_event = oe_song_jin.0241
+					}
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				exists = title:h_china.holder
+				liege ?= title:h_china.holder
+			}
+			custom_tooltip = oe_sj_request_campaign_decision_song_effect_tt
+			hidden_effect = {
+				oe_sj_save_rulers_effect = yes
+				if = {
+					limit = {
+						exists = scope:oe_sj_jin_ruler
+						exists = scope:oe_sj_song_ruler
+					}
+					oe_sj_expedition_declare_effect = yes
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_sj_request_campaign_decision_jin_effect_tt
+			hidden_effect = {
+				liege ?= {
+					if = {
+						limit = {
+							any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+						}
+						jurchen_war_target_evaluation_and_declaration_effect = yes
+					}
+				}
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 移跸江南（天子）：都城失守（靖康）或中原大半已失后（oe_sj_nandu_ready_trigger），把都城迁到江南。AI 天子不用这个决议，由每月结算代办（oe_sj_nandu_check_effect）
+oe_sj_move_south_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 89
+
+	is_shown = {
+		has_title = title:h_china
+		any_owned_story = { story_type = oe_story_song_jin_war }
+		oe_sj_capital_in_jiangnan_trigger = no
+		# 与 AI 天子南渡同一个条件
+		oe_sj_rulers_trigger = yes
+		oe_sj_nandu_ready_trigger = yes
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_move_south_decision_candidate_tt
+			oe_sj_has_southern_capital_candidate_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_move_south_decision_effect_tt
+		if = {
+			limit = { has_global_variable = oe_sj_jingkang_recent }
+			custom_tooltip = oe_sj_move_south_decision_relief_tt
+		}
+		hidden_effect = {
+			oe_sj_move_capital_south_effect = yes
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 还都东京（天子）：汴州失而复得之后，把都城迁回东京。每局一次。天命的积分在收复汴州时已给过，还都不再给
+oe_sj_return_dongjing_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 90
+
+	is_shown = {
+		has_title = title:h_china
+		any_owned_story = { story_type = oe_story_song_jin_war }
+		has_global_variable = oe_sj_dongjing_recovered
+		NOT = { has_global_variable = oe_sj_returned_dongjing }
+		NOT = { capital_county ?= title:c_bianzhou }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_return_dongjing_decision_hold_tt
+			exists = title:c_bianzhou.holder
+			OR = {
+				title:c_bianzhou.holder = root
+				title:c_bianzhou.holder = {
+					is_ai = yes
+					top_liege = root
+				}
+			}
+		}
+		custom_tooltip = {
+			text = oe_sj_return_dongjing_decision_peace_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_return_dongjing_decision_effect_tt
+		hidden_effect = {
+			oe_sj_return_dongjing_effect = yes
+		}
+	}
+
+	ai_potential = {
+		always = yes
+	}
+	ai_check_interval = 12
+	ai_will_do = {
+		base = 100
+		modifier = {
+			factor = 0
+			oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+		}
+	}
+}
+
+# 诏令班师（天子）：召还正在领兵北伐的将帅。诏书一道、再诏、金牌三次递进，将帅三次抗旨后天子得到囚禁和收回头衔的理由（事件 oe_song_jin.0210）。
+# AI 天子不用这个决议，由宋方故事在将帅功高时按性格决定（oe_sj_merit_check_effect）
+oe_sj_recall_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 95
+
+	is_shown = {
+		has_title = title:h_china
+		any_owned_story = {
+			OR = {
+				story_type = oe_story_song_jin_war
+				story_type = oe_story_song_jin_standoff_song
+			}
+		}
+		oe_sj_rulers_trigger = yes
+		scope:oe_sj_jin_ruler = {
+			any_character_war = { oe_sj_expedition_war_trigger = yes }
+		}
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_recall_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			scope:oe_sj_jin_ruler = {
+				any_character_war = {
+					oe_sj_expedition_war_trigger = yes
+					NOT = { oe_sj_recall_pending_trigger = yes }
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_recall_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					exists = scope:oe_sj_jin_ruler
+					exists = scope:oe_sj_song_ruler
+				}
+				scope:oe_sj_jin_ruler = {
+					random_character_war = {
+						limit = {
+							oe_sj_expedition_war_trigger = yes
+							NOT = { oe_sj_recall_pending_trigger = yes }
+						}
+						save_scope_as = oe_sj_recall_war
+					}
+				}
+				oe_sj_recall_start_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 收兵权（天子，设计 7.2 E5）：与金议和后的五年内，收回参与过北伐的将帅的兵权。各将在事件 oe_song_jin.0224 里作答（交出、托病辞职、拒交）。每局一次
+oe_sj_strip_command_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 80
+
+	is_shown = {
+		has_title = title:h_china
+		has_global_variable = oe_sj_post_peace
+		NOT = { has_global_variable = oe_sj_strip_done }
+		any_vassal = { has_character_flag = oe_sj_expedition_general }
+	}
+
+	is_valid = {
+		is_at_war = no
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_strip_command_decision_effect_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sj_strip_done
+				value = yes
+			}
+			save_scope_as = oe_sj_song_ruler
+			every_vassal = {
+				limit = { has_character_flag = oe_sj_expedition_general }
+				trigger_event = oe_song_jin.0224
+			}
+		}
+	}
+
+	ai_potential = {
+		always = yes
+	}
+	ai_check_interval = 12
+	# AI：多疑、怯懦者收；史实偏向赵构
+	ai_will_do = {
+		base = 0
+		modifier = {
+			add = 50
+			has_trait = paranoid
+		}
+		modifier = {
+			add = 30
+			has_trait = craven
+		}
+		modifier = {
+			add = 100
+			this = character:zhuojun_zhao_292
+		}
+	}
+}
+
+# ---- 南北对峙期（第五批，设计 13.6）----
+
+# 毁约北伐（天子，显示在宋方对峙面板上）：朝议主战当道时撕毁和约，命前线将帅北伐（隆兴、开禧北伐）。两国之间已没有岁贡之约时改称“兴师北伐”，没有毁约的代价。
+# AI 天子不用这个决议，由宋方对峙面板按性格议定（oe_sj_standoff_song_ai_effect，条件见 oe_sj_break_treaty_north_ai_trigger）
+oe_sj_break_treaty_north_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
+	}
+	title = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					oe_sj_rulers_trigger = yes
+					oe_sj_treaty_in_force_trigger = yes
+				}
+				desc = oe_sj_break_treaty_north_decision
+			}
+			desc = oe_sj_break_treaty_north_decision_no_treaty
+		}
+	}
+	desc = oe_sj_break_treaty_north_decision_desc
+	selection_tooltip = oe_sj_break_treaty_north_decision_tooltip
+	confirm_text = oe_sj_break_treaty_north_decision_confirm
+	decision_group_type = oe_song_jin
+	sort_order = 100
+
+	is_shown = {
+		has_title = title:h_china
+		any_owned_story = { story_type = oe_story_song_jin_standoff_song }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_break_treaty_decision_hawk_tt
+			oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+		}
+		custom_tooltip = {
+			text = oe_sj_break_treaty_decision_fresh_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_treaty_breakable_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_cooldown_tt
+			NOT = { has_global_variable = oe_sj_standoff_war_cooldown }
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_targets_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_jin_any_tier_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_sj_northern_expedition_decision_general_tt
+			oe_sj_rulers_trigger = yes
+			any_vassal = {
+				oe_sj_song_frontier_general_trigger = yes
+				opinion = {
+					target = root
+					value >= -20
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		if = {
+			limit = {
+				oe_sj_rulers_trigger = yes
+				oe_sj_treaty_in_force_trigger = yes
+			}
+			custom_tooltip = oe_sj_break_treaty_decision_break_tt
+			stress_impact = {
+				honest = medium_stress_impact_gain
+				just = minor_stress_impact_gain
+			}
+		}
+		custom_tooltip = oe_sj_northern_expedition_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					exists = scope:oe_sj_jin_ruler
+					exists = scope:oe_sj_song_ruler
+				}
+				oe_sj_break_treaty_north_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 毁约南征（金帝，显示在金方对峙面板上）：朝议主战当道时撕毁和约，以“南侵”对天子宣战（1161 年完颜亮南征）。两国之间已没有岁贡之约时改称“兴师南征”。
+# AI 金帝不用这个决议，由金方对峙面板按性格议定（oe_sj_standoff_jin_ai_effect，条件见 oe_sj_break_treaty_south_ai_trigger）
+oe_sj_break_treaty_south_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
+	}
+	title = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					oe_sj_rulers_trigger = yes
+					oe_sj_treaty_in_force_trigger = yes
+				}
+				desc = oe_sj_break_treaty_south_decision
+			}
+			desc = oe_sj_break_treaty_south_decision_no_treaty
+		}
+	}
+	desc = oe_sj_break_treaty_south_decision_desc
+	selection_tooltip = oe_sj_break_treaty_south_decision_tooltip
+	confirm_text = oe_sj_break_treaty_south_decision_confirm
+	decision_group_type = oe_song_jin
+	sort_order = 100
+
+	is_shown = {
+		any_owned_story = { story_type = oe_story_song_jin_standoff_jin }
+		exists = title:h_china.holder
+		NOT = { this = title:h_china.holder }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_break_treaty_decision_hawk_tt
+			oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+		}
+		custom_tooltip = {
+			text = oe_sj_break_treaty_decision_fresh_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_treaty_breakable_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_at_war_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_rested_tt
+			NOT = { has_global_variable = oe_sj_standoff_war_cooldown }
+		}
+		custom_tooltip = {
+			text = oe_jurchen_invasion_launch_decision_targets_tt
+			oe_jurchen_invasion_any_tier_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		title:h_china.holder = { save_scope_as = next_invasion_target }
+		if = {
+			limit = {
+				oe_sj_rulers_trigger = yes
+				oe_sj_treaty_in_force_trigger = yes
+			}
+			custom_tooltip = oe_sj_break_treaty_decision_break_tt
+			stress_impact = {
+				honest = medium_stress_impact_gain
+				just = minor_stress_impact_gain
+			}
+		}
+		custom_tooltip = oe_jurchen_invasion_launch_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					exists = scope:oe_sj_jin_ruler
+					exists = scope:oe_sj_song_ruler
+				}
+				oe_sj_break_treaty_south_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 废黜傀儡（金帝，显示在金方面板上；设计 3.1、7.3 J3）：下诏废除傀儡之国，傀儡之主在事件 oe_song_jin.0251 里作答（奉诏、抗命或南投宋廷）。
+# AI 金帝不用这个决议，由傀儡失职事件 oe_song_jin.0250 决定
+oe_sj_depose_puppet_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 85
+	cooldown = { years = 5 }
+
+	is_shown = {
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		any_vassal = { oe_sj_puppet_ruler_trigger = yes }
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_depose_puppet_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = { exists = scope:oe_sj_jin_ruler }
+				random_vassal = {
+					limit = { oe_sj_puppet_ruler_trigger = yes }
+					save_scope_as = oe_sj_puppet
+					primary_title = { save_scope_as = oe_sj_puppet_title }
+					trigger_event = oe_song_jin.0251
+				}
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 上疏（玩家是两国的朝臣或前线将帅）：推动本朝的和战之议，立即推一次，此后一年每月再推（oe_sj_petition_effect）
+oe_sj_petition_war_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 68
+	cooldown = { years = 2 }
+
+	is_shown = {
+		any_owned_story = {
+			OR = {
+				story_type = oe_story_song_jin_general
+				story_type = oe_story_song_jin_court
+			}
+		}
+		oe_sj_engaged_trigger = yes
+		# 面板每月才自查一次，这里即时核对身份：已独立、转投别国或已即位的不能再上疏
+		oe_sj_rulers_trigger = yes
+		oe_sj_petitioner_trigger = yes
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	cost = {
+		prestige = oe_sj_petition_cost_value
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_petition_war_decision_effect_tt
+		custom_tooltip = oe_sj_petition_shared_cooldown_tt
+		hidden_effect = {
+			# 与“上疏主和”共用冷却
+			add_decision_cooldown = oe_sj_petition_peace_decision
+			oe_sj_petition_effect = { KIND = war DIRECTION = 1 HAWKS = oe_sj_petition_allied_opinion DOVES = oe_sj_petition_opposed_opinion }
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 上疏（玩家是两国的朝臣或前线将帅）：推动本朝的和战之议，立即推一次，此后一年每月再推（oe_sj_petition_effect）
+oe_sj_petition_peace_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 67
+	cooldown = { years = 2 }
+
+	is_shown = {
+		any_owned_story = {
+			OR = {
+				story_type = oe_story_song_jin_general
+				story_type = oe_story_song_jin_court
+			}
+		}
+		oe_sj_engaged_trigger = yes
+		# 面板每月才自查一次，这里即时核对身份：已独立、转投别国或已即位的不能再上疏
+		oe_sj_rulers_trigger = yes
+		oe_sj_petitioner_trigger = yes
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	cost = {
+		prestige = oe_sj_petition_cost_value
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_petition_peace_decision_effect_tt
+		if = {
+			limit = {
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+			custom_tooltip = oe_sj_petition_peace_pact_tt
+		}
+		custom_tooltip = oe_sj_petition_shared_cooldown_tt
+		hidden_effect = {
+			# 与“上疏主战”共用冷却
+			add_decision_cooldown = oe_sj_petition_war_decision
+			oe_sj_petition_effect = { KIND = peace DIRECTION = -1 HAWKS = oe_sj_petition_opposed_opinion DOVES = oe_sj_petition_allied_opinion }
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 暗通金人（玩家任天子的议政会成员时）：金帝接纳后由事件 oe_song_jin.0310 二选一，每年受金帛或积攒人情；金帝是玩家时先由其决定（oe_song_jin.0311）
+oe_sj_collude_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 66
+	cooldown = { years = 3 }
+
+	is_shown = {
+		is_ai = no
+		oe_sj_engaged_trigger = yes
+		oe_sj_rulers_trigger = yes
+		is_councillor_of = scope:oe_sj_song_ruler
+		NOT = { is_spouse_of = scope:oe_sj_song_ruler }
+		NOT = { has_character_flag = oe_sj_collaborator_exposed }
+		NOT = {
+			any_secret = { secret_type = oe_secret_jin_collaborator }
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+		custom_tooltip = {
+			text = oe_sj_collude_jin_hawks_tt
+			NOT = {
+				oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+			}
+		}
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_collude_decision_effect_tt
+		hidden_effect = {
+			save_scope_as = oe_sj_colluder
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = { scope:oe_sj_jin_ruler = { is_ai = no } }
+				scope:oe_sj_jin_ruler = { trigger_event = oe_song_jin.0311 }
+			}
+			else = {
+				trigger_event = {
+					id = oe_song_jin.0310
+					days = { 10 25 }
+				}
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 动用在金的人情（玩家暗通金人而积攒人情者）：宋方新败或和约有效时，向金帝换取好处（事件 oe_song_jin.0313）
+oe_sj_use_leverage_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 65
+
+	is_shown = {
+		is_ai = no
+		oe_sj_engaged_trigger = yes
+		oe_sj_rulers_trigger = yes
+		top_liege = scope:oe_sj_song_ruler
+		oe_sj_jin_pact_trigger = { MODE = leverage }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_use_leverage_window_tt
+			oe_sj_rulers_trigger = yes
+			oe_sj_leverage_window_trigger = yes
+		}
+		custom_tooltip = {
+			text = oe_sj_use_leverage_stock_tt
+			has_variable = oe_sj_jin_leverage
+			var:oe_sj_jin_leverage >= oe_sj_leverage_minor_cost_value
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_use_leverage_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			trigger_event = oe_song_jin.0313
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 金国改制：胡里只政体的金帝废勃极烈，改行三省，转为贤能制（史实 1135 年熙宗即位后施行）。不随战局故事隐现。
+# 天子用“颁布天朝律令”，不走这里
+oe_sj_three_departments_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/event_story/tgp_dynastic_cycle_stability.dds"
+	}
+	decision_group_type = oe_song_jin
+	sort_order = 60
+
+	is_shown = {
+		has_tgp_dlc_trigger = yes
+		oe_jin_emperor_trigger = yes
+		has_government = ulus_government
+		NOT = { has_title = title:h_china }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_three_departments_decision_yanjing_tt
+			title:c_youzhou.holder ?= { target_is_same_character_or_above = root }
+		}
+		custom_tooltip = {
+			text = oe_sj_three_departments_decision_counties_tt
+			any_sub_realm_county = {
+				count >= oe_sj_three_departments_county_value
+				oe_sj_central_plains_county_trigger = yes
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+		is_at_war = no
+	}
+
+	cost = {
+		prestige = oe_sj_three_departments_prestige_cost_value
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_three_departments_decision_effect_tt
+		hidden_effect = { oe_sj_three_departments_effect = yes }
+	}
+
+	ai_potential = {
+		current_date >= 1135.1.1
+	}
+	ai_check_interval = 12
+	# 熙宗在位时多半会改，其他金帝机会较低
+	ai_will_do = {
+		base = 10
+		modifier = {
+			add = 80
+			this = character:jurchen103
+		}
+	}
+}
