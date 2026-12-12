@@ -219,7 +219,13 @@ oe_standoff_peace_treaty_effect = {
 			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
 			NOT = { exists = scope:oe_peace_victory }
 		}
-		custom_tooltip = oe_standoff_peace_border_tt
+		if = {
+			limit = { oe_standoff_border_exchange_trigger = yes }
+			custom_tooltip = oe_standoff_peace_border_tt
+		}
+		else = {
+			custom_tooltip = oe_standoff_peace_border_keep_tt
+		}
 		hidden_effect = { oe_standoff_song_jin_border_effect = yes }
 	}
 	# 迎还：对手释放扣押的天子父母、配偶与子女，送回天子宫廷（其余宗室仍可按原版赎回）
@@ -412,36 +418,48 @@ oe_standoff_northern_fusion_clear_effect = {
 	remove_variable = oe_northern_fusion_ruler
 }
 
-# [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界交割京西、关内、荆湖北、淮南四地的州县
+# [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界换地，交割京西、关内、荆湖北、淮南四地的州县
 # 需要 scope:oe_peace_emperor、scope:oe_peace_rival。只交割天子一方与金一方之间越界的州，第三方的州不动。
-# 越界州的领主若整个辖地都要划走，就带着辖地改投对方；否则只把越界的州交给对方君主。
+#   归宋的州：领主若整个辖地都要划走，就带着辖地改投天子；否则只把越界的州交给天子
+#   归金的州：只换地、不带人（用户 2026-12-12：“只要当地角色别跑金那边去”），见 oe_standoff_song_jin_border_cede_effect
+#   隆兴式：天子换得的州须多于让出的州，否则只收不让，见 oe_standoff_border_exchange_trigger
 oe_standoff_song_jin_border_effect = {
 	# 从两国各自实有的州里找越界的，不按王国法理找：法理调整会把边界上的州划到别的王国名下（如岷州在甘洛公爵领）
-	scope:oe_peace_emperor = {
-		every_realm_county = {
-			limit = { oe_song_jin_border_jin_side_trigger = yes }
-			add_to_list = oe_border_to_rival
-			save_temporary_scope_value_as = { name = oe_border_any value = yes }
+	if = {
+		limit = { oe_standoff_border_exchange_trigger = yes }
+		scope:oe_peace_emperor = {
+			every_realm_county = {
+				limit = { oe_song_jin_border_jin_side_trigger = yes }
+				add_to_list = oe_border_to_rival
+			}
 		}
 	}
 	scope:oe_peace_rival = {
 		every_realm_county = {
 			limit = { oe_song_jin_border_song_side_trigger = yes }
 			add_to_list = oe_border_to_emperor
-			save_temporary_scope_value_as = { name = oe_border_any value = yes }
 		}
 	}
 	if = {
-		limit = { exists = scope:oe_border_any }
+		limit = {
+			any_in_list = {
+				list = oe_border_to_rival
+				always = yes
+			}
+		}
+		oe_standoff_song_jin_border_cede_effect = yes
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_border_to_emperor
+				always = yes
+			}
+		}
 		create_title_and_vassal_change = {
 			type = conquest
 			save_scope_as = oe_border_change
 			add_claim_on_loss = no
-		}
-		oe_standoff_song_jin_border_transfer_effect = {
-			LIST = oe_border_to_rival
-			SWAP = oe_border_swap_to_rival
-			TO = scope:oe_peace_rival
 		}
 		oe_standoff_song_jin_border_transfer_effect = {
 			LIST = oe_border_to_emperor
@@ -451,6 +469,233 @@ oe_standoff_song_jin_border_effect = {
 		resolve_title_and_vassal_change = scope:oe_border_change
 	}
 }
+
+# 把 oe_border_to_rival 里的州交给金帝，当地的人留在天子治下。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+#   失去全部辖地的官长：有世族头衔的仍是天子的封臣；没有的，AI 连同廷臣入天子宫廷，玩家由天子赐一县（天子无县可赐则其旧地不让，免得玩家失去全部头衔）
+#   地先收归天子，再由天子交给金帝：官长若直接把最后的地输给政体不同的金帝，原版 on_title_lost 会把只剩世族头衔的人改派到别国，没有合适的国家就销毁其世族头衔
+#   这些官长的公爵以上头衔：法理内还有州在宋的归天子，否则归金帝
+#   庄园在让出的州里的世族：有地的迁到自己的都城，无地的迁到天子的都城
+oe_standoff_song_jin_border_cede_effect = {
+	every_in_list = {
+		list = oe_border_to_rival
+		holder = {
+			if = {
+				limit = {
+					NOR = {
+						this = scope:oe_peace_emperor
+						is_in_list = oe_border_uprooted
+					}
+					# 伯爵级的世族头衔也算在辖县里，要排除
+					NOT = {
+						any_sub_realm_county = {
+							is_landless_type_title = no
+							NOT = { is_in_list = oe_border_to_rival }
+						}
+					}
+				}
+				add_to_list = oe_border_uprooted
+			}
+		}
+		# 当地有家世的男爵及其廷臣
+		every_in_de_jure_hierarchy = {
+			limit = {
+				tier = tier_barony
+				holder ?= {
+					highest_held_title_tier = tier_barony
+					is_lowborn = no
+					NOT = { is_in_list = oe_border_locals }
+				}
+			}
+			holder = {
+				add_to_list = oe_border_locals
+				every_courtier = { add_to_list = oe_border_locals }
+			}
+		}
+	}
+	every_in_list = {
+		list = oe_border_uprooted
+		add_to_list = oe_border_locals
+		every_courtier = { add_to_list = oe_border_locals }
+		every_held_title = {
+			limit = {
+				tier > tier_county
+				is_landless_type_title = no
+			}
+			add_to_list = oe_border_ceded_titles
+		}
+		# 上级不是天子的，以及自己手下的封臣（多是无地世族），一律先改隶天子，免得随公爵头衔归金
+		if = {
+			limit = {
+				NOR = {
+					liege = scope:oe_peace_emperor
+					is_in_list = oe_border_rehomed
+				}
+			}
+			add_to_list = oe_border_rehomed
+		}
+		every_vassal = {
+			limit = {
+				highest_held_title_tier >= tier_county
+				NOT = { is_in_list = oe_border_rehomed }
+			}
+			add_to_list = oe_border_rehomed
+		}
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_border_rehomed
+				always = yes
+			}
+		}
+		create_title_and_vassal_change = {
+			type = swear_fealty
+			save_scope_as = oe_border_rehome_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_border_rehomed
+			change_liege = {
+				liege = scope:oe_peace_emperor
+				change = scope:oe_border_rehome_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_border_rehome_change
+	}
+	# 没有世族头衔的玩家：先得一县再失旧地，始终不至于没有头衔；天子无县可赐的，旧地不让
+	every_in_list = {
+		list = oe_border_uprooted
+		limit = {
+			is_ai = no
+			NOT = {
+				any_held_title = { is_noble_family_title = yes }
+			}
+		}
+		save_scope_as = oe_border_refugee
+		if = {
+			limit = { oe_standoff_border_refuge_available_trigger = yes }
+			scope:oe_peace_emperor = {
+				ordered_held_title = {
+					limit = { oe_standoff_border_refuge_county_trigger = yes }
+					order_by = oe_sj_refuge_county_score_value
+					save_scope_as = oe_border_refuge_county
+				}
+			}
+			create_title_and_vassal_change = {
+				type = granted
+				save_scope_as = oe_border_refuge_change
+				add_claim_on_loss = no
+			}
+			scope:oe_border_refuge_county = {
+				change_title_holder = {
+					holder = scope:oe_border_refugee
+					change = scope:oe_border_refuge_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_border_refuge_change
+		}
+		else = {
+			every_held_title = {
+				limit = { is_in_list = oe_border_to_rival }
+				remove_from_list = oe_border_to_rival
+			}
+			every_held_title = {
+				limit = { is_in_list = oe_border_ceded_titles }
+				remove_from_list = oe_border_ceded_titles
+			}
+		}
+	}
+	# 第一步：失去全部辖地的官长，其州与公爵以上头衔先收归天子
+	create_title_and_vassal_change = {
+		type = revoked
+		save_scope_as = oe_border_recall_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_border_to_rival
+		limit = {
+			holder = { is_in_list = oe_border_uprooted }
+		}
+		change_title_holder = {
+			holder = scope:oe_peace_emperor
+			change = scope:oe_border_recall_change
+			take_baronies = yes
+		}
+	}
+	every_in_list = {
+		list = oe_border_ceded_titles
+		change_title_holder = {
+			holder = scope:oe_peace_emperor
+			change = scope:oe_border_recall_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_border_recall_change
+	# 第二步：交给金帝。公爵以上头衔法理内还有州在宋的，留在天子手里
+	create_title_and_vassal_change = {
+		type = conquest
+		save_scope_as = oe_border_cession_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_border_to_rival
+		change_title_holder = {
+			holder = scope:oe_peace_rival
+			change = scope:oe_border_cession_change
+			take_baronies = yes
+		}
+	}
+	every_in_list = {
+		list = oe_border_ceded_titles
+		limit = {
+			NOT = {
+				any_de_jure_county = {
+					NOT = { is_in_list = oe_border_to_rival }
+					holder ?= { top_liege = scope:oe_peace_emperor }
+				}
+			}
+		}
+		change_title_holder = {
+			holder = scope:oe_peace_rival
+			change = scope:oe_border_cession_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_border_cession_change
+	# 安置
+	every_in_list = {
+		list = oe_border_locals
+		limit = {
+			is_alive = yes
+			is_ruler = no
+			is_imprisoned = no
+			OR = {
+				NOT = { exists = liege_or_court_owner }
+				liege_or_court_owner = {
+					NOT = { top_liege = scope:oe_peace_emperor }
+				}
+			}
+		}
+		save_scope_as = oe_border_local
+		scope:oe_peace_emperor = { add_courtier = scope:oe_border_local }
+	}
+	scope:oe_peace_emperor = {
+		every_vassal_or_below = {
+			limit = {
+				any_held_title = { is_noble_family_title = yes }
+				domicile ?= {
+					domicile_location.county = { is_in_list = oe_border_to_rival }
+				}
+			}
+			if = {
+				limit = { is_landed = yes }
+				domicile = { move_domicile = prev.capital_province }
+			}
+			else = {
+				domicile = { move_domicile = scope:oe_peace_emperor.capital_province }
+			}
+		}
+	}
+}
+
 
 # 把 $LIST$ 里的州交给 $TO$；整个辖地都在 $LIST$ 里的领主记入 $SWAP$，带辖地改投 $TO$
 oe_standoff_song_jin_border_transfer_effect = {
@@ -464,9 +709,12 @@ oe_standoff_song_jin_border_transfer_effect = {
 						this = scope:oe_peace_rival
 						is_in_list = $SWAP$
 					}
-					any_sub_realm_county = {
-						count = all
-						is_in_list = $LIST$
+					# 伯爵级的世族头衔也算在辖县里，要排除
+					NOT = {
+						any_sub_realm_county = {
+							is_landless_type_title = no
+							NOT = { is_in_list = $LIST$ }
+						}
 					}
 				}
 				add_to_list = $SWAP$
