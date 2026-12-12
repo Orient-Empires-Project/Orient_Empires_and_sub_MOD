@@ -77,6 +77,25 @@ oe_sj_hawk_trigger = {
 	NOT = { has_trait = craven }
 }
 
+# 作用域：角色。主和权臣的人选（用于君主的议政会成员）：狡诈；野心且谋略不低于 12；知足；冷静且外交不低于 12
+oe_sj_dove_minister_trigger = {
+	is_alive = yes
+	is_adult = yes
+	is_imprisoned = no
+	OR = {
+		has_trait = deceitful
+		AND = {
+			has_trait = ambitious
+			intrigue >= 12
+		}
+		has_trait = content
+		AND = {
+			has_trait = calm
+			diplomacy >= 12
+		}
+	}
+}
+
 # ---- 争夺区与目标 ----
 
 # 作用域：州。在争夺区内：南侵一至三段的各头衔（河北、河东、幽蓟、代北；京西、京东、关内、夏绥；淮南、襄邓、兴元）
@@ -214,6 +233,36 @@ oe_sj_side_war_score_trigger = {
 	}
 }
 
+# ---- 和战之议（全局变量 oe_sj_court_song、oe_sj_court_jin：-100 主和 ～ +100 主战）----
+# 五档：主和当道（不高于 -60）、主和占优（-60 至 -20）、两议相持、主战占优（20 至 60）、主战当道（不低于 60）。战局与对峙面板都不在时两条判定都不成立
+
+# 任意作用域。$SIDE$（song 或 jin）朝廷的和战之议不低于 $VALUE$
+oe_sj_court_at_least_trigger = {
+	oe_sj_engaged_trigger = yes
+	has_global_variable = oe_sj_court_$SIDE$
+	global_var:oe_sj_court_$SIDE$ >= $VALUE$
+}
+
+# 任意作用域。$SIDE$（song 或 jin）朝廷的和战之议不高于 $VALUE$
+oe_sj_court_at_most_trigger = {
+	oe_sj_engaged_trigger = yes
+	has_global_variable = oe_sj_court_$SIDE$
+	global_var:oe_sj_court_$SIDE$ <= $VALUE$
+}
+
+# ---- 议和 ----
+
+# 任意作用域。两国可以议和（和战之议双方同时主和当道满一年时的自动议和用；不看交战门槛）
+oe_sj_auto_peace_valid_trigger = {
+	scope:oe_sj_song_ruler = {
+		is_independent_ruler = yes
+		oe_standoff_peace_single_rival_trigger = yes
+	}
+	NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+	oe_standoff_peace_phase_trigger = yes
+	scope:oe_sj_jin_ruler = { oe_standoff_posture_trigger = yes }
+}
+
 # ---- 其他 ----
 
 # 任意作用域。战局进行中且已过南渡：南渡、相持或南北再战
@@ -248,10 +297,14 @@ oe_sj_expedition_order_valid_trigger = {
 		oe_jurchen_invasion_standoff_trigger = no
 		# 灭辽以前不北伐；下令之后朝议转为主和当道的，也作罢
 		NOT = { oe_sj_stage_trigger = { STAGE = 1 } }
+		NOT = {
+			oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+		}
 	}
 	trigger_else = {
 		# 对峙期的毁约北伐：和约已由天子撕毁（oe_sj_break_treaty_effect），不再看停战；朝议须仍是主战当道
 		oe_jurchen_invasion_standoff_trigger = yes
+		oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
 	}
 }
 
@@ -298,5 +351,8 @@ oe_sj_expedition_allowed_trigger = {
 	any_owned_story = {
 		story_type = oe_story_song_jin_war
 		NOT = { has_variable = oe_sj_expedition_cooldown }
+	}
+	NOT = {
+		oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
 	}
 }

@@ -225,6 +225,16 @@ oe_sj_master_monthly_effect = {
 			}
 		}
 
+		# 和战之议
+		oe_sj_court_monthly_effect = { OWN = jin RIVAL = song }
+		if = {
+			limit = { exists = scope:oe_sj_song_story }
+			scope:oe_sj_song_story = {
+				oe_sj_court_monthly_effect = { OWN = song RIVAL = jin }
+			}
+		}
+		oe_sj_auto_peace_check_effect = yes
+
 		# 开战控制
 		oe_sj_refresh_war_focus_effect = yes
 
@@ -537,6 +547,637 @@ oe_sj_copy_list_effect = {
 	}
 }
 
+# ---- 和战之议 ----
+
+# 作用域：故事（金方故事 OWN = jin RIVAL = song；宋方故事 OWN = song RIVAL = jin）。每月结算本方的和战之议：
+# 逐项算出推力存为 oe_sj_d_*（面板悬停时逐项列出），合计后改全局变量 oe_sj_court_$OWN$，再按档位换君主身上的修正
+oe_sj_court_monthly_effect = {
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_court_$OWN$ } }
+		set_global_variable = {
+			name = oe_sj_court_$OWN$
+			value = 0
+		}
+	}
+	set_variable = {
+		name = oe_sj_court
+		value = global_var:oe_sj_court_$OWN$
+	}
+
+	# 连续交战的月数
+	if = {
+		limit = { oe_sj_at_war_trigger = yes }
+		if = {
+			limit = { has_variable = oe_sj_war_months }
+			change_variable = {
+				name = oe_sj_war_months
+				add = 1
+			}
+		}
+		else = {
+			set_variable = {
+				name = oe_sj_war_months
+				value = 1
+			}
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sj_war_months }
+		remove_variable = oe_sj_war_months
+	}
+
+	# 主和权臣：君主的议政会成员里按 oe_sj_dove_minister_trigger 挑一人
+	if = {
+		limit = { has_variable = oe_sj_dove_minister }
+		remove_variable = oe_sj_dove_minister
+	}
+	scope:oe_sj_$OWN$_ruler = {
+		ordered_councillor = {
+			limit = {
+				oe_sj_dove_minister_trigger = yes
+				NOT = { this = scope:oe_sj_$OWN$_ruler }
+			}
+			order_by = oe_sj_dove_minister_score_value
+			save_scope_as = oe_sj_dove_$OWN$
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_dove_$OWN$ }
+		set_variable = {
+			name = oe_sj_dove_minister
+			value = scope:oe_sj_dove_$OWN$
+		}
+	}
+
+	# 战况：本方在两国之间的战争里战争分数不低于 25 推向主战，对方不低于 25 推向主和
+	set_variable = {
+		name = oe_sj_d_war
+		value = 0
+	}
+	if = {
+		limit = { oe_sj_side_war_score_trigger = { OWN = $OWN$ SCORE = 25 } }
+		set_variable = {
+			name = oe_sj_d_war
+			value = 3
+		}
+	}
+	else_if = {
+		limit = { oe_sj_side_war_score_trigger = { OWN = $RIVAL$ SCORE = 25 } }
+		set_variable = {
+			name = oe_sj_d_war
+			value = -3
+		}
+	}
+
+	# 战局：本方在争夺区占六成以上推向主战，不足四成推向主和
+	set_variable = {
+		name = oe_sj_d_zone
+		value = 0
+	}
+	if = {
+		limit = {
+			has_variable = oe_sj_share
+			var:oe_sj_share >= 60
+		}
+		set_variable = {
+			name = oe_sj_d_zone
+			value = 2
+		}
+	}
+	else_if = {
+		limit = {
+			has_variable = oe_sj_share
+			var:oe_sj_share <= 40
+		}
+		set_variable = {
+			name = oe_sj_d_zone
+			value = -2
+		}
+	}
+
+	# 迎还之议：对方扣押着君主的父母或配偶
+	set_variable = {
+		name = oe_sj_d_captive
+		value = 0
+	}
+	if = {
+		limit = {
+			scope:oe_sj_$RIVAL$_ruler = {
+				any_prisoner = {
+					OR = {
+						is_spouse_of = scope:oe_sj_$OWN$_ruler
+						any_child = { this = scope:oe_sj_$OWN$_ruler }
+					}
+				}
+			}
+		}
+		set_variable = {
+			name = oe_sj_d_captive
+			value = -2
+		}
+	}
+
+	# 主和权臣：按其谋略、外交里较高的一项
+	set_variable = {
+		name = oe_sj_d_dove
+		value = 0
+	}
+	if = {
+		limit = { exists = scope:oe_sj_dove_$OWN$ }
+		if = {
+			limit = {
+				scope:oe_sj_dove_$OWN$ = {
+					OR = {
+						intrigue >= 16
+						diplomacy >= 16
+					}
+				}
+			}
+			set_variable = {
+				name = oe_sj_d_dove
+				value = -3
+			}
+		}
+		else_if = {
+			limit = {
+				scope:oe_sj_dove_$OWN$ = {
+					OR = {
+						intrigue >= 12
+						diplomacy >= 12
+					}
+				}
+			}
+			set_variable = {
+				name = oe_sj_d_dove
+				value = -2
+			}
+		}
+		else = {
+			set_variable = {
+				name = oe_sj_d_dove
+				value = -1
+			}
+		}
+	}
+
+	# 主战将帅：本方前线将帅里主战者每人 1，至多 3
+	set_variable = {
+		name = oe_sj_d_hawk
+		value = 0
+	}
+	every_in_list = {
+		variable = oe_sj_$OWN$_general_list
+		limit = {
+			is_alive = yes
+			oe_sj_hawk_trigger = yes
+		}
+		prev = {
+			if = {
+				limit = { var:oe_sj_d_hawk < 3 }
+				change_variable = {
+					name = oe_sj_d_hawk
+					add = 1
+				}
+			}
+		}
+	}
+
+	# 君主性格：勇敢、暴怒、野心推向主战；怯懦、知足、冷静推向主和
+	set_variable = {
+		name = oe_sj_d_ruler
+		value = 0
+	}
+	if = {
+		limit = {
+			scope:oe_sj_$OWN$_ruler = {
+				OR = {
+					has_trait = brave
+					has_trait = wrathful
+					has_trait = ambitious
+				}
+			}
+		}
+		change_variable = {
+			name = oe_sj_d_ruler
+			add = 1
+		}
+	}
+	if = {
+		limit = {
+			scope:oe_sj_$OWN$_ruler = {
+				OR = {
+					has_trait = craven
+					has_trait = content
+					has_trait = calm
+				}
+			}
+		}
+		change_variable = {
+			name = oe_sj_d_ruler
+			add = -1
+		}
+	}
+
+	# 国库：负债或空虚推向主和
+	set_variable = {
+		name = oe_sj_d_treasury
+		value = 0
+	}
+	if = {
+		limit = { scope:oe_sj_$OWN$_ruler = { gold < 0 } }
+		set_variable = {
+			name = oe_sj_d_treasury
+			value = -2
+		}
+	}
+	else_if = {
+		limit = { scope:oe_sj_$OWN$_ruler = { gold < 50 } }
+		set_variable = {
+			name = oe_sj_d_treasury
+			value = -1
+		}
+	}
+
+	# 天命局势里的派系（只对天子一方，设计 13.3）：开疆拓土派强于政通人和派推向主战，反之推向主和
+	set_variable = {
+		name = oe_sj_d_movement
+		value = 0
+	}
+	if = {
+		limit = {
+			scope:oe_sj_$OWN$_ruler = { has_title = title:h_china }
+		}
+		if = {
+			limit = { oe_sj_movement_balance_value > 0 }
+			set_variable = {
+				name = oe_sj_d_movement
+				value = 1
+			}
+		}
+		else_if = {
+			limit = { oe_sj_movement_balance_value < 0 }
+			set_variable = {
+				name = oe_sj_d_movement
+				value = -1
+			}
+		}
+	}
+
+	# 对峙期才有的两项（战局进行中恒为 0；对峙面板上没有争夺区占比，上面那一项恒为 0）：
+	# 和约仍在时两国都偏向主和；军力远胜对方推向主战，远逊于对方推向主和
+	set_variable = {
+		name = oe_sj_d_treaty
+		value = 0
+	}
+	set_variable = {
+		name = oe_sj_d_strength
+		value = 0
+	}
+
+	# 久战厌战、向两议相持回归
+	set_variable = {
+		name = oe_sj_d_weary
+		value = oe_sj_court_weary_value
+	}
+	set_variable = {
+		name = oe_sj_d_revert
+		value = oe_sj_court_revert_value
+	}
+
+	set_variable = {
+		name = oe_sj_d_total
+		value = var:oe_sj_d_war
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_zone
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_captive
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_dove
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_hawk
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_ruler
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_treasury
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_treaty
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_strength
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_movement
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_weary
+	}
+	change_variable = {
+		name = oe_sj_d_total
+		add = var:oe_sj_d_revert
+	}
+
+	change_variable = {
+		name = oe_sj_court
+		add = var:oe_sj_d_total
+	}
+	if = {
+		limit = { var:oe_sj_court > oe_sj_court_max_value }
+		set_variable = {
+			name = oe_sj_court
+			value = oe_sj_court_max_value
+		}
+	}
+	else_if = {
+		limit = { var:oe_sj_court < oe_sj_court_min_value }
+		set_variable = {
+			name = oe_sj_court
+			value = oe_sj_court_min_value
+		}
+	}
+	# 处死名将之后主战派噤声：五年内不得过半
+	if = {
+		limit = {
+			has_global_variable = oe_sj_hawks_silenced_$OWN$
+			var:oe_sj_court > 0
+		}
+		set_variable = {
+			name = oe_sj_court
+			value = 0
+		}
+	}
+	set_global_variable = {
+		name = oe_sj_court_$OWN$
+		value = var:oe_sj_court
+	}
+
+	scope:oe_sj_$OWN$_ruler = {
+		oe_sj_apply_court_tier_effect = { SIDE = $OWN$ }
+	}
+
+	# 主和一侧占上风时，本方前线将帅对君主不满；主战当道时，主和权臣对君主不满（好感修正两个月到期，每月续上）
+	if = {
+		limit = { oe_sj_court_at_most_trigger = { SIDE = $OWN$ VALUE = oe_sj_court_dove_dominant_value } }
+		every_in_list = {
+			variable = oe_sj_$OWN$_general_list
+			limit = { is_alive = yes }
+			add_opinion = {
+				target = scope:oe_sj_$OWN$_ruler
+				modifier = oe_sj_dovish_court_opinion
+				opinion = -20
+			}
+		}
+	}
+	else_if = {
+		limit = { oe_sj_court_at_most_trigger = { SIDE = $OWN$ VALUE = oe_sj_court_dove_leaning_value } }
+		every_in_list = {
+			variable = oe_sj_$OWN$_general_list
+			limit = { is_alive = yes }
+			add_opinion = {
+				target = scope:oe_sj_$OWN$_ruler
+				modifier = oe_sj_dovish_court_opinion
+				opinion = -10
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			oe_sj_court_at_least_trigger = { SIDE = $OWN$ VALUE = oe_sj_court_hawk_dominant_value }
+			exists = scope:oe_sj_dove_$OWN$
+		}
+		scope:oe_sj_dove_$OWN$ = {
+			add_opinion = {
+				target = scope:oe_sj_$OWN$_ruler
+				modifier = oe_sj_hawkish_court_opinion
+				opinion = -15
+			}
+		}
+	}
+}
+
+# 作用域：角色。身上只留 $ADD$ 这一个和战之议修正
+oe_sj_swap_court_modifier_effect = {
+	if = {
+		limit = { NOT = { has_character_modifier = $ADD$ } }
+		add_character_modifier = $ADD$
+	}
+	if = {
+		limit = { has_character_modifier = $R1$ }
+		remove_character_modifier = $R1$
+	}
+	if = {
+		limit = { has_character_modifier = $R2$ }
+		remove_character_modifier = $R2$
+	}
+	if = {
+		limit = { has_character_modifier = $R3$ }
+		remove_character_modifier = $R3$
+	}
+}
+
+# 作用域：角色。撤掉和战之议的全部修正
+oe_sj_clear_court_modifiers_effect = {
+	if = {
+		limit = { has_character_modifier = oe_sj_court_dove_dominant_modifier }
+		remove_character_modifier = oe_sj_court_dove_dominant_modifier
+	}
+	if = {
+		limit = { has_character_modifier = oe_sj_court_dove_leaning_modifier }
+		remove_character_modifier = oe_sj_court_dove_leaning_modifier
+	}
+	if = {
+		limit = { has_character_modifier = oe_sj_court_hawk_leaning_modifier }
+		remove_character_modifier = oe_sj_court_hawk_leaning_modifier
+	}
+	if = {
+		limit = { has_character_modifier = oe_sj_court_hawk_dominant_modifier }
+		remove_character_modifier = oe_sj_court_hawk_dominant_modifier
+	}
+}
+
+# 作用域：角色（$SIDE$ 一方的君主）。按和战之议的档位换修正；玩家君主进入“当道”两档时弹一次说明（两年内不重复）
+oe_sj_apply_court_tier_effect = {
+	if = {
+		limit = { oe_sj_court_at_most_trigger = { SIDE = $SIDE$ VALUE = oe_sj_court_dove_dominant_value } }
+		if = {
+			limit = {
+				is_ai = no
+				NOT = { has_character_modifier = oe_sj_court_dove_dominant_modifier }
+				NOT = { has_character_flag = oe_sj_court_notified }
+			}
+			add_character_flag = {
+				flag = oe_sj_court_notified
+				years = 2
+			}
+			trigger_event = oe_song_jin.0001
+		}
+		oe_sj_swap_court_modifier_effect = { ADD = oe_sj_court_dove_dominant_modifier R1 = oe_sj_court_dove_leaning_modifier R2 = oe_sj_court_hawk_leaning_modifier R3 = oe_sj_court_hawk_dominant_modifier }
+	}
+	else_if = {
+		limit = { oe_sj_court_at_most_trigger = { SIDE = $SIDE$ VALUE = oe_sj_court_dove_leaning_value } }
+		oe_sj_swap_court_modifier_effect = { ADD = oe_sj_court_dove_leaning_modifier R1 = oe_sj_court_dove_dominant_modifier R2 = oe_sj_court_hawk_leaning_modifier R3 = oe_sj_court_hawk_dominant_modifier }
+	}
+	else_if = {
+		limit = { oe_sj_court_at_least_trigger = { SIDE = $SIDE$ VALUE = oe_sj_court_hawk_dominant_value } }
+		if = {
+			limit = {
+				is_ai = no
+				NOT = { has_character_modifier = oe_sj_court_hawk_dominant_modifier }
+				NOT = { has_character_flag = oe_sj_court_notified }
+			}
+			add_character_flag = {
+				flag = oe_sj_court_notified
+				years = 2
+			}
+			trigger_event = oe_song_jin.0002
+		}
+		oe_sj_swap_court_modifier_effect = { ADD = oe_sj_court_hawk_dominant_modifier R1 = oe_sj_court_dove_dominant_modifier R2 = oe_sj_court_dove_leaning_modifier R3 = oe_sj_court_hawk_leaning_modifier }
+	}
+	else_if = {
+		limit = { oe_sj_court_at_least_trigger = { SIDE = $SIDE$ VALUE = oe_sj_court_hawk_leaning_value } }
+		oe_sj_swap_court_modifier_effect = { ADD = oe_sj_court_hawk_leaning_modifier R1 = oe_sj_court_dove_dominant_modifier R2 = oe_sj_court_dove_leaning_modifier R3 = oe_sj_court_hawk_dominant_modifier }
+	}
+	else = {
+		oe_sj_clear_court_modifiers_effect = yes
+	}
+}
+
+# 任意作用域。一次性推动 $SIDE$（song 或 jin）的和战之议 $VALUE$（正数主战、负数主和），并立即同步面板与修正。
+# 战局与对峙面板都不在时只改数值（全局变量留到下一轮），不同步
+oe_sj_court_change_effect = {
+	if = {
+		limit = {
+			OR = {
+				has_global_variable = oe_sj_active
+				has_global_variable = oe_sj_court_$SIDE$
+			}
+		}
+		if = {
+			limit = { NOT = { has_global_variable = oe_sj_court_$SIDE$ } }
+			set_global_variable = {
+				name = oe_sj_court_$SIDE$
+				value = 0
+			}
+		}
+		change_global_variable = {
+			name = oe_sj_court_$SIDE$
+			add = $VALUE$
+		}
+		if = {
+			limit = { global_var:oe_sj_court_$SIDE$ > oe_sj_court_max_value }
+			set_global_variable = {
+				name = oe_sj_court_$SIDE$
+				value = oe_sj_court_max_value
+			}
+		}
+		else_if = {
+			limit = { global_var:oe_sj_court_$SIDE$ < oe_sj_court_min_value }
+			set_global_variable = {
+				name = oe_sj_court_$SIDE$
+				value = oe_sj_court_min_value
+			}
+		}
+		# 处死名将之后主战派噤声：五年内不得过半
+		if = {
+			limit = {
+				has_global_variable = oe_sj_hawks_silenced_$SIDE$
+				global_var:oe_sj_court_$SIDE$ > 0
+			}
+			set_global_variable = {
+				name = oe_sj_court_$SIDE$
+				value = 0
+			}
+		}
+		if = {
+			limit = { oe_sj_engaged_trigger = yes }
+			oe_sj_court_sync_effect = yes
+		}
+	}
+}
+
+# 任意作用域。把两国的和战之议同步到各自的故事面板与君主修正
+oe_sj_court_sync_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sj_court_jin
+			exists = global_var:oe_sj_jin_ruler
+			global_var:oe_sj_jin_ruler = { is_alive = yes }
+		}
+		global_var:oe_sj_jin_ruler = {
+			oe_sj_apply_court_tier_effect = { SIDE = jin }
+		}
+	}
+}
+
+# 任意作用域。双方同时主和当道满一年：自动议和（走南北议和的效果）。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler。
+# 有玩家时不强加：天子是玩家，由其在金使议和事件里作答；金帝是玩家而天子是 AI，由金帝在遣使请和事件里作答（两个事件各有自己的条件，不成立则作罢）
+oe_sj_auto_peace_check_effect = {
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_both_dovish_months } }
+		set_global_variable = {
+			name = oe_sj_both_dovish_months
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value }
+			oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_dominant_value }
+		}
+		change_global_variable = {
+			name = oe_sj_both_dovish_months
+			add = 1
+		}
+		if = {
+			limit = { global_var:oe_sj_both_dovish_months >= oe_sj_auto_peace_months_value }
+			set_global_variable = {
+				name = oe_sj_both_dovish_months
+				value = 0
+			}
+			if = {
+				limit = { oe_sj_auto_peace_valid_trigger = yes }
+				scope:oe_sj_song_ruler = { save_scope_as = oe_peace_emperor }
+				scope:oe_sj_jin_ruler = { save_scope_as = oe_peace_rival }
+				if = {
+					limit = { scope:oe_sj_song_ruler = { is_ai = no } }
+					scope:oe_sj_song_ruler = { trigger_event = oe_jurchen_invasion.0020 }
+				}
+				else_if = {
+					limit = { scope:oe_sj_jin_ruler = { is_ai = no } }
+					scope:oe_sj_jin_ruler = { trigger_event = oe_dynastic_standoff.0011 }
+				}
+				else = {
+					oe_standoff_peace_treaty_effect = yes
+					debug_log = "OE song-jin: auto peace"
+					debug_log_date = yes
+				}
+			}
+		}
+	}
+	else = {
+		set_global_variable = {
+			name = oe_sj_both_dovish_months
+			value = 0
+		}
+	}
+}
+
 # ---- 开战控制 ----
 # 战局期间，两位君主和两国的前线将帅身上挂 oe_sj_war_focus_modifier（AI 主动宣战的倾向大减）；玩家带着它对两国以外宣战时花费加倍（oe_override_zz_casus_belli_values.txt）
 
@@ -641,6 +1282,7 @@ oe_sj_record_history_effect = {
 # 作用域：金方故事（故事的 on_end）。收尾：撤掉修正、关掉宋方故事、记下怎么收场（变量 oe_sj_end_reason 由结束处先设好）
 oe_sj_cleanup_effect = {
 	oe_sj_clear_war_focus_effect = yes
+	story_owner = { oe_sj_clear_court_modifiers_effect = yes }
 	every_player = {
 		every_owned_story = {
 			limit = {
@@ -653,6 +1295,7 @@ oe_sj_cleanup_effect = {
 		}
 	}
 	title:h_china.holder ?= {
+		oe_sj_clear_court_modifiers_effect = yes
 		every_owned_story = {
 			limit = { story_type = oe_story_song_jin_war }
 			end_story = yes
@@ -884,6 +1527,8 @@ oe_sj_count_war_effect = {
 # 宋方得胜（北伐告捷，或打退一次南侵）
 oe_sj_song_victory_effect = {
 	oe_sj_count_war_effect = { WINNER = song }
+	oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_war_won_push_value }
+	oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_war_lost_push_value }
 	oe_sj_stage_to_stalemate_effect = yes
 	# 减少向乱世的积分；不够减时不减，免得减成负数
 	situation:dynastic_cycle ?= {
@@ -902,6 +1547,8 @@ oe_sj_song_victory_effect = {
 # 金方得胜（南侵得手，或打退一次北伐）
 oe_sj_jin_victory_effect = {
 	oe_sj_count_war_effect = { WINNER = jin }
+	oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_war_won_push_value }
+	oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_war_lost_push_value }
 }
 
 # 进攻方获胜
@@ -1032,6 +1679,24 @@ oe_sj_general_story_refresh_effect = {
 			set_variable = {
 				name = oe_sj_share
 				value = scope:oe_sj_liege_story.var:oe_sj_share
+			}
+		}
+		if = {
+			limit = { scope:oe_sj_liege_story = { has_variable = oe_sj_court } }
+			set_variable = {
+				name = oe_sj_court
+				value = scope:oe_sj_liege_story.var:oe_sj_court
+			}
+		}
+		if = {
+			limit = { has_variable = oe_sj_dove_minister }
+			remove_variable = oe_sj_dove_minister
+		}
+		if = {
+			limit = { scope:oe_sj_liege_story = { has_variable = oe_sj_dove_minister } }
+			set_variable = {
+				name = oe_sj_dove_minister
+				value = scope:oe_sj_liege_story.var:oe_sj_dove_minister
 			}
 		}
 	}

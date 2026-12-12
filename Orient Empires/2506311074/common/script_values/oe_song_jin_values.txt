@@ -38,6 +38,69 @@ oe_sj_zone_jin_share_value = {
 	subtract = oe_sj_zone_song_share_value
 }
 
+# ---- 和战之议 ----
+oe_sj_court_min_value = -100
+oe_sj_court_max_value = 100
+oe_sj_court_dove_dominant_value = -60	# 不高于此值：主和当道
+oe_sj_court_dove_leaning_value = -20	# 不高于此值：主和占优
+oe_sj_court_hawk_leaning_value = 20		# 不低于此值：主战占优
+oe_sj_court_hawk_dominant_value = 60	# 不低于此值：主战当道
+
+# 战争结束、决议的一次性推动
+oe_sj_court_war_won_push_value = 15		# 本方打赢：推向主战
+oe_sj_court_war_lost_push_value = -20	# 本方打输：推向主和
+oe_sj_court_promote_push_value = 15		# 决议“起用主战派”
+oe_sj_court_promote_dove_push_value = -15	# 决议“起用主和派”
+oe_sj_court_promote_cost_value = 300	# 上述决议的威望花费
+
+# 双方同时主和当道满多少个月自动议和
+oe_sj_auto_peace_months_value = 12
+
+# 作用域：故事。每月向两议相持回归：当前值每满 20 回归 1（主战一侧向下取整，主和一侧向上取整），所以要有持续的推力才能停在一端
+oe_sj_court_revert_value = {
+	value = var:oe_sj_court
+	divide = 20
+	if = {
+		limit = { var:oe_sj_court >= 0 }
+		floor = yes
+	}
+	else = {
+		ceiling = yes
+	}
+	multiply = -1
+}
+
+# 作用域：故事。久战厌战：与对方连续交战每满一年，每月多推向主和 1，至多 4
+oe_sj_court_weary_value = {
+	value = 0
+	if = {
+		limit = { has_variable = oe_sj_war_months }
+		add = var:oe_sj_war_months
+		divide = 12
+		floor = yes
+		max = 4
+		multiply = -1
+	}
+}
+
+# 作用域：角色（主和权臣的人选）。挑人用：谋略与外交里较高的一项；秦桧（宋）、挞懒（金）在任时优先，史实上两人主持和议
+oe_sj_dove_minister_score_value = {
+	value = intrigue
+	if = {
+		limit = { diplomacy > intrigue }
+		value = diplomacy
+	}
+	if = {
+		limit = {
+			OR = {
+				this = character:jiangning_qin_006
+				this = character:jurchen315
+			}
+		}
+		add = 100
+	}
+}
+
 # ---- 北伐 ----
 oe_sj_expedition_cooldown_days_value = 730		# 一场两国之间的战事结束后，两年内 AI 天子不再议北伐（同金方南侵的间隔）
 oe_sj_expedition_strength_ratio_value = 0.8		# AI 天子：军力不到金帝的这个倍数时不议北伐
@@ -81,5 +144,26 @@ oe_sj_jin_wins_value = {
 	if = {
 		limit = { has_global_variable = oe_sj_jin_wins }
 		add = global_var:oe_sj_jin_wins
+	}
+}
+
+# ---- 南北对峙期（第五批）----
+oe_sj_court_strong_ratio_value = 1.5			# 对峙期的和战之议：军力达到对方的这个倍数，每月推向主战
+oe_sj_court_weak_ratio_value = 0.67				# 军力不到对方的这个倍数，每月推向主和
+
+# 任意作用域。天命局势里开疆拓土派与政通人和派的实力之差（正数：开疆拓土派更强）；读不到时为 0。写法同原版 hegemon_favored_stability_phase_value
+oe_sj_movement_balance_value = {
+	value = 0
+	if = {
+		limit = {
+			exists = situation:dynastic_cycle.situation_participant_group:expansion_movement.var:movement_power
+		}
+		add = situation:dynastic_cycle.situation_participant_group:expansion_movement.var:movement_power
+	}
+	if = {
+		limit = {
+			exists = situation:dynastic_cycle.situation_participant_group:advancement_movement.var:movement_power
+		}
+		subtract = situation:dynastic_cycle.situation_participant_group:advancement_movement.var:movement_power
 	}
 }
