@@ -79,7 +79,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 #   暗通金人：oe_sj_song_defeated（宋方两年内败给过金方）、oe_sj_treaty_minister / oe_sj_treaty_minister_liege（和约里约定不得罢免的大臣与立约时的天子）；人物变量 oe_sj_jin_pact（flag:gold 或 flag:leverage）、oe_sj_jin_leverage（在金廷的人情，几份）、oe_sj_jin_pact_settled（一年内已结算）、oe_sj_jin_pact_asked（近日已问过立约）
 #   起用秦桧：oe_sj_qin_hui_recalled（三年内已起用过）
 #   人物变量：oe_sj_merit（战功）、oe_sj_recall_count（第几道班师诏）
-#   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）
+#   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）、oe_sj_opening_progress_done（1178 年开局的局势进度已调）
 #   议和之后（战局结束后仍保留）：oe_sj_post_peace（议和后五年内）、oe_sj_strip_done（已收兵权）、oe_sj_wronged_general / oe_sj_wronging_emperor（被处死的名将与处死他的天子）、oe_sj_hawks_silenced_song（主战派噤声）、oe_sj_rehabilitation_done（已议过昭雪）
 #   战后立约：oe_sj_song_triumph（宋方近五年全胜：打退金方进攻记 100，北伐告捷记 50）、oe_sj_jin_triumph（金方近五年全胜）；议和、重新开战或另一方全胜时清
 #   第七批：oe_sj_jin_sued_for_peace（金帝刚求过和或两国刚议过一次，一年内不再因惨败求和）；郭药师身上的角色标记 oe_sj_guo_song_asked / oe_sj_guo_jin_asked（归宋、降金各只议一次）
@@ -3759,6 +3759,32 @@ oe_sj_try_open_round_effect = {
 	}
 }
 
+# 任意作用域。1178 年开局：隆兴和议已守十四年，开局按“盟好日固”减一次向危世的积分（每局一次）。
+# 原版在开局任命尚书、路官时也会触发“任命低功绩官员”，各剧本开局都平白带着一百来分，与时局无关；1161 年毁约在先，不必抵，1178 年抵掉。
+# 这些任命有的在开局数日内才发生，所以建面板时与头几次每月结算都查，积分够减才减；过了 1178 年不再补。需要 scope:oe_sj_jin_ruler
+oe_sj_opening_progress_effect = {
+	if = {
+		limit = {
+			game_start_date = 1178.10.1
+			current_date < 1179.1.1
+			NOT = { has_global_variable = oe_sj_opening_progress_done }
+			exists = scope:oe_sj_jin_ruler
+			oe_sj_treaty_in_force_trigger = yes
+			situation:dynastic_cycle ?= {
+				situation_top_has_catalyst = catalyst_oe_sj_treaty_upheld_yearly
+				situation_top_sub_region = {
+					phase_takeover_points:situation_dynastic_cycle_phase_instability >= 100
+				}
+			}
+		}
+		set_global_variable = {
+			name = oe_sj_opening_progress_done
+			value = yes
+		}
+		oe_sj_catalyst_effect = { CATALYST = catalyst_oe_sj_treaty_upheld_yearly }
+	}
+}
+
 # 作用域：金方对峙面板（on_setup）
 oe_sj_standoff_setup_effect = {
 	set_global_variable = {
@@ -3783,6 +3809,8 @@ oe_sj_standoff_setup_effect = {
 			name = oe_sj_treaty_broken
 			value = flag:jin
 		}
+		# 开局前的毁约照样推向危世，与局内毁约（oe_sj_break_treaty_effect）一致
+		oe_sj_catalyst_effect = { CATALYST = catalyst_oe_sj_treaty_broken }
 	}
 	if = {
 		limit = { NOT = { has_global_variable = oe_sj_court_song } }
@@ -3874,6 +3902,8 @@ oe_sj_standoff_monthly_effect = {
 				save_scope_as = oe_sj_song_story
 			}
 		}
+		# 1178 年开局的局势进度
+		oe_sj_opening_progress_effect = yes
 		# 前线将帅名单只用来算和战之议（主战的前线将帅），面板上不列
 		oe_sj_refresh_general_lists_effect = yes
 		oe_sj_hold_field_generals_effect = { OWN = song RIVAL = jin }
