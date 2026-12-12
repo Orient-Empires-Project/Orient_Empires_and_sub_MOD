@@ -188,13 +188,50 @@ oe_standoff_peace_war_crush_trigger = {
 	}
 }
 
-# 作用域：对手。由其领兵、与天子一方的战事都已到可以议和的时候（没有交战也算）
+# 作用域：对手。由其领兵、与天子一方的战事都已到可以议和的时候（没有交战也算）：相持（年限见 oe_standoff_peace_stalemate_days_value）或大败；另须过了两年的速战期
 oe_standoff_peace_wars_ready_trigger = {
 	NOT = {
 		any_character_war = {
 			oe_standoff_peace_war_trigger = yes
 			NOT = { oe_standoff_peace_war_stalemate_trigger = yes }
 			NOT = { oe_standoff_peace_war_rout_trigger = yes }
+		}
+	}
+	oe_standoff_peace_war_window_passed_trigger = yes
+}
+
+# 作用域：战争。还在速战期内、议和不该打断的战争：两国之间、开战未满两年，且有一边领兵的是天子、对手或玩家。
+# 双方 AI 封臣之间的边衅不算，免得此起彼伏，议和遥遥无期
+oe_standoff_peace_fresh_war_trigger = {
+	war_days < oe_standoff_peace_min_war_days_value
+	oe_standoff_peace_realm_war_trigger = yes
+	OR = {
+		primary_attacker = scope:oe_peace_emperor
+		primary_attacker = scope:oe_peace_rival
+		primary_defender = scope:oe_peace_emperor
+		primary_defender = scope:oe_peace_rival
+		primary_attacker = { is_ai = no }
+		primary_defender = { is_ai = no }
+	}
+}
+
+# 任意作用域。两国之间没有还在速战期内的战争
+oe_standoff_peace_war_window_passed_trigger = {
+	scope:oe_peace_rival = {
+		NOT = {
+			any_character_war = { oe_standoff_peace_fresh_war_trigger = yes }
+		}
+	}
+	scope:oe_peace_emperor = {
+		NOT = {
+			any_character_war = { oe_standoff_peace_fresh_war_trigger = yes }
+		}
+	}
+	# 玩家是封臣、两位君主都不在其中的战争
+	NOT = {
+		any_player = {
+			is_at_war = yes
+			any_character_war = { oe_standoff_peace_fresh_war_trigger = yes }
 		}
 	}
 }
