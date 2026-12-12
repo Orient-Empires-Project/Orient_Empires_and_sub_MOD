@@ -89,7 +89,16 @@ oe_standoff_peace_treaty_effect = {
 			value = yes
 		}
 		custom_tooltip = oe_standoff_peace_victory_tt
-		# 按占领划界并取直：须在罢兵之前结算，罢兵后占领即解除
+		# 按战果可收回的失地数，供提示显示（实际划界由 oe_standoff_peace_keep_occupied_effect 另算）
+		save_scope_value_as = {
+			name = oe_peace_victory_counties
+			value = scope:oe_peace_rival.oe_standoff_peace_victory_quota_value
+		}
+		if = {
+			limit = { scope:oe_peace_victory_counties >= 1 }
+			custom_tooltip = oe_standoff_peace_victory_claim_tt
+		}
+		# 按战果与占领划界并取直：须在罢兵之前结算，罢兵后占领即解除、战争分数也读不到了
 		custom_tooltip = oe_standoff_peace_victory_border_tt
 		hidden_effect = { oe_standoff_peace_keep_occupied_effect = yes }
 	}
@@ -763,6 +772,10 @@ oe_standoff_peace_end_war_effect = {
 # 1161 年的宋金边界就是逐州走的（唐、邓二州割自襄邓，泗、商、申诸州也都把公爵领切开），只是走得平顺。
 # 所以逐州结算、再把边界取直。只有胜方（天子）得地，败方占着的州一律归还：
 #   一、底子：天子一方（含同一场战事里的盟友）占着的败方州里，与胜方连成一片的（孤悬敌境的归还）
+#   一之二、战果：用户 2026-12-12 又指出只看占领不合理——那一局金帝惨败求和，宋却只得巩州一州，比大败时的隆兴式还少。
+#     所以占领之外再按战争分数收回失地：对手的分数自 -50（隆兴式的门槛）起每再低 1 分，收回失地的 2%，到 -100 即全数收回，与打满全胜相同。
+#     失地见 oe_standoff_peace_border_goal_trigger；由近及远逐州取，和约旧界归天子一侧的与缺口处的优先。按 1140 年的地图推演：
+#     -75 得襄邓、蔡颍许陈、洛阳、京兆等约二十二州，-80 再加郑、汴，-90 再加关中大半，-100 全数三十九州
 #   二、补缺：没被占、却挨着这些州，且邻州里胜方一侧多于败方一侧的州，一并划走
 #   三、取直：划走后邻州里败方一侧反倒多于胜方一侧的州（突出部）归还；没被占的州必须挨着留下的占领州；再核一遍是否连成一片。反复四轮
 #   四、再补一次缺（只看挨着留下的占领州的）
@@ -798,7 +811,7 @@ oe_standoff_peace_keep_occupied_effect = {
 
 # 任意作用域。算出胜方应得的州，放进列表 oe_pb_final。需要 scope:oe_peace_side_winner、scope:oe_peace_side_loser，以及议和效果里的 scope:oe_peace_emperor、scope:oe_peace_rival
 # 用到的列表：oe_pb_winner_side 天子一方的参战者；oe_pb_occ 被占的州；oe_pb_held 其中连成一片的；oe_pb_cur 拟划走的（含补缺）；oe_pb_out 其中又被剔除的；
-#             oe_pb_conn_1～4 每轮重新核对连通时用；oe_pb_fill 末次补缺；oe_pb_main_before / _after、oe_pb_cut、oe_pb_cut_near 判隔断时用
+#             oe_pb_goal 全部失地；oe_pb_claimed 其中按战果收回的（同时也在 oe_pb_held 里，取直时不退）；oe_pb_conn_1～4 每轮重新核对连通时用；oe_pb_fill 末次补缺；oe_pb_main_before / _after、oe_pb_cut、oe_pb_cut_near 判隔断时用
 # 逐轮外推、逐轮剔除都做到名单不再变化为止（局部变量 oe_pb_size 记上一轮的名单长度），不靠固定轮数，也不依赖“同一轮里先进名单的对后面的即时生效”
 oe_standoff_peace_border_collect_effect = {
 	# 天子一方：天子，以及在对手领兵、与天子一方的战事里站在天子一边的参战者（盟友占的州也算，一并交给天子）
@@ -830,6 +843,46 @@ oe_standoff_peace_border_collect_effect = {
 		}
 	}
 	# 其中与胜方连成一片的
+	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_occ RESULT = oe_pb_held }
+	# 一之二、按战果收回失地：从全部失地（含已占着的）里取满应得的州数（oe_standoff_peace_victory_quota_value）。
+	#         每次取一个挨着胜方的州，先后见 oe_standoff_peace_border_claim_order_value。取到的记入 oe_pb_claimed，取直时不再退回，免得应得的州数落空；
+	#         其余占领地（含没取到的失地）照常补缺、取直
+	set_local_variable = {
+		name = oe_pb_left
+		value = scope:oe_peace_side_loser.oe_standoff_peace_victory_quota_value
+	}
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = { oe_standoff_peace_border_goal_trigger = yes }
+			add_to_list = oe_pb_goal
+		}
+	}
+	while = {
+		limit = {
+			local_var:oe_pb_left >= 1
+			any_in_list = {
+				list = oe_pb_goal
+				oe_standoff_peace_border_claimable_trigger = yes
+			}
+		}
+		ordered_in_list = {
+			list = oe_pb_goal
+			limit = { oe_standoff_peace_border_claimable_trigger = yes }
+			order_by = oe_standoff_peace_border_claim_order_value
+			add_to_list = oe_pb_claimed
+			if = {
+				limit = {
+					NOT = { is_in_list = oe_pb_held }
+				}
+				add_to_list = oe_pb_held
+			}
+		}
+		change_local_variable = {
+			name = oe_pb_left
+			add = -1
+		}
+	}
+	# 原先孤悬敌境的占领地，可能已因收回的失地与胜方相连
 	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_occ RESULT = oe_pb_held }
 	every_in_list = {
 		list = oe_pb_held
@@ -1068,12 +1121,13 @@ oe_standoff_peace_border_round_effect = {
 	}
 }
 
-# 剔除一遍突出部：占领州在邻州里败方一侧多于胜方一侧时归还；没被占的州两侧相等时也归还（相等时以占领为准）
+# 剔除一遍突出部：占领州在邻州里败方一侧多于胜方一侧时归还；没被占的州两侧相等时也归还（相等时以占领为准）。按战果收回的不退
 oe_standoff_peace_border_trim_pass_effect = {
 	every_in_list = {
 		list = oe_pb_cur
 		limit = {
 			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = oe_pb_claimed }
 			OR = {
 				oe_standoff_peace_border_winner_side_value < oe_standoff_peace_border_loser_side_value
 				AND = {

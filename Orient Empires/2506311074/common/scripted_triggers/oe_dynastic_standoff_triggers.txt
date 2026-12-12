@@ -324,13 +324,75 @@ oe_standoff_peace_border_loser_held_trigger = {
 	holder ?= { top_liege = scope:oe_peace_side_loser }
 }
 
+# 作用域：州（败方的）。失地：宋胜式和约按战果收回的范围。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+#   天子一方进攻、对手惨败的战争：其目标之内的州
+#   对手是金帝：另加和约边界归天子一侧的州；若惨败的只有金方自己发动的战争（宋方没有战争目标），按开局北伐的京西、荆湖北、关内算
+oe_standoff_peace_border_goal_trigger = {
+	is_landless_type_title = no
+	save_temporary_scope_as = oe_pb_goal_county
+	OR = {
+		AND = {
+			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+			OR = {
+				oe_song_jin_border_song_side_trigger = yes
+				AND = {
+					scope:oe_peace_rival = {
+						NOT = {
+							any_character_war = { oe_standoff_peace_war_goal_won_trigger = yes }
+						}
+					}
+					any_this_title_or_de_jure_above = {
+						OR = {
+							this = title:k_henan
+							this = title:k_shannan
+							this = title:k_guannei
+						}
+					}
+				}
+			}
+		}
+		scope:oe_peace_rival = {
+			any_character_war = {
+				oe_standoff_peace_war_goal_won_trigger = yes
+				casus_belli = {
+					any_target_title = {
+						OR = {
+							this = scope:oe_pb_goal_county
+							is_de_jure_liege_or_above_target = scope:oe_pb_goal_county
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+# 作用域：战争。天子一方进攻、对手领兵防守而惨败的战争
+oe_standoff_peace_war_goal_won_trigger = {
+	oe_standoff_peace_war_trigger = yes
+	NOT = { oe_standoff_peace_side_war_trigger = yes }
+	primary_defender = scope:oe_peace_rival
+	oe_standoff_peace_war_crush_trigger = yes
+}
+
+# 还没按战果取到、且挨着胜方现有的州或拟划走的州
+oe_standoff_peace_border_claimable_trigger = {
+	NOT = { is_in_list = oe_pb_claimed }
+	any_neighboring_county = {
+		OR = {
+			oe_standoff_peace_border_winner_held_trigger = yes
+			is_in_list = oe_pb_held
+		}
+	}
+}
+
 # 拟划走、且没有被剔除
 oe_standoff_peace_border_kept_trigger = {
 	is_in_list = oe_pb_cur
 	NOT = { is_in_list = oe_pb_out }
 }
 
-# 被胜方占着、与胜方连成一片、且没有被剔除
+# 被胜方占着（或按战果收回）、与胜方连成一片、且没有被剔除
 oe_standoff_peace_border_kept_occupied_trigger = {
 	is_in_list = oe_pb_held
 	NOT = { is_in_list = oe_pb_out }

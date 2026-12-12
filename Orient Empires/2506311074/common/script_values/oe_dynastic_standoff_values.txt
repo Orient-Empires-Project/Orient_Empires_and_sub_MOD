@@ -105,7 +105,7 @@ oe_standoff_peace_stalemate_years_value = {	# 提示里显示用
 }
 oe_standoff_peace_stalemate_max_score_value = 25
 oe_standoff_peace_rout_score_value = -50
-#   惨败：对手一方的战争分数不高于 -75（和约改为“宋胜式”：天子不称臣、不纳岁贡，按天子一方的占领逐州划界并取直）
+#   惨败：对手一方的战争分数不高于 -75（和约改为“宋胜式”：天子不称臣、不纳岁贡，按战争分数收回失地，连同占领地逐州划界并取直）
 oe_standoff_peace_crush_score_value = -75
 
 # 隆兴式和约的岁贡比例（隆兴和议岁币银绢各 20 万，绍兴和议各 25 万）
@@ -140,8 +140,72 @@ oe_standoff_border_jin_side_count_value = {
 	}
 }
 
+# 宋胜式和约按战果收回的失地。作用域：对手；需要 scope:oe_peace_emperor、scope:oe_peace_rival。须在罢兵前取
+# 战果：对手惨败的各场战争里天子一方的战争分数，几场都惨败时相加，以 100 为限
+oe_standoff_peace_victory_score_value = {
+	value = 0
+	every_character_war = {
+		limit = {
+			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
+			oe_standoff_peace_war_crush_trigger = yes
+		}
+		if = {
+			limit = { primary_attacker = scope:oe_peace_rival }
+			subtract = attacker_war_score
+		}
+		else = { subtract = defender_war_score }
+	}
+	max = 100
+}
+
+# 收回的比例：从隆兴式的门槛（50 分）起算为 0，满 100 分为 1
+oe_standoff_peace_victory_share_value = {
+	value = oe_standoff_peace_victory_score_value
+	add = oe_standoff_peace_rout_score_value
+	divide = {
+		value = 100
+		add = oe_standoff_peace_rout_score_value
+	}
+	min = 0
+	max = 1
+}
+
+# 应收回几个州（已占着的算在内）
+oe_standoff_peace_victory_quota_value = {
+	value = 0
+	every_sub_realm_county = {
+		limit = { oe_standoff_peace_border_goal_trigger = yes }
+		add = 1
+	}
+	multiply = oe_standoff_peace_victory_share_value
+	ceiling = yes
+}
+
+# 收回的先后。作用域：州。和约旧界归宋一侧的（襄阳、寿州等）最先，其次是已占着的；
+# 其余按邻州，胜方一侧越多、败方一侧越少越先，界线因此自然走平
+oe_standoff_peace_border_claim_order_value = {
+	value = oe_standoff_peace_border_winner_side_first_value
+	multiply = 11
+	subtract = {
+		value = oe_standoff_peace_border_loser_side_first_value
+		multiply = 10
+	}
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+			oe_song_jin_border_song_side_trigger = yes
+		}
+		add = 1000
+	}
+	if = {
+		limit = { is_in_list = oe_pb_occ }
+		add = 500
+	}
+}
+
 # 宋胜式和约的划界（oe_standoff_peace_border_collect_effect；需要 scope:oe_peace_side_winner、scope:oe_peace_side_loser）。作用域都是州
-# 邻州里胜方一侧、败方一侧各有几个。“_first_”两项用于第一次补缺，只把连成一片的占领州算作胜方一侧；另两项把所有拟划走的州都算上
+# 邻州里胜方一侧、败方一侧各有几个。“_first_”两项用于第一次补缺，只把连成一片的占领州（含按战果收回的）算作胜方一侧；另两项把所有拟划走的州都算上
 oe_standoff_peace_border_winner_side_first_value = {
 	value = 0
 	every_neighboring_county = {
