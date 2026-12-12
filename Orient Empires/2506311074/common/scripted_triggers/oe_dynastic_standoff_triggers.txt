@@ -189,11 +189,35 @@ oe_standoff_peace_war_crush_trigger = {
 	}
 }
 
-# 作用域：对手。由其领兵、与天子一方的战事都已到可以议和的时候（没有交战也算）：相持（年限见 oe_standoff_peace_stalemate_days_value）或大败；另须过了两年的速战期
+# 作用域：战争。封臣边战：AI 封臣自行发动的战争（不含奉命北伐用的“收复失地”与金方南侵）。议和不必等它，也不凭它定和约的轻重；立约时一并罢兵。
+# 守方领兵者是两位君主以外的玩家时不算边战，照常等待
+oe_standoff_peace_side_war_trigger = {
+	primary_attacker = {
+		is_ai = yes
+		NOR = {
+			this = scope:oe_peace_emperor
+			this = scope:oe_peace_rival
+		}
+	}
+	NOR = {
+		using_cb = oe_recover_lost_lands_cb
+		using_cb = oe_jurchen_invasion_cb
+	}
+	primary_defender = {
+		OR = {
+			is_ai = yes
+			this = scope:oe_peace_emperor
+			this = scope:oe_peace_rival
+		}
+	}
+}
+
+# 作用域：对手。由其领兵、与天子一方的战事都已到可以议和的时候（没有交战也算，封臣边战不计）：相持（年限见 oe_standoff_peace_stalemate_days_value）或大败；另须过了两年的速战期
 oe_standoff_peace_wars_ready_trigger = {
 	NOT = {
 		any_character_war = {
 			oe_standoff_peace_war_trigger = yes
+			NOT = { oe_standoff_peace_side_war_trigger = yes }
 			NOT = { oe_standoff_peace_war_stalemate_trigger = yes }
 			NOT = { oe_standoff_peace_war_rout_trigger = yes }
 		}
@@ -202,10 +226,12 @@ oe_standoff_peace_wars_ready_trigger = {
 }
 
 # 作用域：战争。还在速战期内、议和不该打断的战争：两国之间、开战未满两年，且有一边领兵的是天子、对手或玩家。
-# 双方 AI 封臣之间的边衅不算，免得此起彼伏，议和遥遥无期
+# 双方 AI 封臣之间的边衅、AI 封臣自行发动的边战都不算，免得此起彼伏，议和遥遥无期
+# （曾有一局韩世忠 1139 年自行攻寿州，金帝是守方领兵者，议和因此又被推迟到 1142 年以后）
 oe_standoff_peace_fresh_war_trigger = {
 	war_days < oe_standoff_peace_min_war_days_value
 	oe_standoff_peace_realm_war_trigger = yes
+	NOT = { oe_standoff_peace_side_war_trigger = yes }
 	OR = {
 		primary_attacker = scope:oe_peace_emperor
 		primary_attacker = scope:oe_peace_rival
@@ -246,6 +272,7 @@ oe_standoff_peace_at_war_trigger = {
 oe_standoff_peace_rival_routed_trigger = {
 	any_character_war = {
 		oe_standoff_peace_war_trigger = yes
+		NOT = { oe_standoff_peace_side_war_trigger = yes }
 		oe_standoff_peace_war_rout_trigger = yes
 	}
 }
@@ -254,6 +281,7 @@ oe_standoff_peace_rival_routed_trigger = {
 oe_standoff_peace_rival_crushed_trigger = {
 	any_character_war = {
 		oe_standoff_peace_war_trigger = yes
+		NOT = { oe_standoff_peace_side_war_trigger = yes }
 		oe_standoff_peace_war_crush_trigger = yes
 	}
 }
