@@ -71,6 +71,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 #   oe_sj_standoff_seen      出现过南北对峙（此后重开的轮次算“南北再战”）
 #   oe_sj_court_song、oe_sj_court_jin    两国的和战之议（-100 主和 ～ +100 主战）
 #   oe_sj_both_dovish_months             双方同时主和当道已满几个月
+#   oe_sj_panel_opening                  只在故事建立时的首次刷新里存在：只挂修正、填面板，不推进和战之议与交战月数，不弹通知
 #   一次性标记：oe_sj_jingkang_done、oe_sj_nandu_done、oe_sj_dongjing_lost / _recovered、oe_sj_xijing_lost / _recovered、oe_sj_guanzhong_lost / _recovered
 #   oe_sj_yanshan_window     联兵伐辽战胜后的燕山归属窗口
 #   靖康与南渡：oe_sj_jingkang_year（靖康之年）、oe_sj_jingkang_recent（靖康后两年内，南渡立国的期限）、oe_sj_returnee_window（靖康后四年内）、oe_sj_returned_dongjing（已还都东京）、oe_sj_returnee_done（已议过纵俘南归）
@@ -167,13 +168,37 @@ oe_sj_setup_effect = {
 	}
 }
 
-# 作用域：金方故事。每月结算（故事主人是金帝时才调用）
+# 作用域：金方故事。每月结算（故事主人是金帝时才调用）：先刷新两国的面板，再议会弹事件、会改局面的几项
 oe_sj_master_monthly_effect = {
-	save_scope_as = oe_sj_jin_story
 	if = {
 		limit = { NOT = { has_global_variable = oe_sj_active } }
 		oe_sj_setup_effect = yes
 	}
+	oe_sj_refresh_panels_effect = yes
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			NOT = { title:h_china.holder = scope:oe_sj_jin_ruler }
+		}
+		# 东京、西京、关中失而复得
+		oe_sj_update_recovery_effect = yes
+
+		oe_sj_auto_peace_check_effect = yes
+		oe_sj_jin_sue_for_peace_check_effect = yes
+
+		# 南渡、被俘朝臣南归
+		oe_sj_nandu_check_effect = yes
+		oe_sj_returnee_check_effect = yes
+
+		# 郭药师归宋、降金
+		oe_sj_guo_yaoshi_check_effect = yes
+	}
+}
+
+# 作用域：金方故事。刷新两国的面板：阶段、宋方故事（没有就建）、双方目标与将帅名单、争夺区占比、和战之议、开战控制、玩家将帅的面板。
+# 故事建立时先做一次（on_setup），天子与前线将帅当天就有面板和决议，不必等到第一次每月结算；此后由每月结算调用
+oe_sj_refresh_panels_effect = {
+	save_scope_as = oe_sj_jin_story
 	story_owner = { save_scope_as = oe_sj_jin_ruler }
 	set_global_variable = {
 		name = oe_sj_jin_ruler
@@ -186,7 +211,6 @@ oe_sj_master_monthly_effect = {
 		}
 		title:h_china.holder = { save_scope_as = oe_sj_song_ruler }
 		oe_sj_update_stage_effect = yes
-		oe_sj_update_recovery_effect = yes
 
 		# 宋方故事：天子没有就建一个
 		scope:oe_sj_song_ruler = {
@@ -233,21 +257,12 @@ oe_sj_master_monthly_effect = {
 				oe_sj_court_monthly_effect = { OWN = song RIVAL = jin }
 			}
 		}
-		oe_sj_auto_peace_check_effect = yes
-		oe_sj_jin_sue_for_peace_check_effect = yes
 
 		# 开战控制
 		oe_sj_refresh_war_focus_effect = yes
 
 		# 玩家是前线将帅时，给他建将帅面板
 		oe_sj_create_general_stories_effect = yes
-
-		# 南渡、被俘朝臣南归
-		oe_sj_nandu_check_effect = yes
-		oe_sj_returnee_check_effect = yes
-
-		# 郭药师归宋、降金
-		oe_sj_guo_yaoshi_check_effect = yes
 	}
 	else = {
 		# 乱世：没有天子。战局不结束，阶段记为天下大乱，开战控制解除；面板上的南侵目标改列乱世里的南侵对象（设计 15.4）
@@ -575,7 +590,10 @@ oe_sj_court_monthly_effect = {
 
 	# 连续交战的月数
 	if = {
-		limit = { oe_sj_at_war_trigger = yes }
+		limit = {
+			NOT = { has_global_variable = oe_sj_panel_opening }
+			oe_sj_at_war_trigger = yes
+		}
 		if = {
 			limit = { has_variable = oe_sj_war_months }
 			change_variable = {
@@ -944,9 +962,13 @@ oe_sj_court_monthly_effect = {
 		add = var:oe_sj_d_revert
 	}
 
-	change_variable = {
-		name = oe_sj_court
-		add = var:oe_sj_d_total
+	# 故事刚建立时只算出各项推力供面板显示，从下个月起才推动
+	if = {
+		limit = { NOT = { has_global_variable = oe_sj_panel_opening } }
+		change_variable = {
+			name = oe_sj_court
+			add = var:oe_sj_d_total
+		}
 	}
 	if = {
 		limit = { var:oe_sj_court > oe_sj_court_max_value }
@@ -1069,6 +1091,7 @@ oe_sj_apply_court_tier_effect = {
 		if = {
 			limit = {
 				is_ai = no
+				NOT = { has_global_variable = oe_sj_panel_opening }
 				NOT = { has_character_modifier = oe_sj_court_dove_dominant_modifier }
 				NOT = { has_character_flag = oe_sj_court_notified }
 			}
@@ -1089,6 +1112,7 @@ oe_sj_apply_court_tier_effect = {
 		if = {
 			limit = {
 				is_ai = no
+				NOT = { has_global_variable = oe_sj_panel_opening }
 				NOT = { has_character_modifier = oe_sj_court_hawk_dominant_modifier }
 				NOT = { has_character_flag = oe_sj_court_notified }
 			}
@@ -1850,6 +1874,16 @@ oe_sj_general_story_refresh_effect = {
 				save_scope_as = oe_sj_liege_story
 			}
 		}
+	}
+	# 金方故事建立时顺带建的将帅面板：那时金方故事可能还查不到，直接用已存的作用域
+	if = {
+		limit = {
+			NOT = { exists = scope:oe_sj_liege_story }
+			exists = scope:oe_sj_jin_story
+			exists = scope:oe_sj_jin_ruler
+			story_owner = { liege ?= scope:oe_sj_jin_ruler }
+		}
+		scope:oe_sj_jin_story = { save_scope_as = oe_sj_liege_story }
 	}
 	if = {
 		limit = { exists = scope:oe_sj_liege_story }
@@ -3217,7 +3251,12 @@ oe_sj_standoff_setup_effect = {
 		value = flag:standoff
 	}
 	# 先结算一次：建宋方面板，并按当前的和战之议给两位君主挂上修正
+	set_global_variable = {
+		name = oe_sj_panel_opening
+		value = yes
+	}
 	oe_sj_standoff_monthly_effect = yes
+	remove_global_variable = oe_sj_panel_opening
 }
 
 # 作用域：金方对峙面板（on_end）。宋方对峙面板一并结束；战局没有接着开时撤掉和战之议的修正；对峙已瓦解的，当即看能否重开战局
@@ -3310,8 +3349,11 @@ oe_sj_standoff_monthly_effect = {
 			}
 		}
 		# 和约已不在时，双方同时主和当道满一年即自动重订（和约仍在时这一步不成立）
-		oe_sj_auto_peace_check_effect = yes
-		oe_sj_jin_sue_for_peace_check_effect = yes
+		if = {
+			limit = { NOT = { has_global_variable = oe_sj_panel_opening } }
+			oe_sj_auto_peace_check_effect = yes
+			oe_sj_jin_sue_for_peace_check_effect = yes
+		}
 	}
 }
 
