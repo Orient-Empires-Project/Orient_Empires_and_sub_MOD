@@ -81,7 +81,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 #   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）
 #   议和之后（战局结束后仍保留）：oe_sj_post_peace（议和后五年内）、oe_sj_strip_done（已收兵权）、oe_sj_wronged_general / oe_sj_wronging_emperor（被处死的名将与处死他的天子）、oe_sj_hawks_silenced_song（主战派噤声）、oe_sj_rehabilitation_done（已议过昭雪）
 #   第七批：oe_sj_jin_sued_for_peace（金帝刚求过和或两国刚议过一次，一年内不再因惨败求和）；郭药师身上的角色标记 oe_sj_guo_song_asked / oe_sj_guo_jin_asked（归宋、降金各只议一次）
-# 两个故事上的变量（面板显示用）：oe_sj_share（本方在争夺区所占百分比，只写在和战之议的提示里）、oe_sj_court（本方和战之议）、oe_sj_d_*（上月各项推力）、
+# 两个故事上的变量（面板显示用）：oe_sj_zone_gain（开战以来本方在争夺区的净得失，百分比，只写在和战之议的提示里）、oe_sj_court（本方和战之议）、oe_sj_d_*（上月各项推力）、
 #   oe_invasion_target_list、oe_sj_song_target_list、oe_sj_song_general_list、oe_sj_jin_general_list、oe_sj_dove_minister、oe_sj_war_months；
 #   oe_sj_d_movement（天命局势里两派的实力对比，只对天子一方）；对峙面板上另有 oe_sj_d_treaty、oe_sj_d_strength（对峙期才有的两项推力），金方对峙面板上有 oe_sj_standoff_at_war
 
@@ -125,6 +125,44 @@ oe_sj_setup_effect = {
 		}
 		character:jiangning_qin_006 = {
 			oe_sj_jin_pact_effect = { MODE = leverage }
+		}
+	}
+	# 1134 年开局：挞懒（时任元帅左监军）入 AI 金帝的议政会掌兵，金廷主和之议由他主持；已任别的官职则转任，现任是玩家时不动
+	if = {
+		limit = {
+			game_start_date = 1134.5.26
+			current_date < 1134.7.1
+			scope:oe_sj_jin_ruler = {
+				is_ai = yes
+				NOT = {
+					any_councillor = {
+						is_ai = no
+						has_council_position = councillor_marshal
+					}
+				}
+			}
+			character:jurchen315 ?= {
+				is_alive = yes
+				is_ai = yes
+				is_imprisoned = no
+				liege = scope:oe_sj_jin_ruler
+				oe_sj_chief_minister_trigger = no
+				can_be_marshal_trigger = { COURT_OWNER = scope:oe_sj_jin_ruler }
+			}
+		}
+		# 先解去现职，免得变成两人对调
+		if = {
+			limit = {
+				character:jurchen315 = { is_councillor_of = scope:oe_sj_jin_ruler }
+			}
+			scope:oe_sj_jin_ruler = { fire_councillor = character:jurchen315 }
+		}
+		scope:oe_sj_jin_ruler = {
+			assign_councillor_type = {
+				type = councillor_marshal
+				target = character:jurchen315
+				remove_existing_councillor = yes
+			}
 		}
 	}
 	if = {
@@ -254,8 +292,8 @@ oe_sj_refresh_panels_effect = {
 		oe_sj_hold_field_generals_effect = { OWN = song RIVAL = jin }
 		oe_sj_hold_field_generals_effect = { OWN = jin RIVAL = song }
 		set_variable = {
-			name = oe_sj_share
-			value = oe_sj_zone_jin_share_value
+			name = oe_sj_zone_gain
+			value = oe_sj_zone_jin_gain_value
 		}
 		if = {
 			limit = { exists = scope:oe_sj_song_story }
@@ -276,8 +314,8 @@ oe_sj_refresh_panels_effect = {
 			oe_sj_copy_list_effect = { LIST = oe_sj_song_general_list }
 			scope:oe_sj_song_story = {
 				set_variable = {
-					name = oe_sj_share
-					value = oe_sj_zone_song_share_value
+					name = oe_sj_zone_gain
+					value = oe_sj_zone_song_gain_value
 				}
 			}
 		}
@@ -666,7 +704,7 @@ oe_sj_court_monthly_effect = {
 		remove_variable = oe_sj_war_months
 	}
 
-	# 主和权臣：君主的议政会成员里按 oe_sj_dove_minister_trigger 挑一人
+	# 主和权臣：君主的执政大臣里按 oe_sj_dove_minister_trigger 挑一人
 	if = {
 		limit = { has_variable = oe_sj_dove_minister }
 		remove_variable = oe_sj_dove_minister
@@ -675,6 +713,7 @@ oe_sj_court_monthly_effect = {
 		ordered_councillor = {
 			limit = {
 				oe_sj_dove_minister_trigger = yes
+				oe_sj_chief_minister_trigger = yes
 				NOT = { this = scope:oe_sj_$OWN$_ruler }
 			}
 			order_by = oe_sj_dove_minister_score_value
@@ -689,7 +728,7 @@ oe_sj_court_monthly_effect = {
 		}
 	}
 
-	# 战况：本方在两国之间的战争里战争分数不低于 25 推向主战，对方不低于 25 推向主和
+	# 战况：本方在两国之间的战争里战争分数不低于 25 推向主战 3，不低于 10 推 1；对方领先则同样推向主和
 	set_variable = {
 		name = oe_sj_d_war
 		value = 0
@@ -708,8 +747,23 @@ oe_sj_court_monthly_effect = {
 			value = -3
 		}
 	}
+	else_if = {
+		limit = { oe_sj_side_war_score_trigger = { OWN = $OWN$ SCORE = 10 } }
+		set_variable = {
+			name = oe_sj_d_war
+			value = 1
+		}
+	}
+	else_if = {
+		limit = { oe_sj_side_war_score_trigger = { OWN = $RIVAL$ SCORE = 10 } }
+		set_variable = {
+			name = oe_sj_d_war
+			value = -1
+		}
+	}
 
-	# 战局：本方在争夺区占六成以上推向主战，不足四成推向主和。南渡以后才计：此前争夺区本来都在宋方，金无地不等于处劣势
+	# 战局：开战以来本方在争夺区净得 3% 推向主战 1，净得 8% 推 2；净失则同样推向主和。南渡以后才计。
+	# 不看两国各占多少：1134 年宋在争夺区只占两成多，照占比算会年年推向主和
 	set_variable = {
 		name = oe_sj_d_zone
 		value = 0
@@ -717,8 +771,8 @@ oe_sj_court_monthly_effect = {
 	if = {
 		limit = {
 			oe_sj_late_stage_trigger = yes
-			has_variable = oe_sj_share
-			var:oe_sj_share >= 60
+			has_variable = oe_sj_zone_gain
+			var:oe_sj_zone_gain >= 8
 		}
 		set_variable = {
 			name = oe_sj_d_zone
@@ -728,16 +782,38 @@ oe_sj_court_monthly_effect = {
 	else_if = {
 		limit = {
 			oe_sj_late_stage_trigger = yes
-			has_variable = oe_sj_share
-			var:oe_sj_share <= 40
+			has_variable = oe_sj_zone_gain
+			var:oe_sj_zone_gain <= -8
 		}
 		set_variable = {
 			name = oe_sj_d_zone
 			value = -2
 		}
 	}
+	else_if = {
+		limit = {
+			oe_sj_late_stage_trigger = yes
+			has_variable = oe_sj_zone_gain
+			var:oe_sj_zone_gain >= 3
+		}
+		set_variable = {
+			name = oe_sj_d_zone
+			value = 1
+		}
+	}
+	else_if = {
+		limit = {
+			oe_sj_late_stage_trigger = yes
+			has_variable = oe_sj_zone_gain
+			var:oe_sj_zone_gain <= -3
+		}
+		set_variable = {
+			name = oe_sj_d_zone
+			value = -1
+		}
+	}
 
-	# 迎还之议：对方扣押着君主的父母或配偶
+	# 迎还之议：对方扣押着君主的父母或配偶，推向主和 1；朝中有主和权臣借此立言时推 2
 	set_variable = {
 		name = oe_sj_d_captive
 		value = 0
@@ -755,11 +831,18 @@ oe_sj_court_monthly_effect = {
 		}
 		set_variable = {
 			name = oe_sj_d_captive
-			value = -2
+			value = -1
+		}
+		if = {
+			limit = { exists = scope:oe_sj_dove_$OWN$ }
+			change_variable = {
+				name = oe_sj_d_captive
+				add = -1
+			}
 		}
 	}
 
-	# 主和权臣：按其谋略、外交里较高的一项
+	# 主和权臣：按其谋略、外交里较高的一项；史实的主和大臣至少推 2
 	set_variable = {
 		name = oe_sj_d_dove
 		value = 0
@@ -784,6 +867,7 @@ oe_sj_court_monthly_effect = {
 			limit = {
 				scope:oe_sj_dove_$OWN$ = {
 					OR = {
+						oe_sj_known_dove_trigger = yes
 						intrigue >= 12
 						diplomacy >= 12
 					}
@@ -1982,7 +2066,7 @@ oe_sj_general_story_refresh_effect = {
 	if = {
 		limit = { exists = scope:oe_sj_liege_story }
 		# 和战之议的提示要列出各项推力，一并抄来
-		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_share }
+		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_zone_gain }
 		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_war }
 		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_zone }
 		oe_sj_copy_panel_variable_effect = { NAME = oe_sj_d_captive }

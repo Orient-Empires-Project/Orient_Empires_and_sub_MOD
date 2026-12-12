@@ -1,6 +1,6 @@
 ﻿# [OE] 宋金战局（宋金故事链）用到的数值
 
-# ---- 争夺区占比（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
+# ---- 争夺区（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
 oe_sj_zone_song_count_value = {
 	value = 0
 	scope:oe_sj_song_ruler = {
@@ -21,9 +21,37 @@ oe_sj_zone_jin_count_value = {
 	}
 }
 
-# 宋方在争夺区里所占的百分比（双方合计为 100）
-oe_sj_zone_song_share_value = {
-	value = oe_sj_zone_song_count_value
+# 争夺区里被对方一国占领着的州数
+oe_sj_zone_song_occupied_value = {	# 宋方占着的金州
+	value = 0
+	scope:oe_sj_jin_ruler = {
+		every_sub_realm_county = {
+			limit = {
+				oe_sj_zone_county_trigger = yes
+				county_controller ?= { top_liege = scope:oe_sj_song_ruler }
+			}
+			add = 1
+		}
+	}
+}
+
+oe_sj_zone_jin_occupied_value = {	# 金方占着的宋州
+	value = 0
+	scope:oe_sj_song_ruler = {
+		every_sub_realm_county = {
+			limit = {
+				oe_sj_zone_county_trigger = yes
+				county_controller ?= { top_liege = scope:oe_sj_jin_ruler }
+			}
+			add = 1
+		}
+	}
+}
+
+# 开战以来在争夺区里的净得失，折成占争夺区的百分比。土地在战争结束时才易手，所以交战中的得失就是双方占领之差；没有交战时为 0
+oe_sj_zone_song_gain_value = {
+	value = oe_sj_zone_song_occupied_value
+	subtract = oe_sj_zone_jin_occupied_value
 	multiply = 100
 	divide = {
 		value = oe_sj_zone_song_count_value
@@ -33,9 +61,9 @@ oe_sj_zone_song_share_value = {
 	round = yes
 }
 
-oe_sj_zone_jin_share_value = {
-	value = 100
-	subtract = oe_sj_zone_song_share_value
+oe_sj_zone_jin_gain_value = {
+	value = 0
+	subtract = oe_sj_zone_song_gain_value
 }
 
 # ---- 和战之议 ----
@@ -85,7 +113,7 @@ oe_sj_court_hawkish_peace_cost_value = 300	# 主战占优时议和（决议“�
 
 # 各剧本开局时两国和战之议的初值，依史实定；只在战局或对峙面板首次建立时用，其余开局从 0 起
 #   1121.3.18 宋徽宗君臣力主联金复燕；金举国攻辽，与宋有约，还没到主战当道
-#   1134.5.26 宋用岳飞收复襄阳，同时仍遣使议和；金与伪齐谋划南下，当年九月攻淮南
+#   1134.5.26 宋用岳飞收复襄阳，同时仍遣使议和；金主力已北还，当年九月攻淮南出于刘豫请兵
 #   1161.9.8  完颜亮毁约，举国南征；宋罢汤思退、用陈康伯，朝议转向抵抗
 #   1178.10.1 隆兴和议已十余年，虞允文死后孝宗不再谋北伐，史浩复相；金世宗与民休息
 #   1234.1.1  宋联蒙灭金，当年又有端平入洛；金哀宗困守蔡州，前一年曾遣使向宋借粮求和
@@ -120,7 +148,7 @@ oe_sj_court_start_jin_value = {
 	}
 	if = {
 		limit = { game_start_date = 1134.5.26 }
-		add = 40
+		add = 20
 	}
 	if = {
 		limit = { game_start_date = 1161.9.8 }
@@ -191,7 +219,7 @@ oe_sj_court_revert_value = {
 	multiply = -1
 }
 
-# 作用域：故事。久战厌战：与对方连续交战每满一年，每月多推向主和 1，至多 4
+# 作用域：故事。久战厌战：与对方连续交战满两年起，每月推向主和 1，此后每满一年加 1，至多 4
 oe_sj_court_weary_value = {
 	value = 0
 	if = {
@@ -199,12 +227,14 @@ oe_sj_court_weary_value = {
 		add = var:oe_sj_war_months
 		divide = 12
 		floor = yes
+		subtract = 1
+		min = 0
 		max = 4
 		multiply = -1
 	}
 }
 
-# 作用域：角色（主和权臣的人选）。挑人用：谋略与外交里较高的一项；秦桧（宋）、挞懒（金）在任时优先，史实上两人主持和议
+# 作用域：角色（主和权臣的人选）。挑人用：谋略与外交里较高的一项；史实的主和大臣（见 oe_sj_known_dove_trigger）在任时优先
 oe_sj_dove_minister_score_value = {
 	value = intrigue
 	if = {
@@ -212,12 +242,7 @@ oe_sj_dove_minister_score_value = {
 		value = diplomacy
 	}
 	if = {
-		limit = {
-			OR = {
-				this = character:jiangning_qin_006
-				this = character:jurchen315
-			}
-		}
+		limit = { oe_sj_known_dove_trigger = yes }
 		add = 100
 	}
 }
