@@ -731,3 +731,85 @@ oe_sj_chaos_tier_4_trigger = {
 		oe_sj_chaos_title_has_land_trigger = { TITLE = k_xichuan }
 	}
 }
+
+# ---- 郭药师（设计 11 D5；需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler）----
+
+# 作用域：郭药师。可以举州归宋：还在辽一方，其最高领主正被天子联兵攻打（oe_liao_alliance_cb），战事已对辽不利或已到史实的时候（1122 年十月）
+oe_sj_guo_can_join_song_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_imprisoned = no
+	is_independent_ruler = no
+	NOT = { has_character_flag = oe_sj_guo_song_asked }
+	NOT = { has_character_flag = oe_sj_guo_jin_asked }
+	top_liege = {
+		save_temporary_scope_as = oe_sj_guo_liege
+		NOR = {
+			this = scope:oe_sj_song_ruler
+			this = scope:oe_sj_jin_ruler
+		}
+		any_character_war = {
+			using_cb = oe_liao_alliance_cb
+			is_defender = scope:oe_sj_guo_liege
+			is_attacker = scope:oe_sj_song_ruler
+			OR = {
+				attacker_war_score >= oe_sj_guo_join_song_war_score_value
+				current_date >= 1122.10.25
+			}
+		}
+	}
+}
+
+# 作用域：郭药师。事件 oe_song_jin.0300 送达与作答时重新核验：仍在原主麾下，天子仍在联兵攻打其主
+oe_sj_guo_join_song_valid_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_imprisoned = no
+	is_independent_ruler = no
+	exists = scope:oe_sj_song_ruler
+	scope:oe_sj_song_ruler = { is_alive = yes }
+	top_liege = {
+		save_temporary_scope_as = oe_sj_guo_liege
+		NOR = {
+			this = scope:oe_sj_song_ruler
+			this = scope:oe_sj_jin_ruler
+		}
+		any_character_war = {
+			using_cb = oe_liao_alliance_cb
+			is_defender = scope:oe_sj_guo_liege
+			is_attacker = scope:oe_sj_song_ruler
+		}
+	}
+}
+
+# 作用域：郭药师。可以降金：已是天子的封臣，金帝正领兵攻打天子，其辖地与金境接壤或已被金方占领
+oe_sj_guo_can_join_jin_trigger = {
+	NOT = { has_character_flag = oe_sj_guo_jin_asked }
+	oe_sj_guo_join_jin_valid_trigger = yes
+}
+
+# 作用域：郭药师。事件 oe_song_jin.0301 送达与作答时重新核验（当地战况也在内：金兵已退、辖地不再临敌则作罢）
+oe_sj_guo_join_jin_valid_trigger = {
+	is_alive = yes
+	is_landed = yes
+	is_imprisoned = no
+	exists = scope:oe_sj_song_ruler
+	exists = scope:oe_sj_jin_ruler
+	NOT = { this = scope:oe_sj_song_ruler }
+	top_liege = scope:oe_sj_song_ruler
+	scope:oe_sj_jin_ruler = {
+		is_alive = yes
+		any_character_war = {
+			primary_attacker = scope:oe_sj_jin_ruler
+			primary_defender = scope:oe_sj_song_ruler
+		}
+	}
+	any_sub_realm_county = {
+		OR = {
+			county_controller ?= { top_liege = scope:oe_sj_jin_ruler }
+			any_neighboring_county = {
+				holder ?= { top_liege = scope:oe_sj_jin_ruler }
+			}
+		}
+	}
+}

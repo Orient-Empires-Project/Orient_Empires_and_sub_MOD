@@ -245,6 +245,9 @@ oe_sj_master_monthly_effect = {
 		# 南渡、被俘朝臣南归
 		oe_sj_nandu_check_effect = yes
 		oe_sj_returnee_check_effect = yes
+
+		# 郭药师归宋、降金
+		oe_sj_guo_yaoshi_check_effect = yes
 	}
 	else = {
 		# 乱世：没有天子。战局不结束，阶段记为天下大乱，开战控制解除；面板上的南侵目标改列乱世里的南侵对象（设计 15.4）
@@ -3666,5 +3669,78 @@ oe_sj_chaos_refresh_target_list_effect = {
 		limit = { exists = scope:oe_sj_chaos_target }
 		oe_sj_chaos_collect_targets_effect = { SLOT = oe_sj_chaos_display }
 		oe_sj_slots_to_list_effect = { SLOT = oe_sj_chaos_display LIST = oe_invasion_target_list }
+	}
+}
+
+# ---- 郭药师（设计 11 D5）----
+
+# 任意作用域（金方故事每月结算里调用）。郭药师两度易主：辽将亡时举涿州归宋，金兵南下时又降金。
+# 各只议一次，去留由他本人（玩家或 AI）在事件 oe_song_jin.0300、0301 里定；玩家扮演他时条件一成立就问，AI 每月有一定机会动念。
+# 需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_sj_guo_yaoshi_check_effect = {
+	if = {
+		limit = { exists = character:tiezhou_guo_001 }
+		character:tiezhou_guo_001 = {
+			if = {
+				limit = { oe_sj_guo_can_join_song_trigger = yes }
+				if = {
+					limit = { is_ai = no }
+					add_character_flag = oe_sj_guo_song_asked
+					trigger_event = oe_song_jin.0300
+				}
+				else = {
+					random = {
+						chance = oe_sj_guo_monthly_chance_value
+						add_character_flag = oe_sj_guo_song_asked
+						trigger_event = oe_song_jin.0300
+					}
+				}
+			}
+			else_if = {
+				limit = { oe_sj_guo_can_join_jin_trigger = yes }
+				if = {
+					limit = { is_ai = no }
+					add_character_flag = oe_sj_guo_jin_asked
+					trigger_event = oe_song_jin.0301
+				}
+				else = {
+					random = {
+						chance = oe_sj_guo_monthly_chance_value
+						add_character_flag = oe_sj_guo_jin_asked
+						trigger_event = oe_song_jin.0301
+					}
+				}
+			}
+		}
+	}
+}
+
+# 作用域：郭药师。带着辖地改投 $TO$；旧主（scope:oe_sj_guo_liege，调用前存好）记恨，新主见重
+oe_sj_guo_defect_effect = {
+	save_scope_as = oe_sj_guo
+	create_title_and_vassal_change = {
+		type = swear_fealty
+		save_scope_as = oe_sj_guo_change
+		add_claim_on_loss = no
+	}
+	change_liege = {
+		liege = $TO$
+		change = scope:oe_sj_guo_change
+	}
+	resolve_title_and_vassal_change = scope:oe_sj_guo_change
+	$TO$ = {
+		add_opinion = {
+			target = scope:oe_sj_guo
+			modifier = oe_sj_guo_welcomed_opinion
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_guo_liege }
+		scope:oe_sj_guo_liege = {
+			add_opinion = {
+				target = scope:oe_sj_guo
+				modifier = oe_sj_guo_defector_opinion
+			}
+		}
 	}
 }
