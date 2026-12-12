@@ -213,7 +213,7 @@ oe_standoff_peace_treaty_effect = {
 			}
 		}
 	}
-	# [OE] 宋金和约边界：对手是金帝时，按绍兴和议的边界交割京西、关内、荆湖北三地越界的州县
+	# [OE] 宋金和约边界：对手是金帝时，按绍兴和议的边界交割京西、关内、荆湖北、淮南四地越界的州县
 	if = {
 		limit = {
 			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
@@ -412,13 +412,25 @@ oe_standoff_northern_fusion_clear_effect = {
 	remove_variable = oe_northern_fusion_ruler
 }
 
-# [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界交割京西、关内、荆湖北三地的州县
+# [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界交割京西、关内、荆湖北、淮南四地的州县
 # 需要 scope:oe_peace_emperor、scope:oe_peace_rival。只交割天子一方与金一方之间越界的州，第三方的州不动。
 # 越界州的领主若整个辖地都要划走，就带着辖地改投对方；否则只把越界的州交给对方君主。
 oe_standoff_song_jin_border_effect = {
-	title:k_henan = { oe_standoff_song_jin_border_collect_effect = yes }
-	title:k_guannei = { oe_standoff_song_jin_border_collect_effect = yes }
-	title:k_shannan = { oe_standoff_song_jin_border_collect_effect = yes }
+	# 从两国各自实有的州里找越界的，不按王国法理找：法理调整会把边界上的州划到别的王国名下（如岷州在甘洛公爵领）
+	scope:oe_peace_emperor = {
+		every_realm_county = {
+			limit = { oe_song_jin_border_jin_side_trigger = yes }
+			add_to_list = oe_border_to_rival
+			save_temporary_scope_value_as = { name = oe_border_any value = yes }
+		}
+	}
+	scope:oe_peace_rival = {
+		every_realm_county = {
+			limit = { oe_song_jin_border_song_side_trigger = yes }
+			add_to_list = oe_border_to_emperor
+			save_temporary_scope_value_as = { name = oe_border_any value = yes }
+		}
+	}
 	if = {
 		limit = { exists = scope:oe_border_any }
 		create_title_and_vassal_change = {
@@ -437,29 +449,6 @@ oe_standoff_song_jin_border_effect = {
 			TO = scope:oe_peace_emperor
 		}
 		resolve_title_and_vassal_change = scope:oe_border_change
-	}
-}
-
-# 作用域：王国。把其中越界的州分别记入 oe_border_to_rival（应归金）、oe_border_to_emperor（应归天子）
-oe_standoff_song_jin_border_collect_effect = {
-	every_de_jure_county = {
-		limit = { exists = holder }
-		if = {
-			limit = {
-				oe_song_jin_border_jin_side_trigger = yes
-				holder.top_liege = scope:oe_peace_emperor
-			}
-			add_to_list = oe_border_to_rival
-			save_temporary_scope_value_as = { name = oe_border_any value = yes }
-		}
-		else_if = {
-			limit = {
-				oe_song_jin_border_song_side_trigger = yes
-				holder.top_liege = scope:oe_peace_rival
-			}
-			add_to_list = oe_border_to_emperor
-			save_temporary_scope_value_as = { name = oe_border_any value = yes }
-		}
 	}
 }
 
