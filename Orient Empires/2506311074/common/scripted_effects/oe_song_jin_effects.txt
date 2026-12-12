@@ -243,6 +243,7 @@ oe_sj_master_monthly_effect = {
 
 		# 南渡、被俘朝臣南归
 		oe_sj_nandu_check_effect = yes
+		oe_sj_returnee_check_effect = yes
 	}
 	else = {
 		# 乱世：没有天子。战局不结束，阶段记为天下大乱，开战控制解除；面板上的南侵目标改列乱世里的南侵对象（设计 15.4）
@@ -720,6 +721,20 @@ oe_sj_court_monthly_effect = {
 				name = oe_sj_d_dove
 				value = -1
 			}
+		}
+	}
+
+	# 主和权臣带着“暗通金人”的秘密（尚未被揭发的南归者）：再推向主和 1
+	if = {
+		limit = {
+			exists = scope:oe_sj_dove_$OWN$
+			scope:oe_sj_dove_$OWN$ = {
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+		}
+		change_variable = {
+			name = oe_sj_d_dove
+			add = -1
 		}
 	}
 
@@ -1763,6 +1778,12 @@ oe_sj_jingkang_effect = {
 		oe_sj_court_change_effect = { SIDE = song VALUE = -10 }
 	}
 	else = {
+		# 被俘朝臣南归：满四年必议
+		set_global_variable = {
+			name = oe_sj_returnee_window
+			value = yes
+			days = oe_sj_returnee_latest_days_value
+		}
 
 		# 先挑另立的人选：他不在被俘之列（史实康王其时不在京城）
 		scope:oe_sj_old_emperor.dynasty ?= {
@@ -2213,6 +2234,138 @@ oe_sj_return_dongjing_effect = {
 		oe_sj_court_change_effect = { SIDE = song VALUE = 10 }
 		debug_log = "OE song-jin: capital returned to Dongjing"
 		debug_log_date = yes
+	}
+}
+
+# ---- 被俘朝臣南归（第三批）----
+
+# 任意作用域。每月结算里查一次：靖康满两年后（oe_sj_jingkang_recent 到期），金帝手里还押着野心且狡诈的靖康被俘朝臣时，每月有机会议一次纵其南归，满四年（oe_sj_returnee_window 到期）必议。每局一次。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_returnee_check_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sj_jingkang_year
+			NOT = { has_global_variable = oe_sj_returnee_done }
+			NOT = { has_global_variable = oe_sj_jingkang_recent }
+			scope:oe_sj_jin_ruler = {
+				any_prisoner = { oe_sj_returnee_candidate_trigger = yes }
+			}
+		}
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sj_returnee_window }
+			}
+			oe_sj_returnee_offer_effect = yes
+		}
+		else = {
+			random = {
+				chance = 5
+				oe_sj_returnee_offer_effect = yes
+			}
+		}
+	}
+}
+
+# 任意作用域。议纵俘南归：AI 金帝照办，玩家金帝在事件 oe_song_jin.0120 里决定
+oe_sj_returnee_offer_effect = {
+	set_global_variable = {
+		name = oe_sj_returnee_done
+		value = yes
+	}
+	scope:oe_sj_jin_ruler = {
+		ordered_prisoner = {
+			limit = { oe_sj_returnee_candidate_trigger = yes }
+			order_by = oe_sj_returnee_score_value
+			save_scope_as = oe_sj_returnee
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sj_returnee }
+		if = {
+			limit = { scope:oe_sj_jin_ruler = { is_ai = no } }
+			scope:oe_sj_jin_ruler = { trigger_event = oe_song_jin.0120 }
+		}
+		else = {
+			oe_sj_returnee_release_effect = yes
+		}
+	}
+}
+
+# 任意作用域。纵 scope:oe_sj_returnee 南归：回到天子的宫廷，带上“暗通金人”的秘密（金帝知情）。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_returnee_release_effect = {
+	if = {
+		limit = {
+			scope:oe_sj_returnee = {
+				is_alive = yes
+				is_imprisoned_by = scope:oe_sj_jin_ruler
+			}
+			exists = scope:oe_sj_song_ruler
+		}
+		scope:oe_sj_returnee = {
+			release_from_prison = yes
+			remove_character_flag = oe_sj_jingkang_captive
+			add_character_flag = oe_sj_returnee
+			if = {
+				limit = {
+					is_ruler = no
+					NOT = { is_courtier_of = scope:oe_sj_song_ruler }
+				}
+				scope:oe_sj_song_ruler = { add_courtier = scope:oe_sj_returnee }
+			}
+			add_secret = { type = oe_secret_jin_collaborator }
+			random_secret = {
+				limit = { secret_type = oe_secret_jin_collaborator }
+				reveal_to = scope:oe_sj_jin_ruler
+			}
+		}
+		scope:oe_sj_song_ruler = {
+			if = {
+				limit = { is_ai = no }
+				trigger_event = oe_song_jin.0121
+			}
+			else = {
+				oe_sj_appoint_returnee_effect = yes
+			}
+		}
+		debug_log = "OE song-jin: a captive courtier was sent back south"
+		debug_log_date = yes
+	}
+}
+
+# 作用域：角色（AI 天子）。任用南归者为相（史实秦桧南归次年拜相；设计 6.3、第 8 节的史实偏向）：按性格与朝议决定。需要 scope:oe_sj_returnee、scope:oe_sj_song_ruler
+oe_sj_appoint_returnee_effect = {
+	if = {
+		limit = {
+			is_ai = yes
+			scope:oe_sj_returnee = {
+				is_alive = yes
+				is_imprisoned = no
+				is_courtier_of = scope:oe_sj_song_ruler
+				can_be_chancellor_trigger = { COURT_OWNER = scope:oe_sj_song_ruler }
+			}
+		}
+		random = {
+			chance = 30
+			modifier = {
+				add = 50
+				this = character:zhuojun_zhao_292
+			}
+			modifier = {
+				add = 20
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+			}
+			modifier = {
+				add = -20
+				has_trait = paranoid
+			}
+			assign_councillor_type = {
+				type = councillor_chancellor
+				target = scope:oe_sj_returnee
+				remove_existing_councillor = yes
+			}
+			debug_log = "OE song-jin: the returnee was made chancellor"
+			debug_log_date = yes
+		}
 	}
 }
 
