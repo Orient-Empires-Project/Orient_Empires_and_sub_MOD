@@ -1,0 +1,1089 @@
+﻿# [OE] 覆盖原版 10_tgp_interactions.txt 的同名互动（1.21.1.1）。
+# 原因：AI 天子每 12 个月劝人投入天子一派，每次都附赠人情；赵构多疑，一次加压 200，1134 开局常在两三年内死于压力。
+# 只改 AI 许诺人情的条件与评分（搜 [OE]），其余照抄原版；游戏更新后对照原版重抄。
+celestial_ask_to_switch_movements_interaction = {
+	icon = scroll_scales
+	category = interaction_category_friendly
+	send_name = celestial_ask_to_switch_movements_interaction_send_name
+	desc = celestial_ask_to_switch_movements_interaction_desc
+	common_interaction = yes
+	greeting = positive
+	notification_text = celestial_ask_to_switch_movements_interaction_flavor
+	reply_item_key = celestial_ask_to_switch_movements_interaction_reply_item_key
+
+	interface_priority = 60
+
+	filter_tags = { dynastic_cycle }
+
+	is_shown = {
+		scope:recipient != title:h_china.holder
+		scope:recipient != scope:actor
+		scope:recipient = {
+			top_participant_group:dynastic_cycle ?= {
+				NOT = { participant_group_type = other_rulers }
+			}
+		}
+	}
+	is_valid_showing_failures_only = {
+		# The hegemon can only ask characters not in the pro dynasty movement
+		trigger_if = {
+			limit = {
+				scope:actor = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = hegemon_ruler }
+				}
+			}
+			situation:dynastic_cycle.situation_participant_group:pro_hegemon_movement ?= {
+				NOT = { participant_group_has_character = scope:recipient }
+			}
+		}
+		situation:dynastic_cycle.situation_participant_group:undecided_movement ?= {
+			NOT = { participant_group_has_character = scope:actor }
+		}
+		scope:actor = {
+			# You are not part of the same movement
+			top_participant_group:dynastic_cycle = {
+				NOT = { participant_group_has_character = scope:recipient }
+			}
+		}
+	}
+	cost = {
+		influence = {
+			value = major_influence_value
+			add = {
+				value = 10
+				multiply = scope:recipient.number_of_disciples
+			}
+		}
+	}
+
+	send_options_exclusive = no
+	options_heading = invite_agent_to_scheme_interaction.t.options_header
+	## Prestige
+	send_option = {
+		flag = prestige
+		is_valid = {
+			scope:actor.prestige >= prestige_bribe_value
+		}
+		localization = SCHEME_AGENT_PRESTIGE
+		current_description = {
+			# Triggered desc so that we don't get a weird double tooltip.
+			triggered_desc = {
+				trigger = { scope:actor.prestige >= prestige_bribe_value }
+				desc = SCHEME_AGENT_PRESTIGE_VALID
+			}
+		}
+	}
+	## Gold
+	send_option = {
+		flag = gift
+		is_valid = {
+			scope:actor.gold >= bribe_value
+			custom_tooltip = {
+				text = offer_gold.tt.cannot_offer_both_bribes
+				scope:gift_significant = no
+			}
+		}
+		localization = SCHEME_AGENT_GOLD
+		current_description = {
+			# Triggered desc so that we don't get a weird double tooltip.
+			triggered_desc = {
+				trigger = { scope:actor.gold >= bribe_value }
+				desc = SCHEME_AGENT_GOLD_VALID
+			}
+		}
+	}
+	## Even more gold
+	send_option = {
+		flag = gift_significant
+		is_shown = {
+			scope:actor = {
+				is_ai = no
+			}
+		}
+		is_valid = {
+			scope:actor.gold >= greater_bribe_value
+			custom_tooltip = {
+				text = offer_gold.tt.cannot_offer_both_bribes
+				scope:gift = no
+			}
+		}
+		localization = SCHEME_AGENT_GOLD_SIGNIFICANT
+		current_description = {
+			# Triggered desc so that we don't get a weird double tooltip.
+			triggered_desc = {
+				trigger = { scope:actor.gold >= greater_bribe_value }
+				desc = SCHEME_AGENT_GOLD_SIGNIFICANT_VALID
+			}
+		}
+	}
+	## Offer a hook
+	send_option = {
+		flag = offer_hook
+		# [OE] 许诺人情要加压力（多疑者 100，再因多疑翻倍），AI 选择时不计这笔代价：多疑或已有压力的 AI 不再许诺
+		is_shown = {
+			scope:actor = {
+				OR = {
+					is_ai = no
+					AND = {
+						NOT = { has_trait = paranoid }
+						stress_level < 1
+					}
+				}
+			}
+		}
+		is_valid = {
+			custom_tooltip = {
+				text = offer_hook.tt.cannot_offer_both_hooks
+				scope:offer_hook_strong = no
+			}
+			NOT = {
+				scope:recipient = { has_hook = scope:actor }
+			}
+		}
+		localization = SCHEME_AGENT_HOOK
+	}
+	# Offer a strong hook
+	send_option = {
+		flag = offer_hook_strong
+		is_shown = {
+			scope:actor = {
+				has_trait_with_flag = can_offer_strong_hook_to_agents
+				# [OE] 同上
+				OR = {
+					is_ai = no
+					AND = {
+						NOT = { has_trait = paranoid }
+						stress_level < 1
+					}
+				}
+			}
+		}
+		is_valid = {
+			custom_tooltip = {
+				text = offer_hook.tt.cannot_offer_both_hooks
+				scope:offer_hook = no
+			}
+			NOT = {
+				scope:recipient = { has_strong_hook = scope:actor }
+			}
+		}
+		localization = SCHEME_AGENT_HOOK_STRONG
+	}
+	## Influence
+	send_option = {
+		flag = influence
+		is_shown = {
+			scope:actor.top_liege ?= scope:recipient.top_liege
+			scope:actor = { government_has_flag = government_has_influence }
+			scope:recipient = {
+				OR = {
+					government_has_flag = government_has_influence
+					host = { government_has_flag = government_has_influence }
+					AND = {
+						highest_held_title_tier = tier_barony
+						liege = { government_has_flag = government_has_influence }
+					}
+				}
+			}
+		}
+		is_valid = {
+			scope:actor.influence >= influence_bribe_value
+		}
+		localization = SCHEME_AGENT_INFLUENCE
+		current_description = {
+			# Triggered desc so that we don't get a weird double tooltip.
+			triggered_desc = {
+				trigger = { scope:actor.influence >= influence_bribe_value }
+				desc = SCHEME_AGENT_INFLUENCE_VALID
+			}
+		}
+	}
+	# Cofaithists
+	## Piety
+	send_option = {
+		flag = piety
+		is_shown = {
+			## recipient amenable to this argument.
+			scope:recipient = {
+				OR = {
+					has_trait = devoted
+					has_trait = zealous
+					has_council_position = councillor_court_chaplain
+					government_has_flag = government_is_theocracy
+				}
+			}
+			## In-group out-group requirements.
+			OR = {
+				## Either we share a faith.
+				scope:actor.faith = scope:recipient.faith
+				## Or our faiths *really* get along.
+				scope:recipient.faith = {
+					faith_hostility_level = {
+						target = scope:actor.faith
+						value <= faith_fully_accepted_level
+					}
+				}
+			}
+		}
+		is_valid = {
+			scope:actor.piety >= piety_bribe_value
+			NOT = {
+				scope:recipient = { has_trait = cynical }
+			}
+		}
+		localization = SCHEME_AGENT_PIETY
+		current_description = {
+			# Triggered desc so that we don't get a weird double tooltip.
+			triggered_desc = {
+				trigger = { scope:actor.piety >= piety_bribe_value }
+				desc = SCHEME_AGENT_PIETY_VALID
+			}
+		}
+	}
+	# Use hook
+	send_option = {
+		is_valid = {
+			scope:actor = {
+				has_usable_hook = scope:recipient
+			}
+		}
+		flag = hook
+		localization = SCHEME_HOOK
+	}
+	should_use_extra_icon = {
+		scope:actor = { has_usable_hook = scope:recipient }
+	}
+	extra_icon = "gfx/interface/icons/character_interactions/hook_icon.dds"
+
+	on_accept = {
+		# hegemon can only ask characters to join the pro hegemon movement
+		if = {
+			limit = {
+				scope:actor = title:h_china.holder
+			}
+			situation:dynastic_cycle ?= {
+				situation_participant_group:pro_hegemon_movement = {
+					save_scope_as = actors_movement
+				}
+			}
+		}
+		# other characters ask to join their movement
+		else = {
+			situation:dynastic_cycle ?= {
+				random_participant_group = {
+					limit = {
+						participant_group_has_character = scope:actor
+					}
+					save_scope_as = actors_movement
+				}
+			}
+		}
+		scope:actor = {
+			send_interface_toast = {
+				type = event_toast_effect_good
+				title = celestial_ask_to_switch_movements_interaction_accept_tt
+				left_icon = scope:recipient
+				scope:actors_movement = {
+					switch = {
+						trigger = participant_group_type
+						pro_hegemon_movement = {
+							scope:recipient = {
+								custom_tooltip = celestial_switch_movement_to_pro_hegemon_tt
+								custom_tooltip = adds_movement_power_tt
+								every_relation = {
+									type = disciple
+									custom = every_disciple_joins_movement
+									custom_tooltip = celestial_switch_movement_to_pro_hegemon_tt
+									custom_tooltip = every_disciple_adds_movement_power_tt
+									if = {
+										limit = {
+											is_ai = yes
+										}
+										set_variable = {
+											name = movement_member
+											value = flag:pro_hegemon
+										}
+										set_variable = {
+											name = persuaded_to_join_movement
+											value = yes
+										}
+									}
+									else = {
+										send_interface_message = {
+											type = send_interface_message
+											title = celestial_ask_to_switch_movements_interaction_accept_tt
+											left_icon = scope:recipient
+											custom_tooltip = celestial_switch_movement_to_pro_hegemon_tt
+										}
+									}
+								}
+								set_variable = {
+									name = movement_member
+									value = flag:pro_hegemon
+								}
+								set_variable = {
+									name = persuaded_to_join_movement
+									value = yes
+								}
+							}
+						}
+						expansion_movement = {
+							scope:recipient = {
+								custom_tooltip = celestial_switch_movement_to_expansion_tt
+								custom_tooltip = adds_movement_power_tt
+								every_relation = {
+									type = disciple
+									custom = every_disciple_joins_movement
+									custom_tooltip = celestial_switch_movement_to_expansion_tt
+									custom_tooltip = every_disciple_adds_movement_power_tt
+									if = {
+										limit = {
+											is_ai = yes
+										}
+										set_variable = {
+											name = movement_member
+											value = flag:expansion
+										}
+										set_variable = {
+											name = persuaded_to_join_movement
+											value = yes
+										}
+									}
+									else = {
+										send_interface_message = {
+											type = send_interface_message
+											title = celestial_ask_to_switch_movements_interaction_accept_tt
+											left_icon = scope:recipient
+											custom_tooltip = celestial_switch_movement_to_expansion_tt
+										}
+									}
+								}
+								set_variable = {
+									name = movement_member
+									value = flag:expansion
+								}
+								set_variable = {
+									name = persuaded_to_join_movement
+									value = yes
+								}
+							}
+						}
+						advancement_movement = {
+							scope:recipient = {
+								custom_tooltip = celestial_switch_movement_to_advancement_tt
+								custom_tooltip = adds_movement_power_tt
+								every_relation = {
+									type = disciple
+									custom = every_disciple_joins_movement
+									custom_tooltip = celestial_switch_movement_to_advancement_tt
+									custom_tooltip = every_disciple_adds_movement_power_tt
+									if = {
+										limit = {
+											is_ai = yes
+										}
+										set_variable = {
+											name = movement_member
+											value = flag:advancement
+										}
+										set_variable = {
+											name = persuaded_to_join_movement
+											value = yes
+										}
+									}
+									else = {
+										send_interface_message = {
+											type = send_interface_message
+											title = celestial_ask_to_switch_movements_interaction_accept_tt
+											left_icon = scope:recipient
+											custom_tooltip = celestial_switch_movement_to_advancement_tt
+										}
+									}
+								}
+								set_variable = {
+									name = movement_member
+									value = flag:advancement
+								}
+								set_variable = {
+									name = persuaded_to_join_movement
+									value = yes
+								}
+							}
+						}
+						conservative_movement = {
+							scope:recipient = {
+								custom_tooltip = celestial_switch_movement_to_conservative_tt
+								custom_tooltip = adds_movement_power_tt
+								every_relation = {
+									type = disciple
+									custom = every_disciple_joins_movement
+									custom_tooltip = celestial_switch_movement_to_conservative_tt
+									custom_tooltip = every_disciple_adds_movement_power_tt
+									if = {
+										limit = {
+											is_ai = yes
+										}
+										set_variable = {
+											name = movement_member
+											value = flag:conservative
+										}
+										set_variable = {
+											name = persuaded_to_join_movement
+											value = yes
+										}
+									}
+									else = {
+										send_interface_message = {
+											type = send_interface_message
+											title = celestial_ask_to_switch_movements_interaction_accept_tt
+											left_icon = scope:recipient
+											custom_tooltip = celestial_switch_movement_to_conservative_tt
+										}
+									}
+								}
+								set_variable = {
+									name = movement_member
+									value = flag:conservative
+								}
+								set_variable = {
+									name = persuaded_to_join_movement
+									value = yes
+								}
+							}
+						}
+					}
+				}
+				# You gain merit
+				change_merit = {
+					value = miniscule_merit_gain
+					add = scope:recipient.number_of_disciples
+				}
+				# Bribe
+				if = {
+					limit = { always = scope:gift }
+					pay_short_term_gold = {
+						gold = bribe_value
+						target = scope:recipient
+					}
+					stress_and_fulfillment_impact = { greedy = minor_stress_impact_gain }
+				}
+				# Big Bribe
+				if = {
+					limit = { always = scope:gift_significant }
+					pay_short_term_gold = {
+						gold = greater_bribe_value
+						target = scope:recipient
+					}
+					stress_and_fulfillment_impact = { greedy = medium_stress_impact_gain }
+				}
+				# Offer Hook
+				if = {
+					limit = { always = scope:offer_hook }
+					stress_and_fulfillment_impact = {
+						base = minor_stress_impact_gain
+						paranoid = major_stress_impact_gain
+					}
+					scope:recipient = {
+						add_hook = {
+							type = favor_hook
+							target = scope:actor
+						}
+					}
+				}
+				# Offer Strong Hook
+				if = {
+					limit = { always = scope:offer_hook_strong }
+					stress_and_fulfillment_impact = { base = major_stress_impact_gain }
+					scope:recipient = {
+						add_hook = {
+							type = strong_favor_hook
+							target = scope:actor
+						}
+					}
+				}
+				# Use Hook
+				if = {
+					limit = { always = scope:hook }
+					use_hook = scope:recipient
+				}
+				# Prestige
+				if = {
+					limit = { always = scope:prestige }
+					add_prestige = {
+						value = prestige_bribe_value
+						multiply = -1
+					}
+					scope:recipient = { add_prestige = prestige_bribe_value }
+				}
+				# Piety
+				if = {
+					limit = { always = scope:piety }
+					add_piety = {
+						value = piety_bribe_value
+						multiply = -1
+					}
+					scope:recipient = { add_piety = piety_bribe_value }
+				}
+				# Influence
+				if = {
+					limit = { always = scope:influence }
+					change_influence = {
+						value = influence_bribe_value
+						multiply = -1
+					}
+					scope:recipient = { change_influence = influence_bribe_value }
+				}
+				# Set elder relation
+				set_elder_relation_effect = {
+					ELDER = scope:actor
+					DISCIPLE = scope:recipient
+					MERIT = minor_merit_gain
+				}
+				if = {
+					limit = {
+						exists = scope:recipient.var:movement_power
+						scope:recipient.var:movement_power >= high_movement_power_value
+					}
+					switch = {
+						trigger = top_participant_group:dynastic_cycle
+						situation:dynastic_cycle.situation_participant_group:advancement_movement = {
+							tgp_activate_catalyst_against_hegemon_effect = {
+								HEGEMON = scope:actor.top_liege
+								CATALYST = catalyst_movement_gained_power_advancement
+							}
+						}
+						situation:dynastic_cycle.situation_participant_group:expansion_movement = {
+							tgp_activate_catalyst_against_hegemon_effect = {
+								HEGEMON = scope:actor.top_liege
+								CATALYST = catalyst_movement_gained_power_expansion
+							}
+						}
+						situation:dynastic_cycle.situation_participant_group:conservative_movement = {
+							tgp_activate_catalyst_against_hegemon_effect = {
+								HEGEMON = scope:actor.top_liege
+								CATALYST = catalyst_movement_gained_power_conservative
+							}
+						}
+						situation:dynastic_cycle.situation_participant_group:pro_hegemon_movement = {
+							situation:dynastic_cycle ?= {
+								if = {
+									limit = {
+										OR = {
+											situation_current_phase = situation_dynastic_cycle_phase_stability_advancement
+											situation_current_phase = situation_dynastic_cycle_phase_stability_expansion
+										}
+										situation_top_sub_region = {
+											phase_takeover_points:situation_dynastic_cycle_phase_instability >= 0
+										}
+									}
+									scope:actor = {
+										tgp_activate_catalyst_against_hegemon_effect = {
+											HEGEMON = scope:actor.top_liege
+											CATALYST = catalyst_movement_gained_power_pro_hegemon
+										}
+									}
+								}
+								else_if = {
+									limit = {
+										OR = {
+											situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+											situation_current_phase = situation_dynastic_cycle_phase_instability
+										}
+										situation_top_sub_region = {
+											phase_takeover_points:situation_dynastic_cycle_phase_chaos >= 0
+										}
+									}
+									scope:actor = {
+										tgp_activate_catalyst_against_hegemon_effect = {
+											HEGEMON = scope:actor.top_liege
+											CATALYST = catalyst_movement_gained_power_pro_hegemon
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		scope:recipient = {
+			hidden_effect = {
+				recalculate_participant_group = situation:dynastic_cycle
+				every_relation = {
+					type = disciple
+					recalculate_participant_group = situation:dynastic_cycle
+				}
+			}
+		}
+	}
+	on_decline = {
+		scope:recipient = {
+			reverse_add_opinion = {
+				modifier = refused_faction_switch_modifier
+				target = scope:actor
+				years = 5
+			}
+		}
+		scope:recipient = {
+			if = {
+				limit = {
+					has_relation_elder = scope:actor
+				}
+				change_influence = {
+					value = influence_bribe_value
+					multiply = -0.5
+				}
+			}
+		}
+	}
+	# AI
+	ai_targets = {
+		ai_recipients = vassals
+		ai_recipients = peer_vassals
+		max = 25
+	}
+
+	ai_frequency_by_tier = {
+		barony = 0
+		county = 24
+		duchy = 12
+		kingdom = 12
+		empire = 12
+		hegemony = 12
+	}
+
+	is_available = {
+		government_has_flag = government_has_merit
+		top_participant_group:dynastic_cycle ?= {
+			NOR = {
+				participant_group_type = other_rulers
+				participant_group_type = undecided_movement
+			}
+		}
+		title:h_china.holder ?= top_liege
+		trigger_if = {
+			limit = {
+				is_ai = yes
+			}
+			OR = {
+				this = top_liege
+				house ?= {
+					is_powerful_family = yes
+				}
+				any_relation = { # So that they can ask players to change
+					is_ai = no
+					type = disciple
+				}
+				house ?= {
+					is_dominant_family = yes
+				}
+				situation:dynastic_cycle ?= { # Is a movement leader
+					any_participant_group = {
+						var:movement_leader ?= root
+					}
+				}
+			}
+		}
+	}
+
+	ai_will_do = {
+		base = 25
+		modifier = { # Prefer getting people from movements with higher power!
+			exists = scope:actor.top_participant_group:dynastic_cycle.var:movement_power
+			exists = scope:recipient.top_participant_group:dynastic_cycle.var:movement_power
+			scope:recipient.top_participant_group:dynastic_cycle.var:movement_power >= scope:actor.top_participant_group:dynastic_cycle.var:movement_power
+			add = 75
+		}
+		modifier = {
+			scope:recipient = {
+				top_participant_group:dynastic_cycle ?= {
+					participant_group_type = undecided_movement
+				}
+			}
+			add = 75
+		}
+		modifier = { # Mainly the Hegemon spreads the Pro-Hegemon movement
+			scope:actor = {
+				this != top_liege
+				top_participant_group:dynastic_cycle ?= {
+					participant_group_type = pro_hegemon_movement
+				}
+			}
+			scope:recipient.top_participant_group:dynastic_cycle.var:movement_power <= scope:actor.top_participant_group:dynastic_cycle.var:movement_power
+			add = -65
+		}
+		modifier = {
+			scope:gift = yes
+			add = -1
+		}
+		modifier = {
+			scope:prestige = yes
+			add = -1
+		}
+		modifier = {
+			scope:influence = yes
+			add = -1
+		}
+		modifier = {
+			scope:piety = yes
+			add = -1
+		}
+		# [OE] 原版给别的筹码都扣分，漏了人情，AI 因而每次白送
+		modifier = {
+			scope:offer_hook = yes
+			add = -1
+		}
+	}
+	ai_accept = {
+		base = -30
+		# Opinion
+		opinion_modifier = {
+			opinion_target = scope:actor
+			who = scope:recipient
+			multiplier = 0.5
+		}
+		# is my disciple
+		modifier = {
+			scope:actor = {
+				has_relation_disciple = scope:recipient
+			}
+			desc = is_actors_disciple
+			add = 500
+		}
+		# is a movement leader
+		modifier = {
+			situation:dynastic_cycle ?= {
+				any_participant_group = {
+					var:movement_leader ?= scope:recipient
+				}
+			}
+			desc = fellow_movement_leader
+			add = -50
+		}
+		# Already convinced once to be a member of recipient's current movement
+		modifier = {
+			add = -50
+			scope:recipient = { has_variable = persuaded_to_join_movement }
+			desc = already_movement_member
+		}
+		modifier = { # Difference in merit level
+			scope:actor.merit_level != scope:recipient.merit_level
+			title:h_china.holder ?= {
+				this != scope:actor
+			}
+			add = {
+				add = {
+					add = 10
+					multiply = scope:actor.merit_level
+				}
+				subtract = {
+					add = 10
+					multiply = scope:recipient.merit_level
+				}
+			}
+			desc = difference_in_merit_level_reason
+		}
+		# house power difference
+		modifier = { # If you are from a powerful family, and they are not, they are more likely to accept
+			scope:actor.house ?= {
+				is_powerful_family = yes
+			}
+			scope:recipient.house ?= {
+				is_powerful_family = no
+				is_dominant_family = no
+			}
+			add = 15
+			desc = your_house_is_powerful_reason
+		}
+		modifier = { # If you are from a dominant family, and they are not, they are more likely to accept
+			scope:actor.house ?= {
+				is_dominant_family = yes
+			}
+			scope:recipient.house ?= {
+				is_dominant_family = no
+			}
+			add = 25
+			desc = your_house_is_dominant_reason
+		}
+		modifier = { # If they are from a powerful family, and you are not, they are more likely to refuse
+			scope:recipient.house ?= {
+				is_powerful_family = yes
+			}
+			scope:actor.house ?= {
+				is_powerful_family = no
+				is_dominant_family = no
+			}
+			add = -15
+			desc = their_house_is_powerful_reason
+		}
+		modifier = { # If they are from a dominant family, and you are not, they are more likely to refuse
+			scope:recipient.house ?= {
+				is_dominant_family = yes
+			}
+			scope:actor.house ?= {
+				is_dominant_family = no
+			}
+			add = -25
+			desc = their_house_is_dominant_reason
+		}
+		modifier = { # Difference in influence level
+			scope:actor.influence_level != scope:recipient.influence_level
+			add = {
+				add = {
+					add = 5
+					multiply = scope:actor.influence_level
+				}
+				subtract = {
+					add = 5
+					multiply = scope:recipient.influence_level
+				}
+			}
+			desc = difference_in_influence_level_reason
+		}
+		modifier = {
+			scope:recipient = {
+				is_powerful_vassal = yes
+			}
+			scope:actor = {
+				is_powerful_vassal = no
+			}
+			add = -10
+			desc = RECIPIENT_POWERFUL_VASSAL
+		}
+		modifier = {
+			scope:actor = {
+				is_powerful_vassal = yes
+			}
+			scope:recipient = {
+				is_powerful_vassal = no
+			}
+			add = 5
+			desc = AI_POWERFUL_VASSAL
+		}
+		# Difficulty
+		## Easy
+		modifier = {
+			add = 10
+			is_ai = yes
+			scope:recipient = { is_ai = no }
+			has_game_rule = easy_difficulty
+			desc = "easy_difficulty"
+		}
+		## Very Easy
+		modifier = {
+			add = 20
+			is_ai = yes
+			scope:recipient = { is_ai = no }
+			has_game_rule = very_easy_difficulty
+			desc = "very_easy_difficulty"
+		}
+		# Relations
+		## Rivals with scope:recipient
+		modifier = {
+			add = -20
+			has_relation_rival = scope:recipient
+			NOT = { has_relation_nemesis = scope:recipient }
+			desc = "SCHEME_AGAINST_RIVAL"
+		}
+		## Nemeses should be even less inclined
+		modifier = {
+			add = -1000
+			has_relation_nemesis = scope:recipient
+			desc = SCHEME_AGAINST_NEMESIS
+		}
+		## Friends with scope:recipient
+		modifier = {
+			add = 10
+			has_relation_friend = scope:recipient
+			NOT = { has_relation_best_friend = scope:recipient }
+			desc = "SCHEME_AGAINST_FRIEND"
+		}
+		## Best friends should be even more inclined
+		modifier = {
+			add = 1000
+			has_relation_best_friend = scope:recipient
+			desc = SCHEME_AGAINST_BEST_FRIEND
+		}
+		## As should soulmates
+		modifier = {
+			add = 1000
+			has_relation_soulmate = scope:recipient
+			desc = SCHEME_AGAINST_SOULMATE
+		}
+		## Loving (or at least non-hostile) spouse of scope:recipient
+		modifier = {
+			add = 10
+			is_consort_of = scope:recipient
+			opinion = {
+				target = scope:recipient
+				value > 0
+			}
+			desc = "SCHEME_AGAINST_SPOUSE"
+		}
+		## actor is grand secretary director
+		modifier = {
+			add = 10
+			scope:actor.liege ?= {
+				has_active_mandate = placate_movements
+			}
+			desc = placate_movements_bonus
+		}
+		## Dynasty Legacy
+		modifier = {
+			scope:actor = {
+				dynasty ?= {
+					has_dynasty_perk = tgp_chinese_legacy_4
+				}
+			}
+			add = dynasty_legacy_invite_to_movement_value
+			desc = tgp_dynasty_legacy_movement_accept
+		}
+		## Pavilion estate building
+		modifier = {
+			add = {
+				value = 0
+				scope:actor = {
+					domicile ?= {
+						if = {
+							limit = { has_domicile_parameter = celestial_invite_to_movement_acceptance_1 }
+							add = estate_invite_to_movement_acceptance_1_value
+						}
+						else_if = {
+							limit = { has_domicile_parameter = celestial_invite_to_movement_acceptance_2 }
+							add = estate_invite_to_movement_acceptance_2_value
+						}
+						else_if = {
+							limit = { has_domicile_parameter = celestial_invite_to_movement_acceptance_3 }
+							add = estate_invite_to_movement_acceptance_3_value
+						}
+						else_if = {
+							limit = { has_domicile_parameter = celestial_invite_to_movement_acceptance_4 }
+							add = estate_invite_to_movement_acceptance_4_value
+						}
+					}
+				}
+			}
+			scope:actor = {
+				domicile ?= {
+					OR = {
+						has_domicile_parameter = celestial_invite_to_movement_acceptance_1
+						has_domicile_parameter = celestial_invite_to_movement_acceptance_2
+						has_domicile_parameter = celestial_invite_to_movement_acceptance_3
+						has_domicile_parameter = celestial_invite_to_movement_acceptance_4
+					}
+				}
+			}
+			desc = estate_buildings_with_value_desc
+		}
+		# Coercion.
+		## Sent a gift.
+		modifier = {
+			add = {
+				value = 10
+				scope:recipient = {
+					# A bit more for greedy chars.
+					if = {
+						limit = { has_trait = greedy }
+						add = 10
+					}
+				}
+			}
+			scope:gift ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_GIFT
+		}
+		## Send a bigger gift.
+		modifier = {
+			add = {
+				value = 20
+				scope:recipient = {
+					# A bit more for greedy chars.
+					if = {
+						limit = { has_trait = greedy }
+						add = 10
+					}
+				}
+			}
+			scope:gift_significant ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_GIFT_SIGNIFICANT
+		}
+		## Offer a hook on yourself.
+		modifier = {
+			add = 20
+			scope:offer_hook ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_OFFER_HOOK
+		}
+		## Offer a strong hook on yourself.
+		modifier = {
+			add = 50
+			scope:offer_hook_strong ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_OFFER_HOOK_STRONG
+		}
+		## Used a hook.
+		modifier = {
+			add = 100
+			scope:hook ?= yes
+			desc = SCHEME_WEAK_HOOK_USED
+		}
+		## Offer prestige.
+		modifier = {
+			add = {
+				value = 20
+				scope:recipient = {
+					# A bit more for arrogant chars.
+					if = {
+						limit = { has_trait = arrogant }
+						add = 10
+					}
+					# A bit less for humble ones.
+					if = {
+						limit = { has_trait = humble }
+						add = -10
+					}
+				}
+			}
+			scope:prestige ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_PRESTIGE
+		}
+		## Offer influence.
+		modifier = {
+			add = {
+				value = 20
+				scope:recipient = {
+					# A bit more for ambitious chars.
+					if = {
+						limit = { has_trait = ambitious }
+						add = 10
+					}
+					# A bit less for content ones.
+					if = {
+						limit = { has_trait = content }
+						add = -10
+					}
+				}
+			}
+			scope:influence ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_INFLUENCE
+		}
+		## Offer piety.
+		modifier = {
+			add = {
+				value = 20
+				scope:recipient = {
+					# A bit more if they're zealous.
+					if = {
+						limit = { has_trait = zealous }
+						add = 10
+					}
+				}
+			}
+			scope:piety ?= yes
+			exists = scope:recipient
+			desc = SCHEME_WITH_PIETY
+		}
+	}
+}
