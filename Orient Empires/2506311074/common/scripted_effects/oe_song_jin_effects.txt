@@ -234,6 +234,7 @@ oe_sj_master_monthly_effect = {
 			}
 		}
 		oe_sj_auto_peace_check_effect = yes
+		oe_sj_jin_sue_for_peace_check_effect = yes
 
 		# 开战控制
 		oe_sj_refresh_war_focus_effect = yes
@@ -1104,6 +1105,54 @@ oe_sj_apply_court_tier_effect = {
 	}
 }
 
+# 任意作用域（两个每月结算里紧跟 oe_sj_auto_peace_check_effect 调用）。AI 金帝在与天子一方的战事中惨败时遣使求和，议成即宋胜式和约（设计 14.4）：
+# 天子是玩家则由其在 oe_jurchen_invasion.0020 里作答；AI 天子主战当道时拒绝（乘胜直进），否则应允。提过一次后隔一年才会再提。
+# 需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_sj_jin_sue_for_peace_check_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sj_jin_sued_for_peace }
+			exists = scope:oe_sj_song_ruler
+			exists = scope:oe_sj_jin_ruler
+			scope:oe_sj_song_ruler = { save_temporary_scope_as = oe_peace_emperor }
+			scope:oe_sj_jin_ruler = {
+				save_temporary_scope_as = oe_peace_rival
+				is_ai = yes
+				oe_standoff_peace_rival_crushed_trigger = yes
+			}
+			oe_sj_auto_peace_valid_trigger = yes
+			# 与事件 oe_jurchen_invasion.0020 的条件一致（别的战事也都到了可以议和的时候），免得事件被自己的条件挡掉却白白进了间隔
+			scope:oe_sj_song_ruler = { oe_jurchen_peace_proposal_valid_trigger = yes }
+		}
+		set_global_variable = {
+			name = oe_sj_jin_sued_for_peace
+			value = yes
+			days = oe_sj_jin_sue_for_peace_cooldown_days_value
+		}
+		scope:oe_sj_song_ruler = { save_scope_as = oe_peace_emperor }
+		scope:oe_sj_jin_ruler = { save_scope_as = oe_peace_rival }
+		if = {
+			limit = { scope:oe_sj_song_ruler = { is_ai = no } }
+			# 报的是宋胜式和约：作答时金方已不算惨败则作废（oe_jurchen_peace_offer_kind_valid_trigger）
+			save_scope_value_as = {
+				name = oe_peace_offer_victory
+				value = yes
+			}
+			scope:oe_sj_song_ruler = { trigger_event = oe_jurchen_invasion.0020 }
+		}
+		else_if = {
+			limit = {
+				NOT = {
+					oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+				}
+			}
+			oe_standoff_peace_treaty_effect = yes
+			debug_log = "OE song-jin: Jin sued for peace after a crushing defeat"
+			debug_log_date = yes
+		}
+	}
+}
+
 # 任意作用域。一次性推动 $SIDE$（song 或 jin）的和战之议 $VALUE$（正数主战、负数主和），并立即同步面板与修正。
 # 战局与对峙面板都不在时只改数值（全局变量留到下一轮），不同步
 oe_sj_court_change_effect = {
@@ -1243,6 +1292,12 @@ oe_sj_auto_peace_check_effect = {
 				limit = { oe_sj_auto_peace_valid_trigger = yes }
 				scope:oe_sj_song_ruler = { save_scope_as = oe_peace_emperor }
 				scope:oe_sj_jin_ruler = { save_scope_as = oe_peace_rival }
+				# 刚议过一次：金帝惨败求和（oe_sj_jin_sue_for_peace_check_effect，紧随其后调用）一年内不再另提，免得同一轮送出两次
+				set_global_variable = {
+					name = oe_sj_jin_sued_for_peace
+					value = yes
+					days = oe_sj_jin_sue_for_peace_cooldown_days_value
+				}
 				if = {
 					limit = { scope:oe_sj_song_ruler = { is_ai = no } }
 					scope:oe_sj_song_ruler = { trigger_event = oe_jurchen_invasion.0020 }
@@ -2761,6 +2816,20 @@ oe_sj_post_peace_effect = {
 				save_scope_as = oe_sj_demanded_general
 			}
 		}
+		# 宋胜式和约之下金人无从索杀
+		if = {
+			limit = {
+				exists = scope:oe_sj_demanded_general
+				NOT = { exists = scope:oe_peace_victory }
+			}
+			scope:oe_peace_rival = {
+				save_scope_as = oe_sj_jin_ruler
+				trigger_event = {
+					id = oe_song_jin.0220
+					days = { 30 60 }
+				}
+			}
+		}
 	}
 }
 
@@ -3238,6 +3307,7 @@ oe_sj_standoff_monthly_effect = {
 		}
 		# 和约已不在时，双方同时主和当道满一年即自动重订（和约仍在时这一步不成立）
 		oe_sj_auto_peace_check_effect = yes
+		oe_sj_jin_sue_for_peace_check_effect = yes
 	}
 }
 

@@ -69,7 +69,9 @@ oe_standoff_enter_by_treaty_effect = {
 
 # 南北议和成立（决议 oe_standoff_peace_treaty_decision、事件 oe_dynastic_standoff.0011）
 # 需要 scope:oe_peace_emperor（天子）与 scope:oe_peace_rival（对手）
-#   和约：对手在交战中已大败时为“隆兴式”（天子不失威望与正统，岁贡减为八成），否则为“绍兴式”
+#   和约：对手在交战中已大败时为“隆兴式”（天子不失威望与正统，岁贡减为八成），否则为“绍兴式”；
+#         对手已惨败（战分不高于 oe_standoff_peace_crush_score_value）时为“宋胜式”（宋金故事链设计 14.4）：天子不称臣、不纳岁贡，反得威望与正统；
+#         不按绍兴和议的边界交割，改按天子一方的占领逐州划界并取直（oe_standoff_peace_keep_occupied_effect）；不借此以“划界而治”结束塞上局势；金人也无从索杀名将
 #   停战：两国之间的战争一律白和平，天子与对手互相停战 20 年
 #   金牌召还：天子封臣与对手一方的战争，AI 领兵者白和平，玩家领兵者在事件 oe_dynastic_standoff.0021 中选择奉诏班师或抗旨不还
 #   迎还：对手释放扣押的天子父母、配偶与子女；前代天子死在对手狱中的，迎还梓宫、天子获得正统；在世的前代天子由天子在事件 oe_dynastic_standoff.0031 中决定是否迎还
@@ -77,8 +79,21 @@ oe_standoff_enter_by_treaty_effect = {
 #   天命局势：直接进入南北对峙
 #   塞上局势：对手若是局内人，视同其点了“划界而治”，局势就此结束
 oe_standoff_peace_treaty_effect = {
-	# 隆兴式：须在停战前判定
+	# 宋胜式、隆兴式：须在停战前判定
 	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_standoff_peace_rival_crushed_trigger = yes }
+		}
+		save_scope_value_as = {
+			name = oe_peace_victory
+			value = yes
+		}
+		custom_tooltip = oe_standoff_peace_victory_tt
+		# 按占领划界并取直：须在罢兵之前结算，罢兵后占领即解除
+		custom_tooltip = oe_standoff_peace_victory_border_tt
+		hidden_effect = { oe_standoff_peace_keep_occupied_effect = yes }
+	}
+	else_if = {
 		limit = {
 			scope:oe_peace_rival = { oe_standoff_peace_rival_routed_trigger = yes }
 		}
@@ -126,6 +141,11 @@ oe_standoff_peace_treaty_effect = {
 			name = OE_TRUCE_STANDOFF_PEACE
 		}
 		if = {
+			limit = { exists = scope:oe_peace_victory }
+			add_prestige = medium_prestige_gain
+			add_legitimacy = minor_legitimacy_gain
+		}
+		else_if = {
 			limit = {
 				NOT = { exists = scope:oe_peace_longxing }
 			}
@@ -197,6 +217,7 @@ oe_standoff_peace_treaty_effect = {
 	if = {
 		limit = {
 			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+			NOT = { exists = scope:oe_peace_victory }
 		}
 		custom_tooltip = oe_standoff_peace_border_tt
 		hidden_effect = { oe_standoff_song_jin_border_effect = yes }
@@ -241,16 +262,22 @@ oe_standoff_peace_treaty_effect = {
 			remove_global_variable = oe_standoff_imperial_remains_holder_dynasty
 		}
 	}
-	scope:oe_peace_emperor = { save_scope_as = oe_tribute_payer }
-	scope:oe_peace_rival = { save_scope_as = oe_tribute_receiver }
-	custom_tooltip = oe_struggle_compromise_tribute_started_tt
-	hidden_effect = {
-		oe_struggle_compromise_tribute_set_effect = yes
-		if = {
-			limit = { exists = scope:oe_peace_longxing }
-			set_global_variable = {
-				name = oe_struggle_compromise_tribute_ratio
-				value = oe_standoff_peace_longxing_tribute_ratio_value
+	# 宋胜式不纳岁贡、不开榷场
+	if = {
+		limit = {
+			NOT = { exists = scope:oe_peace_victory }
+		}
+		scope:oe_peace_emperor = { save_scope_as = oe_tribute_payer }
+		scope:oe_peace_rival = { save_scope_as = oe_tribute_receiver }
+		custom_tooltip = oe_struggle_compromise_tribute_started_tt
+		hidden_effect = {
+			oe_struggle_compromise_tribute_set_effect = yes
+			if = {
+				limit = { exists = scope:oe_peace_longxing }
+				set_global_variable = {
+					name = oe_struggle_compromise_tribute_ratio
+					value = oe_standoff_peace_longxing_tribute_ratio_value
+				}
 			}
 		}
 	}
@@ -277,6 +304,7 @@ oe_standoff_peace_treaty_effect = {
 	if = {
 		limit = {
 			scope:oe_peace_rival = { oe_standoff_peace_ends_struggle_trigger = yes }
+			NOT = { exists = scope:oe_peace_victory }
 		}
 		custom_tooltip = oe_standoff_peace_treaty_struggle_tt
 		custom_tooltip = oe_struggle_compromise_de_jure_tt
@@ -491,5 +519,332 @@ oe_standoff_peace_end_war_effect = {
 	}
 	else = {
 		end_war = white_peace
+	}
+}
+
+# [OE] 宋胜式和约的划界。用户 2026-12-12 的两条意见：不能只看占领，免得出现飞地或半被包围的州；也不要按公爵领整块划——
+# 1161 年的宋金边界就是逐州走的（唐、邓二州割自襄邓，泗、商、申诸州也都把公爵领切开），只是走得平顺。
+# 所以逐州结算、再把边界取直。只有胜方（天子）得地，败方占着的州一律归还：
+#   一、底子：天子一方（含同一场战事里的盟友）占着的败方州里，与胜方连成一片的（孤悬敌境的归还）
+#   二、补缺：没被占、却挨着这些州，且邻州里胜方一侧多于败方一侧的州，一并划走
+#   三、取直：划走后邻州里败方一侧反倒多于胜方一侧的州（突出部）归还；没被占的州必须挨着留下的占领州；再核一遍是否连成一片。反复四轮
+#   四、再补一次缺（只看挨着留下的占领州的）
+#   五、隔断：败方因此与都城连不上的州，不超过五个时一并划走，多于五个的照旧留给败方
+# “胜方一侧”＝胜方现有的州与已划走的州，“败方一侧”＝败方余下的州；第三方的州与水域不计，两侧相等时以占领为准。
+# 邻州用 any_neighboring_county（陆上接壤）。按 1161 年的地图推演：只占唐州，得唐、邓二州；孤军占太原，不得地；占了汴州四周，汴州一并划走。
+# 交接办法同绍兴和议的边界（oe_standoff_song_jin_border_transfer_effect）：整个辖地都被划走的领主带着辖地改投，其余的州交给胜方君主。
+# 须在罢兵之前调用（罢兵后占领即解除）。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+oe_standoff_peace_keep_occupied_effect = {
+	scope:oe_peace_emperor = { save_scope_as = oe_peace_side_winner }
+	scope:oe_peace_rival = { save_scope_as = oe_peace_side_loser }
+	oe_standoff_peace_border_collect_effect = yes
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_pb_final
+				always = yes
+			}
+		}
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = oe_border_change
+			add_claim_on_loss = no
+		}
+		oe_standoff_song_jin_border_transfer_effect = {
+			LIST = oe_pb_final
+			SWAP = oe_pb_final_swap
+			TO = scope:oe_peace_emperor
+		}
+		resolve_title_and_vassal_change = scope:oe_border_change
+	}
+}
+
+# 任意作用域。算出胜方应得的州，放进列表 oe_pb_final。需要 scope:oe_peace_side_winner、scope:oe_peace_side_loser，以及议和效果里的 scope:oe_peace_emperor、scope:oe_peace_rival
+# 用到的列表：oe_pb_winner_side 天子一方的参战者；oe_pb_occ 被占的州；oe_pb_held 其中连成一片的；oe_pb_cur 拟划走的（含补缺）；oe_pb_out 其中又被剔除的；
+#             oe_pb_conn_1～4 每轮重新核对连通时用；oe_pb_fill 末次补缺；oe_pb_main_before / _after、oe_pb_cut、oe_pb_cut_near 判隔断时用
+# 逐轮外推、逐轮剔除都做到名单不再变化为止（局部变量 oe_pb_size 记上一轮的名单长度），不靠固定轮数，也不依赖“同一轮里先进名单的对后面的即时生效”
+oe_standoff_peace_border_collect_effect = {
+	# 天子一方：天子，以及在对手领兵、与天子一方的战事里站在天子一边的参战者（盟友占的州也算，一并交给天子）
+	scope:oe_peace_side_winner = { add_to_list = oe_pb_winner_side }
+	scope:oe_peace_side_loser = {
+		every_character_war = {
+			limit = { oe_standoff_peace_war_trigger = yes }
+			if = {
+				limit = { is_attacker = scope:oe_peace_side_loser }
+				every_war_defender = { add_to_list = oe_pb_winner_side }
+			}
+			else = {
+				every_war_attacker = { add_to_list = oe_pb_winner_side }
+			}
+		}
+	}
+	# 一、天子一方占着的败方州
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = {
+				county_controller ?= {
+					OR = {
+						top_liege = scope:oe_peace_side_winner
+						top_liege = { is_in_list = oe_pb_winner_side }
+					}
+				}
+			}
+			add_to_list = oe_pb_occ
+		}
+	}
+	# 其中与胜方连成一片的
+	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_occ RESULT = oe_pb_held }
+	every_in_list = {
+		list = oe_pb_held
+		add_to_list = oe_pb_cur
+	}
+	# 二、补缺。两个数值只认 oe_pb_held，不认刚补进来的州，所以不会一个带一个地蔓延
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = {
+				NOT = { is_in_list = oe_pb_held }
+				any_neighboring_county = { is_in_list = oe_pb_held }
+				oe_standoff_peace_border_winner_side_first_value > oe_standoff_peace_border_loser_side_first_value
+			}
+			add_to_list = oe_pb_cur
+		}
+	}
+	# 三、取直（按 1161 年地图推演时两三轮即不再变化，留一轮余量）
+	oe_standoff_peace_border_round_effect = { ROUND = 1 }
+	oe_standoff_peace_border_round_effect = { ROUND = 2 }
+	oe_standoff_peace_border_round_effect = { ROUND = 3 }
+	oe_standoff_peace_border_round_effect = { ROUND = 4 }
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+		}
+		add_to_list = oe_pb_final
+	}
+	# 四、再补一次缺：挨着留下的占领州、且此时邻州里胜方一侧多于败方一侧的州。同样不蔓延
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = {
+				NOT = { oe_standoff_peace_border_kept_trigger = yes }
+				any_neighboring_county = { oe_standoff_peace_border_kept_occupied_trigger = yes }
+				oe_standoff_peace_border_winner_side_value > oe_standoff_peace_border_loser_side_value
+			}
+			add_to_list = oe_pb_fill
+		}
+	}
+	every_in_list = {
+		list = oe_pb_fill
+		add_to_list = oe_pb_final
+	}
+	# 五、隔断。从败方都城起，沿败方的州外推两遍：一遍不看这次划界，一遍绕开划走的州。
+	#     前一遍够得着、后一遍够不着的，就是被这次划界隔断的（败方疆域原本就不连通的部分两遍都够不着，不算）。
+	#     败方都城也被划走、或败方疆域过大（外推太费）时不判
+	scope:oe_peace_side_loser.capital_county ?= { save_scope_as = oe_pb_loser_capital }
+	if = {
+		limit = {
+			exists = scope:oe_pb_loser_capital
+			any_in_list = {
+				list = oe_pb_final
+				always = yes
+			}
+			scope:oe_pb_loser_capital = {
+				oe_standoff_peace_border_loser_held_trigger = yes
+				NOT = { is_in_list = oe_pb_final }
+			}
+			scope:oe_peace_side_loser = { realm_size <= oe_standoff_peace_border_cut_off_realm_max_value }
+		}
+		scope:oe_pb_loser_capital = {
+			add_to_list = oe_pb_main_before
+			add_to_list = oe_pb_main_after
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:oe_pb_main_before }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:oe_pb_main_before
+			}
+			scope:oe_peace_side_loser = {
+				every_sub_realm_county = {
+					limit = {
+						NOT = { is_in_list = oe_pb_main_before }
+						any_neighboring_county = { is_in_list = oe_pb_main_before }
+					}
+					add_to_list = oe_pb_main_before
+				}
+			}
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:oe_pb_main_after }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:oe_pb_main_after
+			}
+			scope:oe_peace_side_loser = {
+				every_sub_realm_county = {
+					limit = {
+						NOT = { is_in_list = oe_pb_main_after }
+						NOT = { is_in_list = oe_pb_final }
+						any_neighboring_county = { is_in_list = oe_pb_main_after }
+					}
+					add_to_list = oe_pb_main_after
+				}
+			}
+		}
+		scope:oe_peace_side_loser = {
+			every_sub_realm_county = {
+				limit = {
+					is_in_list = oe_pb_main_before
+					NOT = { is_in_list = oe_pb_main_after }
+					NOT = { is_in_list = oe_pb_final }
+				}
+				add_to_list = oe_pb_cut
+			}
+		}
+		# 不超过五个才收（名单为空时什么也不做）；只收挨着新界的：直接挨着，或隔着别的被隔断的州（至多五个，外推五遍足够）
+		if = {
+			limit = {
+				any_in_list = {
+					list = oe_pb_cut
+					always = yes
+				}
+				list_size:oe_pb_cut <= oe_standoff_peace_border_cut_off_max_value
+			}
+			while = {
+				count = 5
+				every_in_list = {
+					list = oe_pb_cut
+					limit = {
+						NOT = { is_in_list = oe_pb_cut_near }
+						any_neighboring_county = {
+							OR = {
+								is_in_list = oe_pb_final
+								is_in_list = oe_pb_cut_near
+							}
+						}
+					}
+					add_to_list = oe_pb_cut_near
+				}
+			}
+			every_in_list = {
+				list = oe_pb_cut_near
+				add_to_list = oe_pb_final
+			}
+		}
+	}
+}
+
+# 在名单 $CANDIDATES$ 里（已进 oe_pb_out 的不算）找出与胜方连成一片的，放进 $RESULT$：挨着胜方现有的州，或挨着已认定的州。外推到名单不再变长为止
+oe_standoff_peace_border_flood_effect = {
+	oe_standoff_peace_border_flood_pass_effect = { CANDIDATES = $CANDIDATES$ RESULT = $RESULT$ }
+	if = {
+		limit = {
+			any_in_list = {
+				list = $RESULT$
+				always = yes
+			}
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:$RESULT$ }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:$RESULT$
+			}
+			oe_standoff_peace_border_flood_pass_effect = { CANDIDATES = $CANDIDATES$ RESULT = $RESULT$ }
+		}
+	}
+}
+
+oe_standoff_peace_border_flood_pass_effect = {
+	every_in_list = {
+		list = $CANDIDATES$
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = $RESULT$ }
+			any_neighboring_county = {
+				OR = {
+					oe_standoff_peace_border_winner_held_trigger = yes
+					is_in_list = $RESULT$
+				}
+			}
+		}
+		add_to_list = $RESULT$
+	}
+}
+
+# 取直的一轮（$ROUND$ 只用来给核对连通的列表起名，每轮要用新的）
+oe_standoff_peace_border_round_effect = {
+	# 突出部归还。剔掉一个会牵动旁边的，所以剔到名单不再变化为止
+	oe_standoff_peace_border_trim_pass_effect = yes
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_pb_out
+				always = yes
+			}
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:oe_pb_out }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:oe_pb_out
+			}
+			oe_standoff_peace_border_trim_pass_effect = yes
+		}
+	}
+	# 没被占的州必须挨着留下的占领州
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = oe_pb_held }
+			NOT = {
+				any_neighboring_county = { oe_standoff_peace_border_kept_occupied_trigger = yes }
+			}
+		}
+		add_to_list = oe_pb_out
+	}
+	# 余下的是否仍与胜方连成一片
+	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_cur RESULT = oe_pb_conn_$ROUND$ }
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = oe_pb_conn_$ROUND$ }
+		}
+		add_to_list = oe_pb_out
+	}
+}
+
+# 剔除一遍突出部：占领州在邻州里败方一侧多于胜方一侧时归还；没被占的州两侧相等时也归还（相等时以占领为准）
+oe_standoff_peace_border_trim_pass_effect = {
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			OR = {
+				oe_standoff_peace_border_winner_side_value < oe_standoff_peace_border_loser_side_value
+				AND = {
+					NOT = { is_in_list = oe_pb_held }
+					oe_standoff_peace_border_winner_side_value <= oe_standoff_peace_border_loser_side_value
+				}
+			}
+		}
+		add_to_list = oe_pb_out
 	}
 }
