@@ -77,6 +77,7 @@ oe_war_allied_attackers_take_occupied_effect = {
 #   靖康与南渡：oe_sj_jingkang_year（靖康之年）、oe_sj_jingkang_recent（靖康后两年内，南渡立国的期限）、oe_sj_returnee_window（靖康后四年内）、oe_sj_returned_dongjing（已还都东京）、oe_sj_returnee_done（已议过纵俘南归）
 #   人物标记：oe_sj_jingkang_captive（靖康被俘）、oe_sj_returnee（被纵南归）、oe_sj_collaborator_exposed（暗通金人已被揭发）、oe_sj_expedition_general（参与过北伐的将帅）、oe_sj_event_busy（玩家近期已有战局事件）
 #   暗通金人：oe_sj_song_defeated（宋方两年内败给过金方）、oe_sj_treaty_minister / oe_sj_treaty_minister_liege（和约里约定不得罢免的大臣与立约时的天子）；人物变量 oe_sj_jin_pact（flag:gold 或 flag:leverage）、oe_sj_jin_leverage（在金廷的人情，几份）、oe_sj_jin_pact_settled（一年内已结算）、oe_sj_jin_pact_asked（近日已问过立约）
+#   起用秦桧：oe_sj_qin_hui_recalled（三年内已起用过）
 #   人物变量：oe_sj_merit（战功）、oe_sj_recall_count（第几道班师诏）
 #   南北对峙期（第五批）：oe_sj_standoff_active（两国的对峙面板在）、oe_sj_standoff_war_cooldown（对峙期里两国刚打完一场，两年内不得再毁约兴兵）、oe_sj_treaty_broken（和约被谁撕毁：flag:song 或 flag:jin，重订时清）
 #   议和之后（战局结束后仍保留）：oe_sj_post_peace（议和后五年内）、oe_sj_strip_done（已收兵权）、oe_sj_wronged_general / oe_sj_wronging_emperor（被处死的名将与处死他的天子）、oe_sj_hawks_silenced_song（主战派噤声）、oe_sj_rehabilitation_done（已议过昭雪）
@@ -244,6 +245,8 @@ oe_sj_master_monthly_effect = {
 		# 南渡、被俘朝臣南归
 		oe_sj_nandu_check_effect = yes
 		oe_sj_returnee_check_effect = yes
+		# 起用秦桧
+		oe_sj_recall_qin_hui_effect = yes
 
 		# 暗通金人
 		oe_sj_jin_pact_monthly_effect = yes
@@ -2870,6 +2873,99 @@ oe_sj_appoint_returnee_effect = {
 				remove_existing_councillor = yes
 			}
 			debug_log = "OE song-jin: the returnee was made chancellor"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 任意作用域。AI 天子起用秦桧（史实 1137 年正月除枢密使，次年三月拜右相，此后和议由他主持）。宋高宗必用；别的天子要朝议还没倒向主战才用。
+# 三年内只议一次，其间罢去就不再召；暗通金人已被揭发则不用。优先任枢密使，没有这个职位时任宰相；已任别的官职则转任，现任是玩家时不动。
+# 需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_recall_qin_hui_effect = {
+	if = {
+		limit = {
+			current_date >= 1137.1.1
+			NOT = { has_global_variable = oe_sj_qin_hui_recalled }
+			scope:oe_sj_song_ruler = { is_ai = yes }
+			character:jiangning_qin_006 ?= {
+				is_alive = yes
+				is_ai = yes
+				is_imprisoned = no
+				top_liege = scope:oe_sj_song_ruler
+				# 有封地时须是天子的直属封臣，否则不能任官
+				OR = {
+					is_ruler = no
+					liege = scope:oe_sj_song_ruler
+				}
+				oe_sj_chief_minister_trigger = no
+				NOR = {
+					this = scope:oe_sj_song_ruler
+					has_character_flag = oe_sj_collaborator_exposed
+				}
+				OR = {
+					oe_sj_can_take_grand_marshal_trigger = yes
+					oe_sj_can_take_chancellor_trigger = yes
+				}
+			}
+			OR = {
+				scope:oe_sj_song_ruler = { this = character:zhuojun_zhao_292 }
+				NOT = {
+					oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_leaning_value }
+				}
+			}
+		}
+		character:jiangning_qin_006 = { save_scope_as = oe_sj_recalled_minister }
+		# 已任六部等别的官职：先解去现职，免得变成两人对调、不授新职的头衔
+		if = {
+			limit = {
+				scope:oe_sj_recalled_minister = { is_councillor_of = scope:oe_sj_song_ruler }
+			}
+			scope:oe_sj_song_ruler = { fire_councillor = scope:oe_sj_recalled_minister }
+		}
+		# 他常寄身在封臣的宫廷，先召回朝中
+		if = {
+			limit = {
+				scope:oe_sj_recalled_minister = {
+					is_ruler = no
+					NOT = { is_courtier_of = scope:oe_sj_song_ruler }
+				}
+			}
+			scope:oe_sj_song_ruler = { add_courtier = scope:oe_sj_recalled_minister }
+		}
+		if = {
+			limit = {
+				scope:oe_sj_recalled_minister = { oe_sj_can_take_grand_marshal_trigger = yes }
+			}
+			scope:oe_sj_song_ruler = {
+				assign_councillor_type = {
+					type = minister_grand_marshal
+					target = scope:oe_sj_recalled_minister
+					remove_existing_councillor = yes
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				scope:oe_sj_recalled_minister = { oe_sj_can_take_chancellor_trigger = yes }
+			}
+			scope:oe_sj_song_ruler = {
+				assign_councillor_type = {
+					type = councillor_chancellor
+					target = scope:oe_sj_recalled_minister
+					remove_existing_councillor = yes
+				}
+			}
+		}
+		if = {
+			limit = {
+				scope:oe_sj_recalled_minister = { is_councillor_of = scope:oe_sj_song_ruler }
+			}
+			set_global_variable = {
+				name = oe_sj_qin_hui_recalled
+				value = yes
+				years = 3
+			}
+			debug_log = "OE song-jin: Qin Hui was recalled to the council"
 			debug_log_date = yes
 		}
 	}
