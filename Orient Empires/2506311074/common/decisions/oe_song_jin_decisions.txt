@@ -281,6 +281,15 @@ oe_sj_request_campaign_decision = {
 			hidden_effect = {
 				oe_sj_save_rulers_effect = yes
 				save_scope_as = oe_sj_petitioner
+				liege ?= {
+					if = {
+						limit = { has_title = title:h_china }
+						trigger_event = oe_song_jin.0202
+					}
+					else = {
+						trigger_event = oe_song_jin.0241
+					}
+				}
 			}
 		}
 		else_if = {
@@ -428,5 +437,175 @@ oe_sj_return_dongjing_decision = {
 			factor = 0
 			oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
 		}
+	}
+}
+
+# 诏令班师（天子）：召还正在领兵北伐的将帅。诏书一道、再诏、金牌三次递进，将帅三次抗旨后天子得到囚禁和收回头衔的理由（事件 oe_song_jin.0210）。
+# AI 天子不用这个决议，由宋方故事在将帅功高时按性格决定（oe_sj_merit_check_effect）
+oe_sj_recall_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = major
+	sort_order = 91
+
+	is_shown = {
+		has_title = title:h_china
+		oe_sj_rulers_trigger = yes
+		scope:oe_sj_jin_ruler = {
+			any_character_war = { oe_sj_expedition_war_trigger = yes }
+		}
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_sj_recall_decision_war_tt
+			oe_sj_rulers_trigger = yes
+			scope:oe_sj_jin_ruler = {
+				any_character_war = {
+					oe_sj_expedition_war_trigger = yes
+					NOT = { oe_sj_recall_pending_trigger = yes }
+				}
+			}
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_recall_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					exists = scope:oe_sj_jin_ruler
+					exists = scope:oe_sj_song_ruler
+				}
+				scope:oe_sj_jin_ruler = {
+					random_character_war = {
+						limit = {
+							oe_sj_expedition_war_trigger = yes
+							NOT = { oe_sj_recall_pending_trigger = yes }
+						}
+						save_scope_as = oe_sj_recall_war
+					}
+				}
+				oe_sj_recall_start_effect = yes
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
+	}
+}
+
+# 收兵权（天子，设计 7.2 E5）：与金议和后的五年内，收回参与过北伐的将帅的兵权。各将在事件 oe_song_jin.0224 里作答（交出、托病辞职、拒交）。每局一次
+oe_sj_strip_command_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = major
+	sort_order = 93
+
+	is_shown = {
+		has_title = title:h_china
+		has_global_variable = oe_sj_post_peace
+		NOT = { has_global_variable = oe_sj_strip_done }
+		any_vassal = { has_character_flag = oe_sj_expedition_general }
+	}
+
+	is_valid = {
+		is_at_war = no
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_strip_command_decision_effect_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sj_strip_done
+				value = yes
+			}
+			save_scope_as = oe_sj_song_ruler
+			every_vassal = {
+				limit = { has_character_flag = oe_sj_expedition_general }
+				trigger_event = oe_song_jin.0224
+			}
+		}
+	}
+
+	ai_potential = {
+		always = yes
+	}
+	ai_check_interval = 12
+	# AI：多疑、怯懦者收；史实偏向赵构
+	ai_will_do = {
+		base = 0
+		modifier = {
+			add = 50
+			has_trait = paranoid
+		}
+		modifier = {
+			add = 30
+			has_trait = craven
+		}
+		modifier = {
+			add = 100
+			this = character:zhuojun_zhao_292
+		}
+	}
+}
+
+# 废黜傀儡（金帝，显示在金方面板上；设计 3.1、7.3 J3）：下诏废除傀儡之国，傀儡之主在事件 oe_song_jin.0251 里作答（奉诏、抗命或南投宋廷）。
+# AI 金帝不用这个决议，由傀儡失职事件 oe_song_jin.0250 决定
+oe_sj_depose_puppet_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
+	}
+	decision_group_type = major
+	sort_order = 94
+	cooldown = { years = 5 }
+
+	is_shown = {
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		any_vassal = { oe_sj_puppet_ruler_trigger = yes }
+	}
+
+	is_valid_showing_failures_only = {
+		is_available_adult = yes
+	}
+
+	effect = {
+		custom_tooltip = oe_sj_depose_puppet_decision_effect_tt
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = { exists = scope:oe_sj_jin_ruler }
+				random_vassal = {
+					limit = { oe_sj_puppet_ruler_trigger = yes }
+					save_scope_as = oe_sj_puppet
+					primary_title = { save_scope_as = oe_sj_puppet_title }
+					trigger_event = oe_song_jin.0251
+				}
+			}
+		}
+	}
+
+	ai_potential = {
+		always = no
+	}
+	ai_check_interval = 0
+	ai_will_do = {
+		base = 0
 	}
 }

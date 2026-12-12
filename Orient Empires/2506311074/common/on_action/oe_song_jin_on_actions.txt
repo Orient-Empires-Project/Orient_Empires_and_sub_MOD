@@ -73,3 +73,33 @@ oe_sj_on_county_occupied = {
 		}
 	}
 }
+
+# 昭雪：处死名将的天子死后，同王朝的继位者议一次是否昭雪（每局一次）
+yearly_global_pulse = {
+	on_actions = { oe_sj_rehabilitation_pulse }
+}
+
+oe_sj_rehabilitation_pulse = {
+	trigger = {
+		NOT = { has_global_variable = oe_sj_rehabilitation_done }
+		exists = global_var:oe_sj_wronging_emperor
+		exists = global_var:oe_sj_wronged_general
+		global_var:oe_sj_wronging_emperor = { is_alive = no }
+		exists = title:h_china.holder
+	}
+	effect = {
+		# 天命暂落别家时不算议过，等同王朝的人再得天命；只在继位者在位的头五年里议（设计 7.2 E6），过了期限就等下一位
+		if = {
+			limit = {
+				title:h_china.holder.dynasty ?= global_var:oe_sj_wronging_emperor.dynasty
+				title:h_china = { title_held_years < oe_sj_rehabilitation_window_years_value }
+			}
+			set_global_variable = {
+				name = oe_sj_rehabilitation_done
+				value = yes
+			}
+			global_var:oe_sj_wronged_general = { save_scope_as = oe_sj_wronged_general }
+			title:h_china.holder = { trigger_event = oe_song_jin.0230 }
+		}
+	}
+}
