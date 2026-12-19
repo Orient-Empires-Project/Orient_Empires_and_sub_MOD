@@ -1,0 +1,584 @@
+﻿namespace = oe_dynastic_standoff
+
+# [OE] 进入南北对峙：通知天子与（玩家）对手。由阶段 on_start 的 oe_standoff_notify_effect 触发
+oe_dynastic_standoff.0001 = {
+	type = character_event
+	window = fullscreen_event
+	queue_icon = "gfx/interface/icons/situation_types/dynastic_cycle.dds"
+	title = oe_dynastic_standoff.0001.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					scope:oe_standoff_hegemon = root
+					exists = scope:oe_standoff_rival
+				}
+				desc = oe_dynastic_standoff.0001.desc.hegemon
+			}
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					exists = scope:oe_standoff_rival
+					scope:oe_standoff_rival = root
+				}
+				desc = oe_dynastic_standoff.0001.desc.rival
+			}
+			desc = oe_dynastic_standoff.0001.desc.fallback
+		}
+		# [OE] 宋金战局以进入南北对峙收场时，加一段本轮战事的总结
+		triggered_desc = {
+			trigger = {
+				has_global_variable = oe_sj_war_count
+				global_var:oe_sj_war_count >= 1
+				OR = {
+					has_global_variable = oe_sj_active
+					AND = {
+						has_global_variable = oe_sj_last_end
+						global_var:oe_sj_last_end = flag:standoff
+					}
+				}
+			}
+			desc = oe_sj_standoff_summary
+		}
+	}
+	theme = dynastic_cycle
+	override_background = { reference = oe_fullscreen_dynastic_cycle_standoff }
+
+	widgets = {
+		widget = {
+			gui = "event_window_widget_situation_info_dynastic_cycle"
+			container = "dynamic_content_widget"
+			controller = situation_info
+			setup_scope = { situation:dynastic_cycle = { save_scope_as = situation } }
+		}
+	}
+	trigger = {
+		current_date_is_start_date_trigger = no
+	}
+
+	immediate = {
+		title:h_china.holder ?= { save_scope_as = oe_standoff_hegemon }
+		situation:dynastic_cycle.var:oe_standoff_rival ?= { save_scope_as = oe_standoff_rival }
+		custom_tooltip = oe_dynastic_cycle_entered_standoff_tt
+	}
+
+	option = {
+		name = oe_dynastic_standoff.0001.a
+	}
+}
+
+# [OE] 进入南北对峙：通知其他关心天命局势的玩家（仿原版各阶段的通知事件，如 tgp_dynastic_cycle.0062）。由 oe_standoff_notify_effect 触发
+oe_dynastic_standoff.0002 = {
+	type = character_event
+	window = fullscreen_event
+	queue_icon = "gfx/interface/icons/situation_types/dynastic_cycle.dds"
+	title = oe_dynastic_standoff.0001.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					exists = scope:oe_standoff_rival
+					top_participant_group:dynastic_cycle ?= {
+						NOT = { participant_group_type = other_rulers }
+					}
+				}
+				desc = oe_dynastic_standoff.0002.desc.involved
+			}
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					exists = scope:oe_standoff_rival
+					top_liege = scope:oe_standoff_rival
+				}
+				desc = oe_dynastic_standoff.0002.desc.rival_subject
+			}
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_standoff_hegemon
+					exists = scope:oe_standoff_rival
+					top_participant_group:dynastic_cycle ?= { participant_group_type = other_rulers }
+				}
+				desc = oe_dynastic_standoff.0002.desc.interloper
+			}
+			desc = oe_dynastic_standoff.0002.desc.uninvolved
+		}
+		# [OE] 宋金战局以进入南北对峙收场时，加一段本轮战事的总结
+		triggered_desc = {
+			trigger = {
+				has_global_variable = oe_sj_war_count
+				global_var:oe_sj_war_count >= 1
+				OR = {
+					has_global_variable = oe_sj_active
+					AND = {
+						has_global_variable = oe_sj_last_end
+						global_var:oe_sj_last_end = flag:standoff
+					}
+				}
+			}
+			desc = oe_sj_standoff_summary
+		}
+	}
+	theme = dynastic_cycle
+	override_background = { reference = oe_fullscreen_dynastic_cycle_standoff }
+
+	widgets = {
+		widget = {
+			gui = "event_window_widget_situation_info_dynastic_cycle"
+			container = "dynamic_content_widget"
+			controller = situation_info
+			setup_scope = { situation:dynastic_cycle = { save_scope_as = situation } }
+		}
+	}
+	trigger = {
+		is_ai = no
+		current_date_is_start_date_trigger = no
+	}
+
+	immediate = {
+		title:h_china.holder ?= { save_scope_as = oe_standoff_hegemon }
+		situation:dynastic_cycle.var:oe_standoff_rival ?= { save_scope_as = oe_standoff_rival }
+		custom_tooltip = oe_dynastic_cycle_entered_standoff_tt
+	}
+
+	option = {
+		name = oe_dynastic_standoff.0002.a
+	}
+}
+
+oe_dynastic_standoff.0003 = { # [OE] 开局介绍：原版 tgp_dynastic_cycle.0051 的复制，补上南北对峙的时代段落与背景。本 MOD 的 tgp_dynastic_cycle.txt 三处原触发 0051 处改为触发本事件
+	type = character_event
+	window = fullscreen_event
+	queue_icon = "gfx/interface/icons/situation_types/dynastic_cycle.dds"
+	title = tgp_dynastic_cycle.0051.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					situation:dynastic_cycle = {
+						situation_current_phase = situation_dynastic_cycle_phase_stability_advancement
+					}
+				}
+				desc = tgp_dynastic_cycle.0051.desc.advancement
+			}
+			triggered_desc = {
+				trigger = {
+					situation:dynastic_cycle = {
+						situation_current_phase = situation_dynastic_cycle_phase_stability_expansion
+					}
+				}
+				desc = tgp_dynastic_cycle.0051.desc.expansion
+			}
+			triggered_desc = {
+				trigger = {
+					situation:dynastic_cycle = {
+						situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+					}
+				}
+				desc = tgp_dynastic_cycle.0051.desc.conquest
+			}
+			triggered_desc = {
+				trigger = {
+					situation:dynastic_cycle = {
+						situation_current_phase = situation_dynastic_cycle_phase_instability
+					}
+				}
+				desc = tgp_dynastic_cycle.0051.desc.corruption
+			}
+			triggered_desc = {
+				trigger = {
+					situation:dynastic_cycle = {
+						situation_current_phase = situation_dynastic_cycle_phase_chaos
+					}
+				}
+				desc = tgp_dynastic_cycle.0051.desc.consolidation
+			}
+			triggered_desc = { # [OE]
+				trigger = {
+					situation:dynastic_cycle = {
+						situation_current_phase = situation_dynastic_cycle_phase_standoff
+					}
+				}
+				desc = oe_dynastic_standoff.0003.desc.standoff
+			}
+		}
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = hegemon_ruler }
+				}
+				desc = tgp_dynastic_cycle.0051.desc.emperor
+			}
+			triggered_desc = {
+				trigger = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = advancement_movement }
+				}
+				desc = tgp_dynastic_cycle.0051.desc.advancement_movement
+			}
+			triggered_desc = {
+				trigger = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = expansion_movement }
+				}
+				desc = tgp_dynastic_cycle.0051.desc.expansion_movement
+			}
+			triggered_desc = {
+				trigger = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = pro_hegemon_movement }
+				}
+				desc = tgp_dynastic_cycle.0051.desc.pro_hegemon_movement
+			}
+			triggered_desc = {
+				trigger = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = conservative_movement }
+				}
+				desc = tgp_dynastic_cycle.0051.desc.conservative_movement
+			}
+			triggered_desc = {
+				trigger = {
+					top_participant_group:dynastic_cycle ?= { participant_group_type = undecided_movement }
+				}
+				desc = tgp_dynastic_cycle.0051.desc.unaligned_movement
+			}
+			desc = tgp_dynastic_cycle.0051.desc.interloper
+		}
+	}
+	theme = dynastic_cycle
+	trigger = { # we need to prevent this from firing for all players when a new player joins in MP
+		is_ai = no
+		is_player_tutorial_character = no
+		NOT = { has_character_flag = tgp_dynastic_cycle_intro_event_flag }
+		tgp_is_hegemon_or_below_in_dynastic_cycle_trigger = yes
+ 	}
+ 	#chaos
+	override_background = {
+		trigger = { 
+			situation:dynastic_cycle = {
+				situation_current_phase = situation_dynastic_cycle_phase_chaos
+			}
+		}
+		reference = tgp_fullscreen_dynastic_cycle_chaos
+	}
+	#conquest & instability
+	override_background = {
+		trigger = { 
+			situation:dynastic_cycle = {
+				OR = {
+					situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+					situation_current_phase = situation_dynastic_cycle_phase_instability
+				}
+			}
+		}
+		reference = tgp_fullscreen_dynastic_cycle_instability
+	}
+	#expansion & advancement
+	override_background = {
+		trigger = { 
+			situation:dynastic_cycle = {
+				OR = {
+					situation_current_phase = situation_dynastic_cycle_phase_stability_expansion
+					situation_current_phase = situation_dynastic_cycle_phase_stability_advancement
+				}
+			}
+		}
+		reference = tgp_fullscreen_dynastic_cycle_stability
+	}
+	#[OE] standoff
+	override_background = {
+		trigger = {
+			situation:dynastic_cycle = {
+				situation_current_phase = situation_dynastic_cycle_phase_standoff
+			}
+		}
+		reference = oe_fullscreen_dynastic_cycle_standoff
+	}
+
+	cooldown = { years = 100 }
+
+	widgets = {
+		widget = {
+ 			gui = "event_window_widget_situation_info_dynastic_cycle"
+ 			container = "dynamic_content_widget"
+ 			controller = situation_info
+ 			setup_scope = { situation:dynastic_cycle = { save_scope_as = situation } }
+		}
+	}
+
+	immediate = {
+		play_music_cue = mx_cue_tgp_dynastic_cycle_start
+		add_character_flag = tgp_dynastic_cycle_intro_event_flag
+		save_scope_value_as = {
+			name = start
+			value = yes
+		}
+	}
+	option = {
+		name = {
+			text = tgp_dynastic_cycle.0051.a.emperor
+			trigger = { title:h_china.holder ?= root }
+		}
+		name = {
+			text = tgp_dynastic_cycle.0051.a.involved
+			trigger = {
+				top_participant_group:dynastic_cycle ?= {
+					NOR = {
+						participant_group_type = hegemon_ruler
+						participant_group_type = other_rulers
+					}
+				}
+			}
+		}
+		name = {
+			text = tgp_dynastic_cycle.0051.a.interloper
+			trigger = {
+				top_participant_group:dynastic_cycle ?= {
+					participant_group_type = other_rulers
+				}
+			}
+		}
+		clicksound = "event:/DLC/FP2/SFX/UI/fp2_struggle_start_select"
+	}
+}
+
+# [OE] 南北议和：天子遣使向玩家对手请和。由决议 oe_standoff_peace_treaty_decision 触发
+# 需要 scope:oe_peace_emperor（天子）、scope:oe_peace_rival（对手，即 root）
+oe_dynastic_standoff.0011 = {
+	type = character_event
+	title = oe_dynastic_standoff.0011.t
+	desc = {
+		first_valid = {
+			# [OE] 宋胜式和约：对手已惨败，天子不称臣、不纳岁贡
+			triggered_desc = {
+				trigger = { oe_standoff_peace_rival_crushed_trigger = yes }
+				desc = oe_dynastic_standoff.0011.desc.victory
+			}
+			desc = oe_dynastic_standoff.0011.desc
+		}
+	}
+	theme = diplomacy
+	override_background = { reference = oe_dynastic_cycle_peace_treaty }
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_peace_emperor
+		animation = worry
+	}
+
+	# 送达时与作答时都重新核验（天子易人、对峙态势不再、已有岁贡约定、局势已离开危世等），不成立则作罢
+	trigger = {
+		oe_standoff_peace_offer_valid_trigger = yes
+	}
+
+	option = { # 接受
+		name = oe_dynastic_standoff.0011.a
+		if = {
+			limit = { oe_standoff_peace_offer_valid_trigger = yes }
+			oe_standoff_peace_treaty_effect = yes
+			scope:oe_peace_emperor = {
+				send_interface_toast = {
+					type = event_toast_effect_good
+					title = oe_standoff_peace_accepted_toast
+					left_icon = root
+					custom_tooltip = oe_standoff_peace_accepted_tt
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_standoff_peace_expired_tt
+		}
+		ai_chance = { base = 100 }
+	}
+
+	option = { # 拒绝
+		name = oe_dynastic_standoff.0011.b
+		scope:oe_peace_emperor = {
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = oe_standoff_peace_refused_toast
+				left_icon = root
+				custom_tooltip = oe_standoff_peace_refused_tt
+			}
+		}
+		ai_chance = { base = 0 }
+	}
+}
+
+# [OE] 南北议和·金牌召还：天子已与对手议和，玩家封臣仍领兵与对手一方交战。由 oe_standoff_peace_treaty_effect 触发
+# 需要 scope:oe_peace_emperor、scope:oe_peace_rival；root 为该封臣
+oe_dynastic_standoff.0021 = {
+	type = character_event
+	title = oe_dynastic_standoff.0021.t
+	desc = oe_dynastic_standoff.0021.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_peace_emperor
+		animation = dismissal
+	}
+
+	trigger = {
+		exists = scope:oe_peace_emperor
+		exists = scope:oe_peace_rival
+		save_temporary_scope_as = oe_recall_leader
+		any_character_war = { oe_standoff_peace_recall_war_trigger = yes }
+	}
+
+	immediate = {
+		save_scope_as = oe_recall_leader
+	}
+
+	option = { # 奉诏班师
+		name = oe_dynastic_standoff.0021.a
+		every_character_war = {
+			limit = { oe_standoff_peace_recall_war_trigger = yes }
+			oe_standoff_peace_end_war_effect = yes
+		}
+		scope:oe_peace_emperor = {
+			add_opinion = {
+				target = root
+				modifier = respect_opinion
+				opinion = 20
+			}
+		}
+		stress_impact = {
+			wrathful = minor_stress_impact_gain
+			ambitious = minor_stress_impact_gain
+			brave = minor_stress_impact_gain
+		}
+		ai_chance = { base = 100 }
+	}
+
+	option = { # 抗旨不还
+		name = oe_dynastic_standoff.0021.b
+		custom_tooltip = oe_dynastic_standoff.0021.b.tt
+		scope:oe_peace_emperor = {
+			add_opinion = {
+				target = root
+				modifier = oe_standoff_disobeyed_recall_opinion
+			}
+		}
+		stress_impact = {
+			just = minor_stress_impact_gain
+		}
+		ai_chance = { base = 0 }
+	}
+}
+
+# [OE] 南北议和·迎还上皇：对手扣押着与天子同王朝的前代天子（如靖康之变后的徽宗、钦宗）。由 oe_standoff_peace_treaty_effect 触发
+# 需要 scope:oe_peace_emperor（root）、scope:oe_peace_rival。历史上高宗未迎还钦宗，AI 多半不迎还
+oe_dynastic_standoff.0031 = {
+	type = character_event
+	title = oe_dynastic_standoff.0031.t
+	desc = {
+		first_valid = {
+			# [OE] 没有岁贡之约（宋胜式和约）时不提加岁贡
+			triggered_desc = {
+				trigger = {
+					NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+				}
+				desc = oe_dynastic_standoff.0031.desc.no_tribute
+			}
+			desc = oe_dynastic_standoff.0031.desc
+		}
+	}
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_former_emperor
+		animation = sadness
+	}
+
+	trigger = {
+		exists = scope:oe_peace_rival
+		scope:oe_peace_rival = {
+			any_prisoner = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+		}
+	}
+
+	immediate = {
+		scope:oe_peace_rival = {
+			ordered_prisoner = {
+				limit = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+				order_by = age
+				save_scope_as = oe_former_emperor
+			}
+		}
+	}
+
+	option = { # 迎还
+		name = oe_dynastic_standoff.0031.a
+		scope:oe_peace_rival = {
+			every_prisoner = {
+				limit = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+				release_from_prison = yes
+				if = {
+					limit = {
+						is_landed = no
+						NOT = { is_courtier_of = root }
+					}
+					save_temporary_scope_as = oe_returning_captive
+					root = { add_courtier = scope:oe_returning_captive }
+				}
+				if = {
+					limit = { has_weak_claim_on = root.primary_title }
+					make_claim_strong = root.primary_title
+				}
+				else_if = {
+					limit = {
+						NOT = { has_claim_on = root.primary_title }
+					}
+					add_pressed_claim = root.primary_title
+				}
+			}
+		}
+		add_legitimacy = minor_legitimacy_gain
+		if = {
+			limit = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+			custom_tooltip = oe_dynastic_standoff.0031.a.tribute_tt
+			hidden_effect = {
+				set_global_variable = {
+					name = oe_struggle_compromise_tribute_ratio
+					value = {
+						value = 1
+						if = {
+							limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+							value = global_var:oe_struggle_compromise_tribute_ratio
+						}
+						multiply = oe_standoff_peace_former_emperor_tribute_ratio_value
+					}
+				}
+			}
+		}
+		ai_chance = {
+			base = 10
+			modifier = {
+				add = 20
+				has_trait = compassionate
+			}
+			modifier = {
+				factor = 0.5
+				has_trait = paranoid
+			}
+			modifier = {
+				factor = 0.5
+				has_trait = ambitious
+			}
+		}
+	}
+
+	option = { # 不迎还
+		name = oe_dynastic_standoff.0031.b
+		stress_impact = {
+			compassionate = medium_stress_impact_gain
+		}
+		ai_chance = { base = 90 }
+	}
+}

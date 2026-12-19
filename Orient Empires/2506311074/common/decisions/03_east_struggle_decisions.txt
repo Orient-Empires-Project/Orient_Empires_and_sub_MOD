@@ -179,7 +179,18 @@
 
 struggle_tartaria_ending_hostility_decision = {
 	decision_group_type = struggle
-	title = struggle_tartaria_ending_hostility_decision
+	# 华夏传统的天子称“天可汗”，其余天子为“混一天下”
+	title = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					culture = { has_cultural_pillar = heritage_chinese }
+				}
+				desc = struggle_tartaria_ending_hostility_decision_tengrikhagan
+			}
+			desc = struggle_tartaria_ending_hostility_decision
+		}
+	}
 	picture = {
 		reference = "gfx/interface/illustrations/decisions/oe_decision_struggle_tartaria_hostility.dds"
 	}
@@ -199,59 +210,29 @@ struggle_tartaria_ending_hostility_decision = {
 
 		custom_tooltip = {
 			text = struggle_tartaria_ending_hostility_decision_correct_phase_tt
-			any_character_struggle = {
-				involvement = involved
-				is_struggle_type = tartaria_struggle
-				is_struggle_phase = struggle_tartaria_phase_hostility
-			}
+			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
 		}
 
+		# 局内人；或在塞上有领地的天下之主（局外的南宋北伐收复燕云后，也能结束局势）
 		custom_tooltip = {
 			text = struggle_tartaria_ending_decision_correct_involvement_tt
-			any_character_struggle = {
-				involvement = involved
-				is_struggle_type = tartaria_struggle
-			}
+			oe_struggle_ending_party_trigger = yes
 		}
 
-		# Hold and completely control two de jure kingdoms of Hispania
-		OR = {
-			custom_tooltip = { #
-				text = struggle_tartaria_ending_hostility_decision_kingdom_tt
-				any_county_in_region = {
-					count = all
-					region = world_steppe_east
-					target_is_de_facto_liege_or_above = root.primary_title
-				}
-				completely_controls = title:h_china
-			}
-			custom_tooltip = {
-				text = struggle_tartaria_ending_hostility_decision_united_chinese_throne_tt
-				OR = {
-					primary_title = title:e_cathay
-					AND = {
-						exists = global_var:steppe_chinese_empire_decision_title
-						primary_title = global_var:steppe_chinese_empire_decision_title
-					}
-				}
-				completely_controls = title:h_china
-			}
-		}
+		# 持有天下
+		has_title = title:h_china
 
-
-		# All your capital kingdom's de jure counties are of your culture and faith		
+		# 天下法理郡县、塞上郡县各有八成由你或你的朝贡国控制（比例见 oe_tartaria_struggle_values.txt）
 		custom_tooltip = {
-			text = struggle_tartaria_ending_hostility_decision_county_tt
-			capital_county.de_jure_liege.de_jure_liege = {
-				any_de_jure_county = {
-					percent = 1
-					culture = root.culture
-					faith = root.faith
-				}
-			}
+			text = oe_struggle_hostility_china_share_tt
+			oe_struggle_hostility_china_owned_value >= oe_struggle_hostility_china_share_value
+		}
+		custom_tooltip = {
+			text = oe_struggle_hostility_tartaria_share_tt
+			oe_struggle_hostility_tartaria_owned_value >= oe_struggle_hostility_tartaria_share_value
 		}
 
-		# No other realm controls more than 20% of the Iberia region
+		# 除你的朝贡国外，没有其他局内独立君主控制塞上两成以上
 		custom_tooltip = {
 			text = struggle_tartaria_ending_hostility_decision_region_tt
 			NOT = {
@@ -261,6 +242,7 @@ struggle_tartaria_ending_hostility_decision = {
 						top_liege = this
 						exists = primary_title
 						primary_title = { is_mercenary_company = no }
+						NOT = { is_tributary_of_suzerain_or_above = root }
 						save_temporary_scope_as = chinese_realm
 						any_county_in_region = {
 							region = world_struggle_tartaria
@@ -272,9 +254,9 @@ struggle_tartaria_ending_hostility_decision = {
 			}
 		}
 
-		# Completely control at least 2 of the important Iberian duchies
+		# 完全控制七处要地中的至少三处
 		calc_true_if = {
-			amount >= 5
+			amount >= 3
 			completely_controls = title:d_youzhou
 			completely_controls = title:d_yongxing
 			completely_controls = title:d_xuanshe
@@ -289,7 +271,13 @@ struggle_tartaria_ending_hostility_decision = {
 		##### Major Effects #####
 		show_as_tooltip = {
 			dynasty = { add_dynasty_prestige = 10000 }
-			give_nickname = nick_the_tengrikhagan
+			# 只有华夏传统的天子获得“天可汗”绰号
+			if = {
+				limit = {
+					culture = { has_cultural_pillar = heritage_chinese }
+				}
+				give_nickname = nick_the_tengrikhagan
+			}
 		}
 		# Hispania is available!
 		#custom_tooltip = oe_struggle_can_create_empire_of_cathay_tt
@@ -357,17 +345,36 @@ struggle_tartaria_ending_compromise_decision = {
 		NAND = { has_primary_title = title:h_china is_ai = yes }
 		custom_tooltip = {
 			text = struggle_tartaria_ending_compromise_decision_correct_phase_tt
-			any_character_struggle = {
-				is_struggle_type = tartaria_struggle
-				is_struggle_phase = struggle_tartaria_phase_compromise
-			}
+			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_compromise }
 		}
 
+		# 局内人；或在塞上有领地的天下之主（局外的南宋北伐收复燕云后，也能结束局势）
 		custom_tooltip = {
 			text = struggle_tartaria_ending_decision_correct_involvement_tt
-			any_character_struggle = {
-				involvement = involved
-				is_struggle_type = tartaria_struggle
+			oe_struggle_ending_party_trigger = yes
+		}
+
+		# 一次只有一份和约：岁贡约定仍在时不能再划界（和约因开战或换王朝而终止后才可重签）
+		custom_tooltip = {
+			text = struggle_tartaria_ending_compromise_decision_no_treaty_tt
+			NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+		}
+
+		# [OE] 1134 年开局：1138 年十二月以前宋金不立约，天子与金帝也不能借划界而治提前罢兵（只在这段时间里显示）
+		trigger_if = {
+			limit = {
+				oe_sj_peace_date_locked_trigger = yes
+				OR = {
+					has_title = title:h_china
+					AND = {
+						exists = global_var:oe_sj_jin_ruler
+						this = global_var:oe_sj_jin_ruler
+					}
+				}
+			}
+			custom_tooltip = {
+				text = oe_sj_peace_date_locked_tt
+				oe_sj_peace_date_locked_trigger = no
 			}
 		}
 
@@ -504,8 +511,9 @@ struggle_tartaria_ending_compromise_decision = {
 			limit = { has_legitimacy = yes }
 			add_legitimacy = major_legitimacy_gain
 		}
-		# 法理定界、岁贡与榷场（在 oe_struggle.0901 执行）
+		# 法理定界、授予帝国、岁贡与榷场（在 oe_struggle.0901 执行）
 		custom_tooltip = oe_struggle_compromise_de_jure_tt
+		custom_tooltip = oe_struggle_compromise_empire_grant_tt
 		if = {
 			limit = { oe_struggle_compromise_tribute_possible_trigger = yes }
 			custom_tooltip = oe_struggle_compromise_tribute_tt
@@ -570,45 +578,18 @@ struggle_tartaria_ending_conciliation_decision = {
 
 	is_valid = {
 		top_liege = this
-		has_title = title:h_china
-
-		custom_tooltip = {
-			text = primary_spouse_same_culture_tt
-			AND = {
-				exists = primary_spouse
-				primary_spouse = {
-					top_liege = this
-					#any_character_struggle = {
-						#involvement = involved
-						#is_struggle_type = tartaria_struggle
-					#}
-					highest_held_title_tier >= tier_kingdom
-				}
-				struggle:tartaria_struggle = {
-					any_involved_ruler = {
-						top_liege = this
-						highest_held_title_tier >= tier_kingdom
-						NOT = { culture = root.culture }
-						primary_spouse = root					
-					}
-				}
-			}
-		}
+		# 任一独立的帝国级局内君主均可发起（或在塞上有领地的天下之主）
+		highest_held_title_tier >= tier_empire
 
 		custom_tooltip = {
 			text = struggle_tartaria_ending_conciliation_decision_correct_phase_tt
-			any_character_struggle = {
-				is_struggle_type = tartaria_struggle
-				is_struggle_phase = struggle_tartaria_phase_conciliation
-			}
+			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_conciliation }
 		}
 
+		# 局内人；或在塞上有领地的天下之主（局外的南宋北伐收复燕云后，也能结束局势）
 		custom_tooltip = {
 			text = struggle_tartaria_ending_decision_correct_involvement_tt
-			any_character_struggle = {
-				involvement = involved
-				is_struggle_type = tartaria_struggle
-			}
+			oe_struggle_ending_party_trigger = yes
 		}
 
 		prestige_level >= very_high_prestige_level # Exalted among Men or higher
@@ -619,7 +600,7 @@ struggle_tartaria_ending_conciliation_decision = {
 			oe_struggle_ending_hold_de_jure_kingdom_trigger = yes
 		}
 
-		# Every other independent involved ruler in Iberia is allied to you
+		# 其他每位独立的局内君主都与你结盟、是你的朝贡国，或与你和亲
 		custom_tooltip = {
 			text = struggle_tartaria_ending_conciliation_decision_alliance_tt
 			struggle:tartaria_struggle = {
@@ -632,13 +613,15 @@ struggle_tartaria_ending_conciliation_decision = {
 							this = root
 							is_allied_to = root
 							is_tributary_of = root
+							is_tributary_of_suzerain_or_above = root
+							oe_struggle_heqin_with_root_trigger = yes
 						}						
 					}
 				}
 			}
 		}
 
-		# Control more than 70% of Iberia
+		# 控制塞上五成以上（oe_struggle_compromise_owned_percent_decimal_value）
 		custom_tooltip = {
 			text = struggle_tartaria_ending_compromise_decision_region_tt
 			oe_struggle_ending_percent_tartaria_trigger = yes

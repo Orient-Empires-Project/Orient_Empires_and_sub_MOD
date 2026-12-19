@@ -207,3 +207,102 @@ oe_struggle_compromise_tribute_possible_trigger = {
 		}
 	}
 }
+
+# 岁贡双方仍是立约时的王朝：任一方换了王朝即约废，需重新议和
+# （需要 scope:oe_tribute_payer、scope:oe_tribute_receiver；旧存档没记王朝的不查）
+oe_struggle_compromise_tribute_same_dynasty_trigger = {
+	trigger_if = {
+		limit = { has_global_variable = oe_struggle_compromise_tribute_receiver_dynasty }
+		scope:oe_tribute_receiver = { dynasty ?= global_var:oe_struggle_compromise_tribute_receiver_dynasty }
+	}
+	trigger_if = {
+		limit = { has_global_variable = oe_struggle_compromise_tribute_payer_dynasty }
+		scope:oe_tribute_payer = { dynasty ?= global_var:oe_struggle_compromise_tribute_payer_dynasty }
+	}
+}
+
+# 草原再起：可以重开塞上局势的草原大汗（大蒙古国或众汗之汗头衔的持有者，主都城在塞上）
+oe_steppe_rises_khan_trigger = {
+	is_independent_ruler = yes
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+}
+
+# 草原再起：需要通知的玩家（都城在塞上、华夏或东北亚）
+oe_steppe_rises_notify_trigger = {
+	capital_province ?= {
+		OR = {
+			geographical_region = world_struggle_tartaria
+			geographical_region = world_asia_china
+			geographical_region = world_asia_north_east
+		}
+	}
+}
+
+# 塞上局势当前阶段（$PHASE$ = struggle_tartaria_phase_*）。局外的天下之主也适用
+oe_struggle_tartaria_phase_trigger = {
+	exists = struggle:tartaria_struggle
+	struggle:tartaria_struggle = { is_struggle_phase = $PHASE$ }
+}
+
+# 塞上局势结局的发起方：局内人；或在塞上有领地的天下之主。
+# 宋的都城在塞上之外，引擎不会把它算作局内人；收复燕云等塞上领地后，它在局势界面里是介入者（interloper），也能看到结局
+oe_struggle_ending_party_trigger = {
+	OR = {
+		any_character_struggle = {
+			involvement = involved
+			is_struggle_type = tartaria_struggle
+		}
+		AND = {
+			has_title = title:h_china
+			any_realm_county = {
+				title_province = { geographical_region = world_struggle_tartaria }
+			}
+		}
+	}
+}
+
+# 作用域：郡县持有者。其最高领主是 root，或是 root 的（多级）朝贡国（敌对结局的控制比例把朝贡国计入）
+oe_struggle_ending_root_bloc_trigger = {
+	top_liege = {
+		OR = {
+			this = root
+			is_tributary_of_suzerain_or_above = root
+		}
+	}
+}
+
+# 作用域：另一位君主。与 root 和亲：双方本人或双方近亲之间有婚姻（和解结局）
+oe_struggle_heqin_with_root_trigger = {
+	OR = {
+		any_spouse = {
+			OR = {
+				this = root
+				is_close_family_of = root
+			}
+		}
+		any_close_family_member = {
+			any_spouse = {
+				OR = {
+					this = root
+					is_close_family_of = root
+				}
+			}
+		}
+	}
+}
+
+# 敌对结局的结局者国号为元：持有大元帝国，或主头衔、家族、王朝的国号为“元”（Guohao_events）
+oe_struggle_hostility_yuan_trigger = {
+	OR = {
+		has_title = title:e_great_yuan
+		primary_title ?= { is_title_localization_key_used = dynn_title_yuan }
+		house ?= {
+			has_variable = dynn_title
+			var:dynn_title = flag:dynn_title_yuan
+		}
+		dynasty ?= {
+			has_variable = dynn_title
+			var:dynn_title = flag:dynn_title_yuan
+		}
+	}
+}

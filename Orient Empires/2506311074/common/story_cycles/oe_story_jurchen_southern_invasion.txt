@@ -1,0 +1,484 @@
+﻿# [OE] 宋金战局的金方面板，也是整个战局（宋金故事链）的主控。故事名沿用最初的“女真南侵”，免得旧存档里的故事失效。
+# 战局从金灭辽写到南北对峙：联兵伐辽（1121 开局）→ 燕山归属 → 靖康 → 南渡 → 相持，按局面推进，不按日期。
+#   金方面板＝本故事，主人是金帝；宋方面板＝oe_story_song_jin_war，主人是天子。
+#   两国共用的阶段、和战之议等存在全局变量里（一览见 oe_song_jin_effects.txt），由本故事每月结算（oe_sj_master_monthly_effect）。
+# 建立与重开见 oe_jurchen_invasion_on_actions.txt。
+# 结束（怎么收场记入全局变量 oe_sj_last_end）：
+#   进入南北对峙（议和）；金帝成为天子（金入主）；南渡以后天命进入治世（宋恢复），或金帝在天下法理内已无领地、已没有完颜氏皇帝（金亡）；天子在南侵四段里已无领地（宋亡）。
+#   乱世没有天子时不结束：阶段记为“天下大乱”，开战控制解除，金帝的南侵对象改为南侵各段里的独立统治者（oe_sj_chaos_invasion_effect）；
+#   此后有人取得天命即结束（是金帝算金入主，否则记 new_mandate）。
+#   故事主人不再是金帝时先改认新的金帝，找不到才算金亡。
+# 最初只是女真南侵故事，取代原先“打赢任何草原战争就给金帝排南侵事件”的循环（jurchen_incident_effect、east_title.0002，已删）。
+# 金方的进程：
+#   灭辽（1125 年擒天祚帝）以前不南侵；其间金占有燕京一带时，触发一次燕山归属（mandate.0007，1123 年金以燕京及六州归宋）。
+#   1121 年开局的联兵伐辽（oe_liao_alliance_cb）一打赢，辽在战争目标里的土地当场易手，按 oe_jurchen_invasion_liao_fallen_trigger 已算辽亡；
+#   该理由战胜时另开两个月的窗口（全局变量 oe_sj_yanshan_window），窗口内照样触发燕山归属，其间 AI 不议南侵。
+#   辽亡后从北往南逐段南侵，各段目标见 oe_jurchen_invasion_triggers.txt。每次南侵前约三个月发边报；一场战事结束后隔两年再南侵。
+#   议和进入南北对峙即结束（1140 年兀术毁约是因 1139 年和约归还了河南、陕西，本 MOD 的议和按绍兴和议的边界交割，不再有这一层）；
+#   原先到 1143 年也结束，现已去掉年限：对峙瓦解后会重开一轮“南北再战”。
+# 故事主人是金帝（oe_jin_emperor_trigger，按完颜氏认定，不看 e_jin、e_andong 头衔）。AI 金帝按概率自动南侵；玩家金帝在故事面板上用决议挥师南下、遣使议和、扶植中原傀儡（见 oe_jurchen_invasion_decisions.txt）
+oe_story_jurchen_southern_invasion = {
+	# 显示在局势窗口“你的”标签页，只有故事主人（金帝）看得到：按阶段切换的说明、争夺区占比、和战之议、双方本轮目标、双方前线将帅、玩家用的决议
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/bow_steppe.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/tgp_camp_asia.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_jurchen_southern_invasion_info"
+		tug_of_war_counter = {
+			variable_name = "oe_sj_court"
+			min = -100
+			max = 100
+			label = "oe_sj_court_label"
+			min_label = "oe_sj_court_min_label"
+			max_label = "oe_sj_court_max_label"
+			tooltip = "oe_sj_court_tt"
+		}
+		title_list = {
+			variable_name = "oe_invasion_target_list"
+			label = "oe_story_jurchen_southern_invasion_targets"
+		}
+		character_list = {
+			variable_name = "oe_sj_jin_general_list"
+			label = "oe_sj_own_generals_label"
+		}
+		character = {
+			variable_name = "oe_sj_dove_minister"
+			label = "oe_sj_dove_minister_label"
+		}
+		decisions = {
+			oe_jurchen_invasion_launch_decision
+			oe_jurchen_peace_proposal_decision
+			found_puppet_empire_decision
+			oe_sj_depose_puppet_decision
+			oe_sj_promote_hawks_decision
+			oe_sj_promote_doves_decision
+		}
+	}
+
+	on_setup = {
+		set_global_variable = {
+			name = oe_jurchen_invasion_story_started
+			value = yes
+		}
+		oe_sj_setup_effect = yes
+		oe_jurchen_invasion_refresh_target_list_effect = yes
+		# 先刷新一次面板：天子的宋方故事由它建立，不做的话要到约一个月后的第一次每月结算才有
+		set_global_variable = {
+			name = oe_sj_panel_opening
+			value = yes
+		}
+		oe_sj_refresh_panels_effect = yes
+		remove_global_variable = oe_sj_panel_opening
+		debug_log = "OE jurchen southern invasion story: setup"
+		debug_log_date = yes
+	}
+
+	on_end = {
+		oe_sj_cleanup_effect = yes
+		debug_log = "OE jurchen southern invasion story: ended"
+		debug_log_date = yes
+	}
+
+	# 金帝死后先交给其主继承人，继承人不是金帝时由下面的月度检查改认；没有继承人时直接按王朝找
+	on_owner_death = {
+		if = {
+			limit = { exists = story_owner.primary_heir }
+			# 全局的金帝指针随故事一起转交，免得下次每月结算前结束的战争漏掉战后结算
+			set_global_variable = {
+				name = oe_sj_jin_ruler
+				value = story_owner.primary_heir
+			}
+			make_story_owner = story_owner.primary_heir
+		}
+		else = {
+			oe_jin_emperor_find_effect = yes
+			if = {
+				limit = { exists = scope:oe_jin_emperor }
+				set_global_variable = {
+					name = oe_sj_jin_ruler
+					value = scope:oe_jin_emperor
+				}
+				make_story_owner = scope:oe_jin_emperor
+			}
+			else = {
+				set_variable = {
+					name = oe_sj_end_reason
+					value = flag:jin_fallen
+				}
+				end_story = yes
+			}
+		}
+	}
+
+	# 每月：判断是否结束、改认金帝、记录与天子的战事
+	effect_group = {
+		days = 30
+
+		first_valid = {
+			triggered_effect = {
+				trigger = {
+					oe_jurchen_invasion_standoff_trigger = yes
+				}
+				effect = {
+					set_variable = {
+						name = oe_sj_end_reason
+						value = flag:standoff
+					}
+					end_story = yes
+				}
+			}
+			triggered_effect = {
+				trigger = {
+					exists = title:h_china.holder
+					story_owner = { this = title:h_china.holder }
+				}
+				effect = {
+					set_variable = {
+						name = oe_sj_end_reason
+						value = flag:jin_mandate
+					}
+					end_story = yes
+				}
+			}
+			# 天下大乱之后有人取得天命（金帝取得天命已在上一项处理）：战局结束
+			triggered_effect = {
+				trigger = {
+					oe_sj_stage_trigger = { STAGE = 8 }
+					exists = title:h_china.holder
+				}
+				effect = {
+					set_variable = {
+						name = oe_sj_end_reason
+						value = flag:new_mandate
+					}
+					end_story = yes
+				}
+			}
+			# 故事主人不再是金帝（被废、降为封臣）：改认新的金帝，找不到才算金亡。排在失地判定之前，免得旧主失地被当成金亡
+			triggered_effect = {
+				trigger = {
+					story_owner = { oe_jin_emperor_trigger = no }
+				}
+				effect = {
+					oe_jin_emperor_find_effect = yes
+					if = {
+						limit = { exists = scope:oe_jin_emperor }
+						story_owner = { oe_sj_clear_court_modifiers_effect = yes }
+						set_global_variable = {
+							name = oe_sj_jin_ruler
+							value = scope:oe_jin_emperor
+						}
+						make_story_owner = scope:oe_jin_emperor
+						debug_log = "OE jurchen southern invasion story: owner resynced"
+						debug_log_date = yes
+					}
+					else = {
+						set_variable = {
+							name = oe_sj_end_reason
+							value = flag:jin_fallen
+						}
+						end_story = yes
+					}
+				}
+			}
+			# 南渡以后天命进入治世：宋恢复
+			triggered_effect = {
+				trigger = {
+					oe_sj_late_stage_trigger = yes
+					situation:dynastic_cycle ?= {
+						OR = {
+							situation_current_phase = situation_dynastic_cycle_phase_stability
+							situation_current_phase = situation_dynastic_cycle_phase_stability_expansion
+							situation_current_phase = situation_dynastic_cycle_phase_stability_advancement
+						}
+					}
+				}
+				effect = {
+					set_variable = {
+						name = oe_sj_end_reason
+						value = flag:song_restored
+					}
+					end_story = yes
+				}
+			}
+			# 南渡以后金帝在天下法理内已无领地：金亡（1121 年开局时金在天下法理内本来就没有领地，所以只在南渡以后查）
+			triggered_effect = {
+				trigger = {
+					oe_sj_late_stage_trigger = yes
+					story_owner = {
+						NOT = {
+							any_sub_realm_county = { target_is_de_jure_liege_or_above = title:h_china }
+						}
+					}
+				}
+				effect = {
+					set_variable = {
+						name = oe_sj_end_reason
+						value = flag:jin_fallen
+					}
+					end_story = yes
+				}
+			}
+			# 天子在南侵四段里已无领地：宋亡。乱世没有天子时不算，战局照旧
+			triggered_effect = {
+				trigger = {
+					exists = title:h_china.holder
+					oe_jurchen_invasion_any_tier_trigger = no
+				}
+				effect = {
+					set_variable = {
+						name = oe_sj_end_reason
+						value = flag:song_fallen
+					}
+					end_story = yes
+				}
+			}
+			triggered_effect = {
+				trigger = {
+					story_owner = {
+						OR = {
+							oe_jurchen_invasion_at_war_trigger = yes
+							# 乱世里对独立统治者的南侵
+							any_character_war = {
+								using_cb = oe_jurchen_invasion_cb
+								primary_attacker = prev
+							}
+						}
+					}
+				}
+				effect = {
+					set_variable = {
+						name = oe_invasion_at_war
+						value = yes
+					}
+				}
+			}
+			# 与天子的战事刚结束：两年内不再南侵（史实上两次南侵多隔一两年）
+			triggered_effect = {
+				trigger = {
+					has_variable = oe_invasion_at_war
+				}
+				effect = {
+					remove_variable = oe_invasion_at_war
+					set_variable = {
+						name = oe_invasion_cooldown
+						value = yes
+						days = 730
+					}
+				}
+			}
+		}
+	}
+
+	# 每月结算战局：阶段、宋方面板、双方目标与将帅名单、争夺区占比、和战之议、开战控制（oe_sj_master_monthly_effect）
+	effect_group = {
+		days = 30
+
+		trigger = {
+			story_owner = { oe_jin_emperor_trigger = yes }
+			# 天下大乱之后又有了天子：不再结算，留给上面的结束判定收场
+			NAND = {
+				oe_sj_stage_trigger = { STAGE = 8 }
+				exists = title:h_china.holder
+			}
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_master_monthly_effect = yes
+			}
+		}
+	}
+
+	# 每月刷新局势窗口里显示的本轮南侵目标
+	effect_group = {
+		days = 30
+
+		trigger = {
+			exists = title:h_china.holder
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_jurchen_invasion_refresh_target_list_effect = yes
+			}
+		}
+	}
+
+	# 燕山归属：灭辽以前，或联兵伐辽刚打赢的两个月内（oe_sj_yanshan_window），金占有幽州（燕京一带）时触发一次（史实 1122 年底金入燕京，次年以燕京及六州归宋）
+	effect_group = {
+		days = 30
+
+		trigger = {
+			NOT = { has_variable = oe_yanshan_done }
+			OR = {
+				oe_jurchen_invasion_liao_fallen_trigger = no
+				has_global_variable = oe_sj_yanshan_window
+			}
+			exists = title:h_china.holder
+			story_owner = {
+				oe_jin_emperor_trigger = yes
+				NOT = { this = title:h_china.holder }
+				NOT = { is_at_war_with = title:h_china.holder }
+				any_realm_county = {
+					target_is_de_jure_liege_or_above = title:d_youzhou
+				}
+			}
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				set_variable = {
+					name = oe_yanshan_done
+					value = yes
+				}
+				if = {
+					limit = { has_global_variable = oe_sj_yanshan_window }
+					remove_global_variable = oe_sj_yanshan_window
+				}
+				story_owner = {
+					trigger_event = mandate.0007
+				}
+				debug_log = "OE jurchen southern invasion story: Yanshan event"
+				debug_log_date = yes
+			}
+		}
+	}
+
+	# AI 南侵：辽亡后，与天子无战事、无停战、不在冷却、朝中不是主和当道时，每三到六个月议一次（玩家金帝改用决议“挥师南下”）
+	effect_group = {
+		days = { 90 180 }
+
+		trigger = {
+			oe_jurchen_invasion_liao_fallen_trigger = yes
+			NOT = { has_global_variable = oe_sj_yanshan_window }
+			NOT = { has_variable = oe_invasion_cooldown }
+			NOT = { has_variable = oe_invasion_at_war }
+			NOT = { has_variable = oe_invasion_planned }
+			oe_jurchen_invasion_standoff_trigger = no
+			exists = title:h_china.holder
+			oe_jurchen_invasion_any_tier_trigger = yes
+			NOT = {
+				oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_dominant_value }
+			}
+			story_owner = {
+				oe_jin_emperor_trigger = yes
+				NOT = { this = title:h_china.holder }
+				oe_jurchen_invasion_at_war_trigger = no
+				NOT = { has_truce = title:h_china.holder }
+			}
+		}
+
+		# AI 金帝：概率沿用原先的 east_title.0002
+		triggered_effect = {
+			trigger = {
+				story_owner = {
+					is_ai = yes
+					gold >= ai_war_chest_desired_gold_value
+				}
+			}
+			effect = {
+				random = {
+					chance = 50
+					modifier = {
+						add = 20
+						story_owner = { gold > 100 }
+					}
+					modifier = {
+						add = 20
+						story_owner = { has_trait = ambitious }
+					}
+					modifier = {
+						add = 25
+						story_owner = { ai_has_warlike_personality = yes }
+					}
+					# 和战之议：主战当道、主战占优时更愿南侵，主和占优时更不愿（主和当道时不议，见上面的条件）
+					modifier = {
+						add = 20
+						oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+					}
+					modifier = {
+						add = 10
+						oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_leaning_value }
+						NOT = {
+							oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+						}
+					}
+					modifier = {
+						add = -15
+						oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_leaning_value }
+					}
+					oe_jurchen_invasion_plan_effect = yes
+				}
+			}
+		}
+
+	}
+
+	# 天下大乱（没有天子）：AI 金帝隔三到六个月议一次南侵，对象是南侵各段里领地最广的独立统治者（设计 15.4）；玩家金帝仍用决议“挥师南下”
+	effect_group = {
+		days = { 90 180 }
+
+		trigger = {
+			oe_sj_stage_trigger = { STAGE = 8 }
+			NOT = { exists = title:h_china.holder }
+			oe_jurchen_invasion_liao_fallen_trigger = yes
+			NOT = { has_variable = oe_invasion_cooldown }
+			NOT = { has_variable = oe_invasion_at_war }
+			story_owner = {
+				oe_jin_emperor_trigger = yes
+				is_ai = yes
+				gold >= ai_war_chest_desired_gold_value
+				NOT = {
+					any_character_war = {
+						using_cb = oe_jurchen_invasion_cb
+						primary_attacker = prev
+					}
+				}
+				oe_sj_chaos_any_target_trigger = yes
+			}
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				random = {
+					chance = 50
+					modifier = {
+						add = 20
+						story_owner = { has_trait = ambitious }
+					}
+					modifier = {
+						add = 25
+						story_owner = { ai_has_warlike_personality = yes }
+					}
+					story_owner = { oe_sj_chaos_invasion_effect = yes }
+				}
+			}
+		}
+	}
+
+	# 隔半年左右：主战主和之争；金帝是玩家时另看有没有人请议和、请南征（oe_sj_jin_pulse_effect）
+	effect_group = {
+		days = { 150 210 }
+
+		trigger = {
+			has_global_variable = oe_sj_active
+			story_owner = { oe_jin_emperor_trigger = yes }
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				oe_sj_jin_pulse_effect = yes
+			}
+		}
+	}
+}

@@ -1,0 +1,129 @@
+﻿namespace = oe_jurchen_invasion
+
+# [OE] 女真南侵故事（oe_story_jurchen_southern_invasion）的事件
+
+# 边报：AI 金帝定下南侵后通知天子（仅玩家），约三个月后宣战。由 oe_jurchen_invasion_plan_effect 触发
+oe_jurchen_invasion.0001 = {
+	type = character_event
+	title = oe_jurchen_invasion.0001.t
+	desc = oe_jurchen_invasion.0001.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_invasion_jin
+		animation = personality_bold
+	}
+
+	option = {
+		name = oe_jurchen_invasion.0001.a
+	}
+}
+
+# 南侵宣战：边报约三个月后由 AI 金帝宣战，届时情形已变（议和、已开战、停战、金廷转为主和当道）则作罢。由 oe_jurchen_invasion_plan_effect 触发
+oe_jurchen_invasion.0002 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		oe_jin_emperor_trigger = yes
+		any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		exists = title:h_china.holder
+		NOT = { this = title:h_china.holder }
+		oe_jurchen_invasion_at_war_trigger = no
+		NOT = { has_truce = title:h_china.holder }
+		oe_jurchen_invasion_standoff_trigger = no
+		NOT = {
+			oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_dominant_value }
+		}
+	}
+
+	immediate = {
+		jurchen_war_target_evaluation_and_declaration_effect = yes
+	}
+}
+
+# 金使议和：金帝（玩家）用决议“遣使议和”向玩家天子提出南北议和，由天子决定是否接受。由 oe_jurchen_peace_proposal_decision 触发
+# root 为天子（scope:oe_peace_emperor），需要 scope:oe_peace_rival（金帝）
+oe_jurchen_invasion.0020 = {
+	type = character_event
+	title = oe_jurchen_invasion.0020.t
+	desc = {
+		first_valid = {
+			# [OE] 宋胜式和约：金已惨败，前来求和
+			triggered_desc = {
+				trigger = {
+					scope:oe_peace_rival = { oe_standoff_peace_rival_crushed_trigger = yes }
+				}
+				desc = oe_jurchen_invasion.0020.desc.victory
+			}
+			desc = oe_jurchen_invasion.0020.desc
+		}
+	}
+	theme = diplomacy
+	override_background = { reference = oe_dynastic_cycle_peace_treaty }
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_peace_rival
+		animation = personality_bold
+	}
+
+	# 送达时与作答时都重新核验（天子易人、对峙态势不再、已有岁贡约定、局势阶段已变等），不成立则作罢
+	trigger = {
+		oe_jurchen_peace_proposal_valid_trigger = yes
+	}
+
+	option = { # 接受
+		name = {
+			trigger = {
+				scope:oe_peace_rival = { oe_standoff_peace_rival_crushed_trigger = yes }
+			}
+			text = oe_jurchen_invasion.0020.a.victory
+		}
+		name = {
+			trigger = {
+				NOT = {
+					scope:oe_peace_rival = { oe_standoff_peace_rival_crushed_trigger = yes }
+				}
+			}
+			text = oe_jurchen_invasion.0020.a
+		}
+		if = {
+			limit = {
+				oe_jurchen_peace_proposal_valid_trigger = yes
+				oe_jurchen_peace_offer_kind_valid_trigger = yes
+			}
+			oe_standoff_peace_treaty_effect = yes
+			scope:oe_peace_rival = {
+				send_interface_toast = {
+					type = event_toast_effect_good
+					title = oe_standoff_peace_accepted_toast
+					left_icon = root
+					custom_tooltip = oe_jurchen_peace_accepted_tt
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_standoff_peace_expired_tt
+		}
+		ai_chance = { base = 100 }
+	}
+
+	option = { # 拒绝
+		name = oe_jurchen_invasion.0020.b
+		scope:oe_peace_rival = {
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = oe_standoff_peace_refused_toast
+				left_icon = root
+				custom_tooltip = oe_jurchen_peace_refused_tt
+			}
+		}
+		ai_chance = { base = 0 }
+	}
+}

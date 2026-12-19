@@ -1,0 +1,166 @@
+﻿# [OE] 宋金战局：战后结算。两国之间的战争分出胜负或白和时，推动和战之议、阶段与天命局势（效果见 oe_song_jin_effects.txt）；
+# 文件末尾另有占领都城时的靖康与救回被俘君臣
+on_war_won_attacker = {
+	on_actions = { oe_sj_on_war_won_attacker }
+}
+
+on_war_won_defender = {
+	on_actions = { oe_sj_on_war_won_defender }
+}
+
+on_war_white_peace = {
+	on_actions = { oe_sj_on_war_white_peace }
+}
+
+oe_sj_on_war_won_attacker = {
+	effect = {
+		oe_sj_war_won_attacker_effect = yes
+	}
+}
+
+oe_sj_on_war_won_defender = {
+	effect = {
+		oe_sj_war_won_defender_effect = yes
+	}
+}
+
+oe_sj_on_war_white_peace = {
+	effect = {
+		oe_sj_war_white_peace_effect = yes
+	}
+}
+
+# 靖康与救回被俘君臣：金方占了天子的都城，或宋方占了金帝的都城。root 为占领者，scope:county 为被占的州
+on_county_occupied = {
+	on_actions = { oe_sj_on_county_occupied }
+}
+
+oe_sj_on_county_occupied = {
+	# 对峙期里两国交兵时，救回被俘君臣照样结算；靖康只在战局里
+	trigger = {
+		oe_sj_rulers_trigger = yes
+	}
+	effect = {
+		oe_sj_save_rulers_effect = yes
+		# 靖康（每局一次）。隔一天再结算，不在攻城结算当中了结战争
+		if = {
+			limit = {
+				has_global_variable = oe_sj_active
+				NOT = { has_global_variable = oe_sj_jingkang_done }
+				top_liege = scope:oe_sj_jin_ruler
+				scope:oe_sj_song_ruler.capital_county ?= scope:county
+				exists = scope:war
+				scope:war = { oe_sj_jingkang_war_trigger = yes }
+			}
+			# 记下这场战争：届时了结的就是它
+			scope:war = { save_scope_as = oe_sj_jingkang_war }
+			scope:oe_sj_jin_ruler = {
+				trigger_event = {
+					id = oe_song_jin.0100
+					days = 1
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				top_liege = scope:oe_sj_song_ruler
+				scope:oe_sj_jin_ruler.capital_county ?= scope:county
+				scope:oe_sj_jin_ruler = {
+					any_prisoner = { oe_sj_rescuable_captive_trigger = yes }
+				}
+			}
+			oe_sj_rescue_captives_effect = yes
+		}
+	}
+}
+
+# 昭雪：处死名将的天子死后，同王朝的继位者议一次是否昭雪（每局一次）
+yearly_global_pulse = {
+	on_actions = { oe_sj_rehabilitation_pulse }
+}
+
+oe_sj_rehabilitation_pulse = {
+	trigger = {
+		NOT = { has_global_variable = oe_sj_rehabilitation_done }
+		exists = global_var:oe_sj_wronging_emperor
+		exists = global_var:oe_sj_wronged_general
+		global_var:oe_sj_wronging_emperor = { is_alive = no }
+		exists = title:h_china.holder
+	}
+	effect = {
+		# 天命暂落别家时不算议过，等同王朝的人再得天命；只在继位者在位的头五年里议（设计 7.2 E6），过了期限就等下一位
+		if = {
+			limit = {
+				title:h_china.holder.dynasty ?= global_var:oe_sj_wronging_emperor.dynasty
+				title:h_china = { title_held_years < oe_sj_rehabilitation_window_years_value }
+			}
+			set_global_variable = {
+				name = oe_sj_rehabilitation_done
+				value = yes
+			}
+			global_var:oe_sj_wronged_general = { save_scope_as = oe_sj_wronged_general }
+			title:h_china.holder = { trigger_event = oe_song_jin.0230 }
+		}
+	}
+}
+
+# 南北对峙期（第五批）：和战之议推动天命局势。追加到天命局势的年度结算（同 oe_dynastic_standoff_on_actions.txt）
+dynastic_cycle_yearly_pulse = {
+	on_actions = { oe_sj_standoff_yearly_pulse }
+}
+
+oe_sj_standoff_yearly_pulse = {
+	trigger = {
+		has_global_variable = oe_sj_standoff_active
+		oe_jurchen_invasion_standoff_trigger = yes
+	}
+	effect = {
+		situation:dynastic_cycle ?= {
+			# 毁约之议：一国主战当道，每年推向危世；两国各算各的
+			if = {
+				limit = {
+					situation_top_has_catalyst = catalyst_oe_sj_treaty_breaking_song_yearly
+					oe_sj_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value }
+				}
+				trigger_situation_catalyst = catalyst_oe_sj_treaty_breaking_song_yearly
+			}
+			if = {
+				limit = {
+					situation_top_has_catalyst = catalyst_oe_sj_treaty_breaking_jin_yearly
+					oe_sj_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value }
+				}
+				trigger_situation_catalyst = catalyst_oe_sj_treaty_breaking_jin_yearly
+			}
+			# 盟好日固：和约仍在、两国都偏向主和，每年减少向危世的积分；不够减时不减
+			if = {
+				limit = {
+					situation_top_has_catalyst = catalyst_oe_sj_treaty_upheld_yearly
+					oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+					oe_sj_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_leaning_value }
+					oe_sj_rulers_trigger = yes
+					oe_sj_treaty_in_force_trigger = yes
+					situation_top_sub_region = {
+						phase_takeover_points:situation_dynastic_cycle_phase_instability >= 100
+					}
+				}
+				trigger_situation_catalyst = catalyst_oe_sj_treaty_upheld_yearly
+			}
+		}
+	}
+}
+
+# 暗通金人：和约约定不得罢免的大臣自行辞职，此条作废，天子不受责（被罢免走 on_fired_from_council，由每月核对论处）。scope:councillor 为辞职者
+on_leave_council = {
+	on_actions = { oe_sj_on_leave_council }
+}
+
+oe_sj_on_leave_council = {
+	trigger = {
+		has_global_variable = oe_sj_treaty_minister
+		exists = scope:councillor
+		global_var:oe_sj_treaty_minister = scope:councillor
+	}
+	effect = {
+		oe_sj_treaty_minister_clear_effect = yes
+	}
+}

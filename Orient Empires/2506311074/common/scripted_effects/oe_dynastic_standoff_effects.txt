@@ -1,0 +1,1369 @@
+﻿# [OE] 南北对峙（天命局势新阶段）
+
+# 记录对手：与天子接壤的帝国级独立君主中占华夏地区最多的一位，存于 situation:dynastic_cycle 的 var:oe_standoff_rival
+oe_standoff_update_rival_effect = {
+	situation:dynastic_cycle ?= {
+		if = {
+			limit = { has_variable = oe_standoff_rival }
+			remove_variable = oe_standoff_rival
+		}
+	}
+	title:h_china.holder ?= {
+		ordered_neighboring_top_liege_realm_owner = {
+			limit = { oe_standoff_rival_trigger = yes }
+			order_by = oe_standoff_region_share_value
+			situation:dynastic_cycle ?= {
+				set_variable = {
+					name = oe_standoff_rival
+					value = prev
+				}
+			}
+		}
+	}
+}
+
+# 进入南北对峙：通知天子与（玩家）对手
+oe_standoff_notify_effect = {
+	title:h_china.holder ?= {
+		if = {
+			limit = {
+				top_participant_group:dynastic_cycle ?= {
+					participant_group_type = hegemon_ruler
+				}
+			}
+			trigger_event = oe_dynastic_standoff.0001
+		}
+	}
+	situation:dynastic_cycle.var:oe_standoff_rival ?= {
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_dynastic_standoff.0001
+		}
+	}
+	# 其他关心天命局势的玩家（仿原版各阶段的通知事件）
+	every_player = {
+		limit = {
+			tgp_does_this_player_care_about_the_dynastic_cycle = yes
+			NOT = { title:h_china.holder ?= this }
+			NOT = { situation:dynastic_cycle.var:oe_standoff_rival ?= this }
+		}
+		trigger_event = oe_dynastic_standoff.0002
+	}
+}
+
+# 任意作用域。议和成立：天命局势在危世、新朝征服时直接进入南北对峙，其余阶段无事发生。
+# 南北对峙不在任何阶段的积分去向里（仿原版的新朝征服），只由这里进入：南北议和、塞上局势“划界而治”结局（oe_struggle.0901）；历史上的 1141 年绍兴和议在历史文件里直接切换
+oe_standoff_enter_by_treaty_effect = {
+	if = {
+		limit = { oe_standoff_enter_phase_trigger = yes }
+		custom_tooltip = oe_standoff_peace_treaty_situation_tt
+		hidden_effect = {
+			situation:dynastic_cycle = {
+				situation_top_sub_region = {
+					change_phase = { phase = situation_dynastic_cycle_phase_standoff }
+				}
+			}
+		}
+	}
+}
+
+# 南北议和成立（决议 oe_standoff_peace_treaty_decision、事件 oe_dynastic_standoff.0011）
+# 需要 scope:oe_peace_emperor（天子）与 scope:oe_peace_rival（对手）
+#   和约：对手在交战中已大败时为“隆兴式”（天子不失威望与正统，岁贡减为八成），否则为“绍兴式”；
+#         对手已惨败（战分不高于 oe_standoff_peace_crush_score_value）时为“宋胜式”（宋金故事链设计 14.4）：天子不称臣、不纳岁贡，反得威望与正统；
+#         不按绍兴和议的边界交割，改按天子一方的占领逐州划界并取直（oe_standoff_peace_keep_occupied_effect）；不借此以“划界而治”结束塞上局势；金人也无从索杀名将
+#   停战：两国之间的战争一律白和平，天子与对手互相停战 20 年
+#   金牌召还：天子封臣与对手一方的战争，AI 领兵者白和平，玩家领兵者在事件 oe_dynastic_standoff.0021 中选择奉诏班师或抗旨不还
+#   迎还：对手释放扣押的天子父母、配偶与子女；前代天子死在对手狱中的，迎还梓宫、天子获得正统；在世的前代天子由天子在事件 oe_dynastic_standoff.0031 中决定是否迎还
+#   称臣纳贡：岁贡与榷场沿用塞上局势“划界而治”的机制（同一全局变量，每年由 oe_struggle_compromise_tribute_pulse 结算，两国开战即止）
+#   天命局势：直接进入南北对峙
+#   塞上局势：对手若是局内人，视同其点了“划界而治”，局势就此结束
+oe_standoff_peace_treaty_effect = {
+	# 宋胜式、隆兴式：须在停战前判定
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_standoff_peace_rival_crushed_trigger = yes }
+		}
+		save_scope_value_as = {
+			name = oe_peace_victory
+			value = yes
+		}
+		custom_tooltip = oe_standoff_peace_victory_tt
+		# 按战果可收回的失地数，供提示显示（实际划界由 oe_standoff_peace_keep_occupied_effect 另算）
+		save_scope_value_as = {
+			name = oe_peace_victory_counties
+			value = scope:oe_peace_rival.oe_standoff_peace_victory_quota_value
+		}
+		# 战事早已了结的没有占领地，只按全胜收回失地，提示另写
+		if = {
+			limit = {
+				scope:oe_peace_rival = { oe_standoff_peace_rival_repulsed_trigger = yes }
+			}
+			if = {
+				limit = { scope:oe_peace_victory_counties >= 1 }
+				custom_tooltip = oe_standoff_peace_victory_triumph_border_tt
+			}
+		}
+		else = {
+			if = {
+				limit = { scope:oe_peace_victory_counties >= 1 }
+				custom_tooltip = oe_standoff_peace_victory_claim_tt
+			}
+			custom_tooltip = oe_standoff_peace_victory_border_tt
+		}
+		# 按战果与占领划界并取直：须在罢兵之前结算，罢兵后占领即解除、战争分数也读不到了
+		hidden_effect = { oe_standoff_peace_keep_occupied_effect = yes }
+	}
+	else_if = {
+		limit = {
+			scope:oe_peace_rival = { oe_standoff_peace_rival_routed_trigger = yes }
+		}
+		save_scope_value_as = {
+			name = oe_peace_longxing
+			value = yes
+		}
+		custom_tooltip = oe_standoff_peace_longxing_tt
+	}
+	scope:oe_peace_emperor = {
+		every_character_war = {
+			limit = {
+				OR = {
+					AND = {
+						is_attacker = scope:oe_peace_emperor
+						is_defender = scope:oe_peace_rival
+					}
+					AND = {
+						is_attacker = scope:oe_peace_rival
+						is_defender = scope:oe_peace_emperor
+					}
+					oe_standoff_peace_realm_war_trigger = yes
+				}
+				# 玩家封臣领兵、天子随同参战的战争留给下面的金牌召还处理
+				NOT = {
+					primary_attacker = {
+						is_ai = no
+						NOT = { this = scope:oe_peace_emperor }
+						top_liege = scope:oe_peace_emperor
+					}
+				}
+				NOT = {
+					primary_defender = {
+						is_ai = no
+						NOT = { this = scope:oe_peace_emperor }
+						top_liege = scope:oe_peace_emperor
+					}
+				}
+			}
+			oe_standoff_peace_end_war_effect = yes
+		}
+		add_truce_both_ways = {
+			character = scope:oe_peace_rival
+			days = oe_standoff_peace_truce_days_value
+			name = OE_TRUCE_STANDOFF_PEACE
+		}
+		if = {
+			limit = { exists = scope:oe_peace_victory }
+			add_prestige = medium_prestige_gain
+			add_legitimacy = minor_legitimacy_gain
+		}
+		else_if = {
+			limit = {
+				NOT = { exists = scope:oe_peace_longxing }
+			}
+			add_prestige = major_prestige_loss
+			add_legitimacy = medium_legitimacy_loss
+		}
+	}
+	# 金牌召还：天子封臣与对手一方的战争（天子本人不在其中，如 1134 年开局岳飞领兵的战争）
+	if = {
+		limit = {
+			scope:oe_peace_emperor = {
+				any_vassal_or_below = {
+					is_at_war = yes
+					save_temporary_scope_as = oe_recall_leader
+					any_character_war = { oe_standoff_peace_recall_war_trigger = yes }
+				}
+			}
+		}
+		custom_tooltip = oe_standoff_peace_recall_tt
+		hidden_effect = {
+			scope:oe_peace_emperor = {
+				every_vassal_or_below = {
+					limit = {
+						is_at_war = yes
+						save_temporary_scope_as = oe_recall_leader
+						any_character_war = { oe_standoff_peace_recall_war_trigger = yes }
+					}
+					save_scope_as = oe_recall_leader
+					# [OE] 宋金战局：玩家将帅领兵的北伐并入三道班师诏（oe_song_jin.0210，设计 7.4 G2），其余情形仍用下面的金牌召还
+					if = {
+						limit = {
+							is_ai = no
+							oe_sj_engaged_trigger = yes
+							exists = global_var:oe_sj_jin_ruler
+							scope:oe_peace_rival = global_var:oe_sj_jin_ruler
+							any_character_war = {
+								using_cb = oe_recover_lost_lands_cb
+								primary_attacker = scope:oe_recall_leader
+								primary_defender = scope:oe_peace_rival
+							}
+						}
+						scope:oe_peace_emperor = { save_scope_as = oe_sj_song_ruler }
+						scope:oe_peace_rival = { save_scope_as = oe_sj_jin_ruler }
+						random_character_war = {
+							limit = {
+								using_cb = oe_recover_lost_lands_cb
+								primary_attacker = scope:oe_recall_leader
+								primary_defender = scope:oe_peace_rival
+							}
+							save_scope_as = oe_sj_recall_war
+						}
+						oe_sj_recall_start_effect = yes
+					}
+					else_if = {
+						limit = { is_ai = no }
+						trigger_event = oe_dynastic_standoff.0021
+					}
+					else = {
+						every_character_war = {
+							limit = { oe_standoff_peace_recall_war_trigger = yes }
+							oe_standoff_peace_end_war_effect = yes
+						}
+					}
+				}
+			}
+		}
+	}
+	# [OE] 宋金和约边界：对手是金帝时，按绍兴和议的边界交割京西、关内、荆湖北、淮南、兴元五地越界的州县
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_jin_emperor_trigger = yes }
+			NOT = { exists = scope:oe_peace_victory }
+		}
+		if = {
+			limit = { oe_standoff_border_exchange_trigger = yes }
+			custom_tooltip = oe_standoff_peace_border_tt
+		}
+		else = {
+			custom_tooltip = oe_standoff_peace_border_keep_tt
+		}
+		hidden_effect = { oe_standoff_song_jin_border_effect = yes }
+	}
+	# 迎还：对手释放扣押的天子父母、配偶与子女，送回天子宫廷（其余宗室仍可按原版赎回）
+	if = {
+		limit = {
+			scope:oe_peace_rival = {
+				any_prisoner = { oe_standoff_peace_captive_kin_trigger = yes }
+			}
+		}
+		custom_tooltip = oe_standoff_peace_captives_tt
+		hidden_effect = {
+			scope:oe_peace_rival = {
+				every_prisoner = {
+					limit = { oe_standoff_peace_captive_kin_trigger = yes }
+					release_from_prison = yes
+					if = {
+						limit = {
+							is_landed = no
+							NOT = { is_courtier_of = scope:oe_peace_emperor }
+						}
+						save_temporary_scope_as = oe_returning_captive
+						scope:oe_peace_emperor = { add_courtier = scope:oe_returning_captive }
+					}
+				}
+			}
+		}
+	}
+	# 迎还梓宫：与天子同王朝的前代天子死在对手狱中（on_death 时由 oe_standoff_captive_emperor_death 记下）
+	if = {
+		limit = {
+			has_global_variable = oe_standoff_imperial_remains_dynasty
+			has_global_variable = oe_standoff_imperial_remains_holder_dynasty
+			scope:oe_peace_emperor = { dynasty ?= global_var:oe_standoff_imperial_remains_dynasty }
+			scope:oe_peace_rival = { dynasty ?= global_var:oe_standoff_imperial_remains_holder_dynasty }
+		}
+		custom_tooltip = oe_standoff_peace_remains_tt
+		scope:oe_peace_emperor = { add_legitimacy = medium_legitimacy_gain }
+		hidden_effect = {
+			remove_global_variable = oe_standoff_imperial_remains_dynasty
+			remove_global_variable = oe_standoff_imperial_remains_holder_dynasty
+		}
+	}
+	# 宋胜式不纳岁贡、不开榷场
+	if = {
+		limit = {
+			NOT = { exists = scope:oe_peace_victory }
+		}
+		scope:oe_peace_emperor = { save_scope_as = oe_tribute_payer }
+		scope:oe_peace_rival = { save_scope_as = oe_tribute_receiver }
+		custom_tooltip = oe_struggle_compromise_tribute_started_tt
+		hidden_effect = {
+			oe_struggle_compromise_tribute_set_effect = yes
+			if = {
+				limit = { exists = scope:oe_peace_longxing }
+				set_global_variable = {
+					name = oe_struggle_compromise_tribute_ratio
+					value = oe_standoff_peace_longxing_tribute_ratio_value
+				}
+			}
+		}
+	}
+	# 在世的前代天子：是否迎还由天子决定（事件 oe_dynastic_standoff.0031；放在立约之后，迎还时岁贡加价才有约可加）
+	if = {
+		limit = {
+			scope:oe_peace_rival = {
+				any_prisoner = { oe_standoff_peace_captive_former_emperor_trigger = yes }
+			}
+		}
+		custom_tooltip = oe_standoff_peace_former_emperor_tt
+		hidden_effect = {
+			scope:oe_peace_emperor = { trigger_event = oe_dynastic_standoff.0031 }
+		}
+	}
+	situation:dynastic_cycle ?= {
+		set_variable = {
+			name = oe_standoff_rival
+			value = scope:oe_peace_rival
+		}
+	}
+	# 对手是塞上局势的局内人：按对手点了“划界而治”处理，结束塞上局势（参考绍兴和议；此后不再需要塞上局势）
+	# oe_struggle.0901 负责法理定界、授予帝国、局内人停战与奖励、岁贡（受方同为对手）、天命局势进入南北对峙、结束局势并通知玩家
+	if = {
+		limit = {
+			scope:oe_peace_rival = { oe_standoff_peace_ends_struggle_trigger = yes }
+			NOT = { exists = scope:oe_peace_victory }
+		}
+		custom_tooltip = oe_standoff_peace_treaty_struggle_tt
+		custom_tooltip = oe_struggle_compromise_de_jure_tt
+		custom_tooltip = oe_struggle_compromise_empire_grant_tt
+		scope:oe_peace_rival = {
+			if = {
+				limit = { has_legitimacy = yes }
+				add_legitimacy = major_legitimacy_gain
+			}
+			hidden_effect = { trigger_event = oe_struggle.0901 }
+		}
+		# 天命局势由 oe_struggle.0901 在法理定界、立约之后切换，这里只显示提示
+		if = {
+			limit = { oe_standoff_enter_phase_trigger = yes }
+			custom_tooltip = oe_standoff_peace_treaty_situation_tt
+		}
+	}
+	else = {
+		oe_standoff_enter_by_treaty_effect = yes
+	}
+	# [OE] 宋金战局：议和之后的后续（金人索杀名将、收兵权），见 oe_song_jin_effects.txt
+	hidden_effect = {
+		oe_sj_post_peace_effect = yes
+		# 已按胜负立约，全胜的记录作废
+		oe_sj_clear_triumph_effect = yes
+		# “宋胜式”没有岁贡可凭，另记和约仍在（oe_standoff_victory_peace_holds_trigger）
+		if = {
+			limit = {
+				exists = scope:oe_peace_victory
+				exists = scope:oe_peace_rival.dynasty
+			}
+			set_global_variable = {
+				name = oe_standoff_victory_peace
+				value = scope:oe_peace_rival.dynasty
+				days = oe_standoff_peace_truce_days_value
+			}
+		}
+		else_if = {
+			limit = { has_global_variable = oe_standoff_victory_peace }
+			remove_global_variable = oe_standoff_victory_peace
+		}
+	}
+}
+
+# 任意作用域。两国重新开战：作废“宋胜式”和约与此前全胜的记录。只认天子、对手或奉命北伐的将帅领兵的战争，AI 封臣的边战不算。
+# 由 oe_standoff_on_war_started 调用，需要 scope:attacker、scope:defender、scope:war
+oe_standoff_new_war_check_effect = {
+	if = {
+		limit = {
+			scope:attacker = { is_independent_ruler = yes }
+			scope:defender.top_liege = title:h_china.holder
+		}
+		scope:attacker = { save_scope_as = oe_new_war_rival }
+	}
+	else_if = {
+		limit = {
+			scope:attacker.top_liege = title:h_china.holder
+			OR = {
+				scope:attacker = title:h_china.holder
+				scope:war = { using_cb = oe_recover_lost_lands_cb }
+			}
+		}
+		scope:defender.top_liege = { save_scope_as = oe_new_war_rival }
+	}
+	if = {
+		limit = {
+			exists = scope:oe_new_war_rival
+			NOT = { scope:oe_new_war_rival = title:h_china.holder }
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_standoff_victory_peace
+				scope:oe_new_war_rival = { dynasty ?= global_var:oe_standoff_victory_peace }
+			}
+			remove_global_variable = oe_standoff_victory_peace
+		}
+		if = {
+			limit = {
+				scope:oe_new_war_rival = { oe_jin_emperor_trigger = yes }
+			}
+			oe_sj_clear_triumph_effect = yes
+		}
+	}
+}
+
+# ---- 北族交融 ----
+
+# 作用域：局势 dynastic_cycle。每年结算与进入对峙时调用：给入主华夏地区的北族对手加修正，并推其文化与治下汉地文化的接受度；
+# 旧持有者不再符合（对手换人、阶段已变、失去华夏地区的汉地郡）时撤掉修正
+oe_standoff_northern_fusion_effect = {
+	save_temporary_scope_as = oe_fusion_situation
+	if = {
+		limit = {
+			exists = var:oe_northern_fusion_ruler
+			NOT = {
+				var:oe_northern_fusion_ruler = { oe_standoff_northern_fusion_ruler_trigger = yes }
+			}
+		}
+		oe_standoff_northern_fusion_clear_effect = yes
+	}
+	var:oe_standoff_rival ?= {
+		if = {
+			limit = { oe_standoff_northern_fusion_ruler_trigger = yes }
+			save_temporary_scope_as = oe_fusion_ruler
+			if = {
+				limit = {
+					NOT = { has_character_modifier = oe_northern_fusion_modifier }
+				}
+				add_character_modifier = oe_northern_fusion_modifier
+			}
+			scope:oe_fusion_situation = {
+				set_variable = {
+					name = oe_northern_fusion_ruler
+					value = scope:oe_fusion_ruler
+				}
+			}
+			culture = { save_temporary_scope_as = oe_fusion_culture }
+			# 本身容易混合的文化（如有“易融入的征服者”传统）门槛会减半，不再推
+			if = {
+				limit = {
+					scope:oe_fusion_culture = {
+						NOT = { has_cultural_parameter = easier_to_hybridize }
+					}
+				}
+				# 每种汉地文化只推一次
+				every_realm_county = {
+					limit = {
+						title_province = { geographical_region = world_asia_china }
+						culture = { has_cultural_pillar = heritage_chinese }
+					}
+					culture = {
+						if = {
+							limit = {
+								NOT = { is_in_list = oe_fusion_targets }
+							}
+							add_to_temporary_list = oe_fusion_targets
+						}
+					}
+				}
+				every_in_list = {
+					list = oe_fusion_targets
+					limit = {
+						cultural_acceptance = {
+							target = scope:oe_fusion_culture
+							value <= oe_northern_fusion_push_below_value
+						}
+					}
+					change_cultural_acceptance = {
+						target = scope:oe_fusion_culture
+						value = oe_northern_fusion_acceptance_gain_value
+						desc = oe_cultural_acceptance_northern_fusion
+					}
+				}
+			}
+		}
+	}
+}
+
+# 作用域：局势 dynastic_cycle。撤掉北族交融修正（对峙阶段结束时也调用）
+oe_standoff_northern_fusion_clear_effect = {
+	var:oe_northern_fusion_ruler ?= {
+		remove_character_modifier = oe_northern_fusion_modifier
+	}
+	remove_variable = oe_northern_fusion_ruler
+}
+
+# [OE] 宋金和约边界：天子与金帝议和时，按绍兴和议（隆兴和议沿用）的边界换地，交割京西、关内、荆湖北、淮南、兴元五地的州县
+# 需要 scope:oe_peace_emperor、scope:oe_peace_rival。只交割天子一方与金一方之间越界的州，第三方的州不动。
+#   归宋的州：领主若整个辖地都要划走，就带着辖地改投天子；否则只把越界的州交给天子。金帝的宗亲与本族将领不改投，见 oe_standoff_border_uproot_effect
+#   归金的州：只换地、不带人（用户 2026-12-12：“只要当地角色别跑金那边去”），见 oe_standoff_song_jin_border_cede_effect
+#   隆兴式：天子换得的州须多于让出的州，否则只收不让，见 oe_standoff_border_exchange_trigger
+oe_standoff_song_jin_border_effect = {
+	# 从两国各自实有的州里找越界的，不按王国法理找：法理调整会把边界上的州划到别的王国名下（如岷州在甘洛公爵领）
+	if = {
+		limit = { oe_standoff_border_exchange_trigger = yes }
+		scope:oe_peace_emperor = {
+			every_realm_county = {
+				limit = { oe_song_jin_border_jin_side_trigger = yes }
+				add_to_list = oe_border_to_rival
+			}
+		}
+	}
+	scope:oe_peace_rival = {
+		every_realm_county = {
+			limit = { oe_song_jin_border_song_side_trigger = yes }
+			add_to_list = oe_border_to_emperor
+		}
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_border_to_rival
+				always = yes
+			}
+		}
+		oe_standoff_song_jin_border_cede_effect = yes
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_border_to_emperor
+				always = yes
+			}
+		}
+		oe_standoff_border_uproot_effect = { LIST = oe_border_to_emperor }
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = oe_border_change
+			add_claim_on_loss = no
+		}
+		oe_standoff_song_jin_border_transfer_effect = {
+			LIST = oe_border_to_emperor
+			SWAP = oe_border_swap_to_emperor
+			TO = scope:oe_peace_emperor
+		}
+		resolve_title_and_vassal_change = scope:oe_border_change
+	}
+}
+
+# 把 oe_border_to_rival 里的州交给金帝，当地的人留在天子治下。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+#   失去全部辖地的官长：有世族头衔的仍是天子的封臣；没有的，AI 连同廷臣入天子宫廷，玩家由天子赐一县（天子无县可赐则其旧地不让，免得玩家失去全部头衔）
+#   地先收归天子，再由天子交给金帝：官长若直接把最后的地输给政体不同的金帝，原版 on_title_lost 会把只剩世族头衔的人改派到别国，没有合适的国家就销毁其世族头衔
+#   这些官长的公爵以上头衔：法理内还有州在宋的归天子，否则归金帝
+#   庄园在让出的州里的世族：有地的迁到自己的都城，无地的迁到天子的都城
+oe_standoff_song_jin_border_cede_effect = {
+	every_in_list = {
+		list = oe_border_to_rival
+		holder = {
+			if = {
+				limit = {
+					NOR = {
+						this = scope:oe_peace_emperor
+						is_in_list = oe_border_uprooted
+					}
+					# 伯爵级的世族头衔也算在辖县里，要排除
+					NOT = {
+						any_sub_realm_county = {
+							is_landless_type_title = no
+							NOT = { is_in_list = oe_border_to_rival }
+						}
+					}
+				}
+				add_to_list = oe_border_uprooted
+			}
+		}
+		# 当地有家世的男爵及其廷臣
+		every_in_de_jure_hierarchy = {
+			limit = {
+				tier = tier_barony
+				holder ?= {
+					highest_held_title_tier = tier_barony
+					is_lowborn = no
+					NOT = { is_in_list = oe_border_locals }
+				}
+			}
+			holder = {
+				add_to_list = oe_border_locals
+				every_courtier = { add_to_list = oe_border_locals }
+			}
+		}
+	}
+	every_in_list = {
+		list = oe_border_uprooted
+		add_to_list = oe_border_locals
+		every_courtier = { add_to_list = oe_border_locals }
+		every_held_title = {
+			limit = {
+				tier > tier_county
+				is_landless_type_title = no
+			}
+			add_to_list = oe_border_ceded_titles
+		}
+		# 上级不是天子的，以及自己手下的封臣（多是无地世族），一律先改隶天子，免得随公爵头衔归金
+		if = {
+			limit = {
+				NOR = {
+					liege = scope:oe_peace_emperor
+					is_in_list = oe_border_rehomed
+				}
+			}
+			add_to_list = oe_border_rehomed
+		}
+		every_vassal = {
+			limit = {
+				highest_held_title_tier >= tier_county
+				NOT = { is_in_list = oe_border_rehomed }
+			}
+			add_to_list = oe_border_rehomed
+		}
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_border_rehomed
+				always = yes
+			}
+		}
+		create_title_and_vassal_change = {
+			type = swear_fealty
+			save_scope_as = oe_border_rehome_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_border_rehomed
+			change_liege = {
+				liege = scope:oe_peace_emperor
+				change = scope:oe_border_rehome_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_border_rehome_change
+	}
+	# 没有世族头衔的玩家：先得一县再失旧地，始终不至于没有头衔；天子无县可赐的，旧地不让
+	every_in_list = {
+		list = oe_border_uprooted
+		limit = {
+			is_ai = no
+			NOT = {
+				any_held_title = { is_noble_family_title = yes }
+			}
+		}
+		save_scope_as = oe_border_refugee
+		if = {
+			limit = { oe_standoff_border_refuge_available_trigger = yes }
+			scope:oe_peace_emperor = {
+				ordered_held_title = {
+					limit = { oe_standoff_border_refuge_county_trigger = yes }
+					order_by = oe_sj_refuge_county_score_value
+					save_scope_as = oe_border_refuge_county
+				}
+			}
+			create_title_and_vassal_change = {
+				type = granted
+				save_scope_as = oe_border_refuge_change
+				add_claim_on_loss = no
+			}
+			scope:oe_border_refuge_county = {
+				change_title_holder = {
+					holder = scope:oe_border_refugee
+					change = scope:oe_border_refuge_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_border_refuge_change
+		}
+		else = {
+			every_held_title = {
+				limit = { is_in_list = oe_border_to_rival }
+				remove_from_list = oe_border_to_rival
+			}
+			every_held_title = {
+				limit = { is_in_list = oe_border_ceded_titles }
+				remove_from_list = oe_border_ceded_titles
+			}
+		}
+	}
+	# 第一步：失去全部辖地的官长，其州与公爵以上头衔先收归天子
+	create_title_and_vassal_change = {
+		type = revoked
+		save_scope_as = oe_border_recall_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_border_to_rival
+		limit = {
+			holder = { is_in_list = oe_border_uprooted }
+		}
+		change_title_holder = {
+			holder = scope:oe_peace_emperor
+			change = scope:oe_border_recall_change
+			take_baronies = yes
+		}
+	}
+	every_in_list = {
+		list = oe_border_ceded_titles
+		change_title_holder = {
+			holder = scope:oe_peace_emperor
+			change = scope:oe_border_recall_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_border_recall_change
+	# 第二步：交给金帝。公爵以上头衔法理内还有州在宋的，留在天子手里
+	create_title_and_vassal_change = {
+		type = conquest
+		save_scope_as = oe_border_cession_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_border_to_rival
+		change_title_holder = {
+			holder = scope:oe_peace_rival
+			change = scope:oe_border_cession_change
+			take_baronies = yes
+		}
+	}
+	every_in_list = {
+		list = oe_border_ceded_titles
+		limit = {
+			NOT = {
+				any_de_jure_county = {
+					NOT = { is_in_list = oe_border_to_rival }
+					holder ?= { top_liege = scope:oe_peace_emperor }
+				}
+			}
+		}
+		change_title_holder = {
+			holder = scope:oe_peace_rival
+			change = scope:oe_border_cession_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_border_cession_change
+	# 安置
+	every_in_list = {
+		list = oe_border_locals
+		limit = {
+			is_alive = yes
+			is_ruler = no
+			is_imprisoned = no
+			OR = {
+				NOT = { exists = liege_or_court_owner }
+				liege_or_court_owner = {
+					NOT = { top_liege = scope:oe_peace_emperor }
+				}
+			}
+		}
+		save_scope_as = oe_border_local
+		scope:oe_peace_emperor = { add_courtier = scope:oe_border_local }
+	}
+	scope:oe_peace_emperor = {
+		every_vassal_or_below = {
+			limit = {
+				any_held_title = { is_noble_family_title = yes }
+				domicile ?= {
+					domicile_location.county = { is_in_list = oe_border_to_rival }
+				}
+			}
+			if = {
+				limit = { is_landed = yes }
+				domicile = { move_domicile = prev.capital_province }
+			}
+			else = {
+				domicile = { move_domicile = scope:oe_peace_emperor.capital_province }
+			}
+		}
+	}
+}
+
+
+# 划归天子的州里，对手的宗亲与本族将领（oe_standoff_border_rival_kin_trigger）只失地、不带地改投：整个辖地都要划走的，
+# 先把州与公爵以上头衔收归其君，本人与廷臣回到其君朝中，州再由后面的划界交给天子；其手下的封臣先改隶其君，辖地也全在其中的非宗亲仍会随地改投。
+# 公爵以上头衔的法理内不再有州留给对手的，归天子。庄园在这些州里的世族迁到其君都城。
+# $LIST$ 是要划归天子的州。须在划界的变更（oe_border_change）建立之前调用。写法与 oe_standoff_song_jin_border_cede_effect 对应
+oe_standoff_border_uproot_effect = {
+	every_in_list = {
+		list = $LIST$
+		holder = {
+			if = {
+				limit = {
+					NOT = { is_in_list = oe_rb_uprooted }
+					oe_standoff_border_rival_kin_trigger = yes
+					# 伯爵级的世族头衔也算在辖县里，要排除
+					NOT = {
+						any_sub_realm_county = {
+							is_landless_type_title = no
+							NOT = { is_in_list = $LIST$ }
+						}
+					}
+				}
+				add_to_list = oe_rb_uprooted
+			}
+		}
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_rb_uprooted
+				always = yes
+			}
+		}
+		every_in_list = {
+			list = oe_rb_uprooted
+			add_to_list = oe_rb_locals
+			every_courtier = { add_to_list = oe_rb_locals }
+			every_held_title = {
+				limit = {
+					tier > tier_county
+					is_landless_type_title = no
+				}
+				add_to_list = oe_rb_titles
+			}
+			if = {
+				limit = {
+					NOR = {
+						liege = scope:oe_peace_rival
+						is_in_list = oe_rb_rehomed
+					}
+				}
+				add_to_list = oe_rb_rehomed
+			}
+			every_vassal = {
+				limit = {
+					highest_held_title_tier >= tier_county
+					NOT = { is_in_list = oe_rb_rehomed }
+				}
+				add_to_list = oe_rb_rehomed
+			}
+		}
+		if = {
+			limit = {
+				any_in_list = {
+					list = oe_rb_rehomed
+					always = yes
+				}
+			}
+			create_title_and_vassal_change = {
+				type = swear_fealty
+				save_scope_as = oe_rb_rehome_change
+				add_claim_on_loss = no
+			}
+			every_in_list = {
+				list = oe_rb_rehomed
+				change_liege = {
+					liege = scope:oe_peace_rival
+					change = scope:oe_rb_rehome_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_rb_rehome_change
+		}
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_rb_recall_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = $LIST$
+			limit = {
+				holder = { is_in_list = oe_rb_uprooted }
+			}
+			change_title_holder = {
+				holder = scope:oe_peace_rival
+				change = scope:oe_rb_recall_change
+				take_baronies = yes
+			}
+		}
+		every_in_list = {
+			list = oe_rb_titles
+			change_title_holder = {
+				holder = scope:oe_peace_rival
+				change = scope:oe_rb_recall_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_rb_recall_change
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = oe_rb_title_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_rb_titles
+			limit = {
+				NOT = {
+					any_de_jure_county = {
+						NOT = { is_in_list = $LIST$ }
+						holder ?= { top_liege = scope:oe_peace_rival }
+					}
+				}
+			}
+			change_title_holder = {
+				holder = scope:oe_peace_emperor
+				change = scope:oe_rb_title_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_rb_title_change
+		every_in_list = {
+			list = oe_rb_locals
+			limit = {
+				is_alive = yes
+				is_ruler = no
+				is_imprisoned = no
+				OR = {
+					NOT = { exists = liege_or_court_owner }
+					liege_or_court_owner = {
+						NOT = { top_liege = scope:oe_peace_rival }
+					}
+				}
+			}
+			save_scope_as = oe_rb_local
+			scope:oe_peace_rival = { add_courtier = scope:oe_rb_local }
+		}
+		every_in_list = {
+			list = oe_rb_uprooted
+			limit = {
+				is_alive = yes
+				any_held_title = { is_noble_family_title = yes }
+				domicile ?= {
+					domicile_location.county = { is_in_list = $LIST$ }
+				}
+			}
+			domicile = { move_domicile = scope:oe_peace_rival.capital_province }
+		}
+	}
+}
+
+# 把 $LIST$ 里的州交给 $TO$；整个辖地都在 $LIST$ 里的领主记入 $SWAP$，带辖地改投 $TO$
+oe_standoff_song_jin_border_transfer_effect = {
+	every_in_list = {
+		list = $LIST$
+		holder = {
+			if = {
+				limit = {
+					NOR = {
+						this = scope:oe_peace_emperor
+						this = scope:oe_peace_rival
+						is_in_list = $SWAP$
+					}
+					# 伯爵级的世族头衔也算在辖县里，要排除
+					NOT = {
+						any_sub_realm_county = {
+							is_landless_type_title = no
+							NOT = { is_in_list = $LIST$ }
+						}
+					}
+				}
+				add_to_list = $SWAP$
+			}
+		}
+	}
+	every_in_list = {
+		list = $SWAP$
+		change_liege = {
+			liege = $TO$
+			change = scope:oe_border_change
+		}
+	}
+	every_in_list = {
+		list = $LIST$
+		limit = {
+			NOT = { holder = { is_in_list = $SWAP$ } }
+		}
+		change_title_holder = {
+			holder = $TO$
+			change = scope:oe_border_change
+			take_baronies = yes
+		}
+	}
+}
+
+# 作用域：战争。南北议和、金牌召还结束一场战争：能白和的白和；不许白和的（如开局岳飞北伐所用的收复失地）白和命令会被引擎忽略，改为宣告失效。
+# 攻方领兵者身上留一天标记，收复失地的失效消息据此改写为议和罢兵
+oe_standoff_peace_end_war_effect = {
+	if = {
+		limit = { oe_war_white_peace_impossible_trigger = yes }
+		primary_attacker = {
+			add_character_flag = {
+				flag = oe_war_ended_by_standoff_peace
+				days = 1
+			}
+		}
+		end_war = invalidated
+	}
+	else = {
+		end_war = white_peace
+	}
+}
+
+# [OE] 宋胜式和约的划界。用户 2026-12-12 的两条意见：不能只看占领，免得出现飞地或半被包围的州；也不要按公爵领整块划——
+# 1161 年的宋金边界就是逐州走的（唐、邓二州割自襄邓，泗、商、申诸州也都把公爵领切开），只是走得平顺。
+# 所以逐州结算、再把边界取直。只有胜方（天子）得地，败方占着的州一律归还：
+#   一、底子：天子一方（含同一场战事里的盟友）占着的败方州里，与胜方连成一片的（孤悬敌境的归还）
+#   一之二、战果：用户 2026-12-12 又指出只看占领不合理——那一局金帝惨败求和，宋却只得巩州一州，比大败时的隆兴式还少。
+#     所以占领之外再按战争分数收回失地：对手的分数自 -50（隆兴式的门槛）起每再低 1 分，收回失地的 2%，到 -100 即全数收回，与打满全胜相同。
+#     失地见 oe_standoff_peace_border_goal_trigger；由近及远逐州取，和约旧界归天子一侧的与缺口处的优先。按 1140 年的地图推演：
+#     -75 得襄邓、蔡颍许陈、洛阳、京兆等约二十二州，-80 再加郑、汴，-90 再加关中大半，-100 全数三十九州
+#   二、补缺：没被占、却挨着这些州，且邻州里胜方一侧多于败方一侧的州，一并划走
+#   三、取直：划走后邻州里败方一侧反倒多于胜方一侧的州（突出部）归还；没被占的州必须挨着留下的占领州；再核一遍是否连成一片。反复四轮
+#   四、再补一次缺（只看挨着留下的占领州的）
+#   五、隔断：败方因此与都城连不上的州，不超过五个时一并划走，多于五个的照旧留给败方
+# “胜方一侧”＝胜方现有的州与已划走的州，“败方一侧”＝败方余下的州；第三方的州与水域不计，两侧相等时以占领为准。
+# 邻州用 any_neighboring_county（陆上接壤）。按 1161 年的地图推演：只占唐州，得唐、邓二州；孤军占太原，不得地；占了汴州四周，汴州一并划走。
+# 交接办法同绍兴和议的边界（oe_standoff_song_jin_border_transfer_effect）：整个辖地都被划走的领主带着辖地改投，其余的州交给胜方君主。
+# 须在罢兵之前调用（罢兵后占领即解除）。需要 scope:oe_peace_emperor、scope:oe_peace_rival
+oe_standoff_peace_keep_occupied_effect = {
+	scope:oe_peace_emperor = { save_scope_as = oe_peace_side_winner }
+	scope:oe_peace_rival = { save_scope_as = oe_peace_side_loser }
+	oe_standoff_peace_border_collect_effect = yes
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_pb_final
+				always = yes
+			}
+		}
+		oe_standoff_border_uproot_effect = { LIST = oe_pb_final }
+		create_title_and_vassal_change = {
+			type = conquest
+			save_scope_as = oe_border_change
+			add_claim_on_loss = no
+		}
+		oe_standoff_song_jin_border_transfer_effect = {
+			LIST = oe_pb_final
+			SWAP = oe_pb_final_swap
+			TO = scope:oe_peace_emperor
+		}
+		resolve_title_and_vassal_change = scope:oe_border_change
+	}
+}
+
+# 任意作用域。算出胜方应得的州，放进列表 oe_pb_final。需要 scope:oe_peace_side_winner、scope:oe_peace_side_loser，以及议和效果里的 scope:oe_peace_emperor、scope:oe_peace_rival
+# 用到的列表：oe_pb_winner_side 天子一方的参战者；oe_pb_occ 被占的州；oe_pb_held 其中连成一片的；oe_pb_cur 拟划走的（含补缺）；oe_pb_out 其中又被剔除的；
+#             oe_pb_goal 全部失地；oe_pb_claimed 其中按战果收回的（同时也在 oe_pb_held 里，取直时不退）；oe_pb_conn_1～4 每轮重新核对连通时用；oe_pb_fill 末次补缺；oe_pb_main_before / _after、oe_pb_cut、oe_pb_cut_near 判隔断时用
+# 逐轮外推、逐轮剔除都做到名单不再变化为止（局部变量 oe_pb_size 记上一轮的名单长度），不靠固定轮数，也不依赖“同一轮里先进名单的对后面的即时生效”
+oe_standoff_peace_border_collect_effect = {
+	# 天子一方：天子，以及在对手领兵、与天子一方的战事里站在天子一边的参战者（盟友占的州也算，一并交给天子）
+	scope:oe_peace_side_winner = { add_to_list = oe_pb_winner_side }
+	scope:oe_peace_side_loser = {
+		every_character_war = {
+			limit = { oe_standoff_peace_war_trigger = yes }
+			if = {
+				limit = { is_attacker = scope:oe_peace_side_loser }
+				every_war_defender = { add_to_list = oe_pb_winner_side }
+			}
+			else = {
+				every_war_attacker = { add_to_list = oe_pb_winner_side }
+			}
+		}
+	}
+	# 一、天子一方占着的败方州
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = {
+				county_controller ?= {
+					OR = {
+						top_liege = scope:oe_peace_side_winner
+						top_liege = { is_in_list = oe_pb_winner_side }
+					}
+				}
+			}
+			add_to_list = oe_pb_occ
+		}
+	}
+	# 其中与胜方连成一片的
+	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_occ RESULT = oe_pb_held }
+	# 一之二、按战果收回失地：从全部失地（含已占着的）里取满应得的州数（oe_standoff_peace_victory_quota_value）。
+	#         每次取一个挨着胜方的州，先后见 oe_standoff_peace_border_claim_order_value。取到的记入 oe_pb_claimed，取直时不再退回，免得应得的州数落空；
+	#         其余占领地（含没取到的失地）照常补缺、取直
+	set_local_variable = {
+		name = oe_pb_left
+		value = scope:oe_peace_side_loser.oe_standoff_peace_victory_quota_value
+	}
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = { oe_standoff_peace_border_goal_trigger = yes }
+			add_to_list = oe_pb_goal
+		}
+	}
+	while = {
+		limit = {
+			local_var:oe_pb_left >= 1
+			any_in_list = {
+				list = oe_pb_goal
+				oe_standoff_peace_border_claimable_trigger = yes
+			}
+		}
+		ordered_in_list = {
+			list = oe_pb_goal
+			limit = { oe_standoff_peace_border_claimable_trigger = yes }
+			order_by = oe_standoff_peace_border_claim_order_value
+			add_to_list = oe_pb_claimed
+			if = {
+				limit = {
+					NOT = { is_in_list = oe_pb_held }
+				}
+				add_to_list = oe_pb_held
+			}
+		}
+		change_local_variable = {
+			name = oe_pb_left
+			add = -1
+		}
+	}
+	# 原先孤悬敌境的占领地，可能已因收回的失地与胜方相连
+	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_occ RESULT = oe_pb_held }
+	every_in_list = {
+		list = oe_pb_held
+		add_to_list = oe_pb_cur
+	}
+	# 二、补缺。两个数值只认 oe_pb_held，不认刚补进来的州，所以不会一个带一个地蔓延
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = {
+				NOT = { is_in_list = oe_pb_held }
+				any_neighboring_county = { is_in_list = oe_pb_held }
+				oe_standoff_peace_border_winner_side_first_value > oe_standoff_peace_border_loser_side_first_value
+			}
+			add_to_list = oe_pb_cur
+		}
+	}
+	# 三、取直（按 1161 年地图推演时两三轮即不再变化，留一轮余量）
+	oe_standoff_peace_border_round_effect = { ROUND = 1 }
+	oe_standoff_peace_border_round_effect = { ROUND = 2 }
+	oe_standoff_peace_border_round_effect = { ROUND = 3 }
+	oe_standoff_peace_border_round_effect = { ROUND = 4 }
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+		}
+		add_to_list = oe_pb_final
+	}
+	# 四、再补一次缺：挨着留下的占领州、且此时邻州里胜方一侧多于败方一侧的州。同样不蔓延
+	scope:oe_peace_side_loser = {
+		every_sub_realm_county = {
+			limit = {
+				NOT = { oe_standoff_peace_border_kept_trigger = yes }
+				any_neighboring_county = { oe_standoff_peace_border_kept_occupied_trigger = yes }
+				oe_standoff_peace_border_winner_side_value > oe_standoff_peace_border_loser_side_value
+			}
+			add_to_list = oe_pb_fill
+		}
+	}
+	every_in_list = {
+		list = oe_pb_fill
+		add_to_list = oe_pb_final
+	}
+	# 五、隔断。从败方都城起，沿败方的州外推两遍：一遍不看这次划界，一遍绕开划走的州。
+	#     前一遍够得着、后一遍够不着的，就是被这次划界隔断的（败方疆域原本就不连通的部分两遍都够不着，不算）。
+	#     败方都城也被划走、或败方疆域过大（外推太费）时不判
+	scope:oe_peace_side_loser.capital_county ?= { save_scope_as = oe_pb_loser_capital }
+	if = {
+		limit = {
+			exists = scope:oe_pb_loser_capital
+			any_in_list = {
+				list = oe_pb_final
+				always = yes
+			}
+			scope:oe_pb_loser_capital = {
+				oe_standoff_peace_border_loser_held_trigger = yes
+				NOT = { is_in_list = oe_pb_final }
+			}
+			scope:oe_peace_side_loser = { realm_size <= oe_standoff_peace_border_cut_off_realm_max_value }
+		}
+		scope:oe_pb_loser_capital = {
+			add_to_list = oe_pb_main_before
+			add_to_list = oe_pb_main_after
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:oe_pb_main_before }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:oe_pb_main_before
+			}
+			scope:oe_peace_side_loser = {
+				every_sub_realm_county = {
+					limit = {
+						NOT = { is_in_list = oe_pb_main_before }
+						any_neighboring_county = { is_in_list = oe_pb_main_before }
+					}
+					add_to_list = oe_pb_main_before
+				}
+			}
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:oe_pb_main_after }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:oe_pb_main_after
+			}
+			scope:oe_peace_side_loser = {
+				every_sub_realm_county = {
+					limit = {
+						NOT = { is_in_list = oe_pb_main_after }
+						NOT = { is_in_list = oe_pb_final }
+						any_neighboring_county = { is_in_list = oe_pb_main_after }
+					}
+					add_to_list = oe_pb_main_after
+				}
+			}
+		}
+		scope:oe_peace_side_loser = {
+			every_sub_realm_county = {
+				limit = {
+					is_in_list = oe_pb_main_before
+					NOT = { is_in_list = oe_pb_main_after }
+					NOT = { is_in_list = oe_pb_final }
+				}
+				add_to_list = oe_pb_cut
+			}
+		}
+		# 不超过五个才收（名单为空时什么也不做）；只收挨着新界的：直接挨着，或隔着别的被隔断的州（至多五个，外推五遍足够）
+		if = {
+			limit = {
+				any_in_list = {
+					list = oe_pb_cut
+					always = yes
+				}
+				list_size:oe_pb_cut <= oe_standoff_peace_border_cut_off_max_value
+			}
+			while = {
+				count = 5
+				every_in_list = {
+					list = oe_pb_cut
+					limit = {
+						NOT = { is_in_list = oe_pb_cut_near }
+						any_neighboring_county = {
+							OR = {
+								is_in_list = oe_pb_final
+								is_in_list = oe_pb_cut_near
+							}
+						}
+					}
+					add_to_list = oe_pb_cut_near
+				}
+			}
+			every_in_list = {
+				list = oe_pb_cut_near
+				add_to_list = oe_pb_final
+			}
+		}
+	}
+}
+
+# 在名单 $CANDIDATES$ 里（已进 oe_pb_out 的不算）找出与胜方连成一片的，放进 $RESULT$：挨着胜方现有的州，或挨着已认定的州。外推到名单不再变长为止
+oe_standoff_peace_border_flood_effect = {
+	oe_standoff_peace_border_flood_pass_effect = { CANDIDATES = $CANDIDATES$ RESULT = $RESULT$ }
+	if = {
+		limit = {
+			any_in_list = {
+				list = $RESULT$
+				always = yes
+			}
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:$RESULT$ }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:$RESULT$
+			}
+			oe_standoff_peace_border_flood_pass_effect = { CANDIDATES = $CANDIDATES$ RESULT = $RESULT$ }
+		}
+	}
+}
+
+oe_standoff_peace_border_flood_pass_effect = {
+	every_in_list = {
+		list = $CANDIDATES$
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = $RESULT$ }
+			any_neighboring_county = {
+				OR = {
+					oe_standoff_peace_border_winner_held_trigger = yes
+					is_in_list = $RESULT$
+				}
+			}
+		}
+		add_to_list = $RESULT$
+	}
+}
+
+# 取直的一轮（$ROUND$ 只用来给核对连通的列表起名，每轮要用新的）
+oe_standoff_peace_border_round_effect = {
+	# 突出部归还。剔掉一个会牵动旁边的，所以剔到名单不再变化为止
+	oe_standoff_peace_border_trim_pass_effect = yes
+	if = {
+		limit = {
+			any_in_list = {
+				list = oe_pb_out
+				always = yes
+			}
+		}
+		set_local_variable = {
+			name = oe_pb_size
+			value = 0
+		}
+		while = {
+			limit = { local_var:oe_pb_size < list_size:oe_pb_out }
+			set_local_variable = {
+				name = oe_pb_size
+				value = list_size:oe_pb_out
+			}
+			oe_standoff_peace_border_trim_pass_effect = yes
+		}
+	}
+	# 没被占的州必须挨着留下的占领州
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = oe_pb_held }
+			NOT = {
+				any_neighboring_county = { oe_standoff_peace_border_kept_occupied_trigger = yes }
+			}
+		}
+		add_to_list = oe_pb_out
+	}
+	# 余下的是否仍与胜方连成一片
+	oe_standoff_peace_border_flood_effect = { CANDIDATES = oe_pb_cur RESULT = oe_pb_conn_$ROUND$ }
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = oe_pb_conn_$ROUND$ }
+		}
+		add_to_list = oe_pb_out
+	}
+}
+
+# 剔除一遍突出部：占领州在邻州里败方一侧多于胜方一侧时归还；没被占的州两侧相等时也归还（相等时以占领为准）。按战果收回的不退
+oe_standoff_peace_border_trim_pass_effect = {
+	every_in_list = {
+		list = oe_pb_cur
+		limit = {
+			NOT = { is_in_list = oe_pb_out }
+			NOT = { is_in_list = oe_pb_claimed }
+			OR = {
+				oe_standoff_peace_border_winner_side_value < oe_standoff_peace_border_loser_side_value
+				AND = {
+					NOT = { is_in_list = oe_pb_held }
+					oe_standoff_peace_border_winner_side_value <= oe_standoff_peace_border_loser_side_value
+				}
+			}
+		}
+		add_to_list = oe_pb_out
+	}
+}

@@ -1,0 +1,562 @@
+﻿# [OE] 宋金战局（宋金故事链）用到的数值
+
+# ---- 争夺区（需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler）----
+oe_sj_zone_song_count_value = {
+	value = 0
+	scope:oe_sj_song_ruler = {
+		every_sub_realm_county = {
+			limit = { oe_sj_zone_county_trigger = yes }
+			add = 1
+		}
+	}
+}
+
+oe_sj_zone_jin_count_value = {
+	value = 0
+	scope:oe_sj_jin_ruler = {
+		every_sub_realm_county = {
+			limit = { oe_sj_zone_county_trigger = yes }
+			add = 1
+		}
+	}
+}
+
+# 争夺区里被对方一国占领着的州数
+oe_sj_zone_song_occupied_value = {	# 宋方占着的金州
+	value = 0
+	scope:oe_sj_jin_ruler = {
+		every_sub_realm_county = {
+			limit = {
+				oe_sj_zone_county_trigger = yes
+				county_controller ?= { top_liege = scope:oe_sj_song_ruler }
+			}
+			add = 1
+		}
+	}
+}
+
+oe_sj_zone_jin_occupied_value = {	# 金方占着的宋州
+	value = 0
+	scope:oe_sj_song_ruler = {
+		every_sub_realm_county = {
+			limit = {
+				oe_sj_zone_county_trigger = yes
+				county_controller ?= { top_liege = scope:oe_sj_jin_ruler }
+			}
+			add = 1
+		}
+	}
+}
+
+# 开战以来在争夺区里的净得失，折成占争夺区的百分比。土地在战争结束时才易手，所以交战中的得失就是双方占领之差；没有交战时为 0
+oe_sj_zone_song_gain_value = {
+	value = oe_sj_zone_song_occupied_value
+	subtract = oe_sj_zone_jin_occupied_value
+	multiply = 100
+	divide = {
+		value = oe_sj_zone_song_count_value
+		add = oe_sj_zone_jin_count_value
+		min = 1
+	}
+	round = yes
+}
+
+oe_sj_zone_jin_gain_value = {
+	value = 0
+	subtract = oe_sj_zone_song_gain_value
+}
+
+# ---- 和战之议 ----
+oe_sj_court_min_value = -100
+oe_sj_court_max_value = 100
+oe_sj_court_dove_dominant_value = -60	# 不高于此值：主和当道
+oe_sj_court_dove_leaning_value = -20	# 不高于此值：主和占优
+oe_sj_court_hawk_leaning_value = 20		# 不低于此值：主战占优
+oe_sj_court_hawk_dominant_value = 60	# 不低于此值：主战当道
+
+# 战争结束、决议的一次性推动
+oe_sj_court_war_won_push_value = 15		# 本方打赢：推向主战
+oe_sj_court_war_lost_push_value = -20	# 本方打输：推向主和
+oe_sj_court_promote_push_value = 15		# 决议“起用主战派”
+oe_sj_court_promote_dove_push_value = -15	# 决议“起用主和派”
+oe_sj_court_promote_cost_value = 300	# 上述决议的威望花费
+# 决议“上疏主战”“上疏主和”（玩家是朝臣或前线将帅时）：立即推动一次，此后一年每月再推；任本朝议政会官职者每月加倍
+oe_sj_petition_war_push_value = 5
+# 作用域：上疏者。暗通金人者加倍
+oe_sj_petition_peace_push_value = {
+	value = -5
+	if = {
+		limit = {
+			any_secret = { secret_type = oe_secret_jin_collaborator }
+		}
+		multiply = 2
+	}
+}
+oe_sj_petition_cost_value = 150	# 威望花费
+# 作用域：上疏者（变量 oe_sj_petition 记方向：1 主战，-1 主和，留一年）。本月的推力，官职按当月算
+oe_sj_petition_monthly_value = {
+	value = var:oe_sj_petition
+	if = {
+		limit = { is_councillor_of = top_liege }
+		multiply = 2
+	}
+	# 暗通金人者上疏主和加倍
+	if = {
+		limit = {
+			var:oe_sj_petition < 0
+			any_secret = { secret_type = oe_secret_jin_collaborator }
+		}
+		multiply = 2
+	}
+}
+oe_sj_court_hawkish_peace_cost_value = 300	# 主战占优时议和（决议“南北议和”“遣使议和”）的威望花费
+
+# 各剧本开局时两国和战之议的初值，依史实定；只在战局或对峙面板首次建立时用，其余开局从 0 起
+#   1121.3.18 宋徽宗君臣力主联金复燕；金举国攻辽，与宋有约，还没到主战当道
+#   1134.5.26 宋用岳飞收复襄阳，同时仍遣使议和；金主力已北还，当年九月攻淮南出于刘豫请兵
+#   1161.9.8  完颜亮毁约，举国南征；宋罢汤思退、用陈康伯，朝议转向抵抗
+#   1178.10.1 隆兴和议已十余年，虞允文死后孝宗不再谋北伐，史浩复相；金世宗与民休息
+#   1234.1.1  宋联蒙灭金，当年又有端平入洛；金哀宗困守蔡州，前一年曾遣使向宋借粮求和
+oe_sj_court_start_song_value = {
+	value = 0
+	if = {
+		limit = { game_start_date = 1121.3.18 }
+		add = 40
+	}
+	if = {
+		limit = { game_start_date = 1134.5.26 }
+		add = 25
+	}
+	if = {
+		limit = { game_start_date = 1161.9.8 }
+		add = 30
+	}
+	if = {
+		limit = { game_start_date = 1178.10.1 }
+		add = -10
+	}
+	if = {
+		limit = { game_start_date = 1234.1.1 }
+		add = 40
+	}
+}
+oe_sj_court_start_jin_value = {
+	value = 0
+	if = {
+		limit = { game_start_date = 1121.3.18 }
+		add = 50
+	}
+	if = {
+		limit = { game_start_date = 1134.5.26 }
+		add = 20
+	}
+	if = {
+		limit = { game_start_date = 1161.9.8 }
+		add = 80
+	}
+	if = {
+		limit = { game_start_date = 1178.10.1 }
+		add = -40
+	}
+	if = {
+		limit = { game_start_date = 1234.1.1 }
+		add = -50
+	}
+}
+
+# 和战之议对议和年限的影响（天）：两国各自主和占优减半年、主和当道减一年，主战占优加半年、主战当道加一年。
+# 用于 oe_standoff_peace_stalemate_days_value；战局与对峙面板都不在，或与天子形成对峙态势的不是金帝时为 0
+oe_sj_court_peace_days_shift_value = {
+	value = 0
+	if = {
+		limit = { oe_sj_peace_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_dominant_value } }
+		subtract = 365
+	}
+	else_if = {
+		limit = { oe_sj_peace_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value } }
+		subtract = 182.5
+	}
+	else_if = {
+		limit = { oe_sj_peace_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_dominant_value } }
+		add = 365
+	}
+	else_if = {
+		limit = { oe_sj_peace_court_at_least_trigger = { SIDE = song VALUE = oe_sj_court_hawk_leaning_value } }
+		add = 182.5
+	}
+	if = {
+		limit = { oe_sj_peace_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_dominant_value } }
+		subtract = 365
+	}
+	else_if = {
+		limit = { oe_sj_peace_court_at_most_trigger = { SIDE = jin VALUE = oe_sj_court_dove_leaning_value } }
+		subtract = 182.5
+	}
+	else_if = {
+		limit = { oe_sj_peace_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_dominant_value } }
+		add = 365
+	}
+	else_if = {
+		limit = { oe_sj_peace_court_at_least_trigger = { SIDE = jin VALUE = oe_sj_court_hawk_leaning_value } }
+		add = 182.5
+	}
+}
+
+# 双方同时主和当道满多少个月自动议和
+oe_sj_auto_peace_months_value = 12
+
+# 作用域：故事。每月向两议相持回归：当前值每满 20 回归 1（主战一侧向下取整，主和一侧向上取整），所以要有持续的推力才能停在一端
+oe_sj_court_revert_value = {
+	value = var:oe_sj_court
+	divide = 20
+	if = {
+		limit = { var:oe_sj_court >= 0 }
+		floor = yes
+	}
+	else = {
+		ceiling = yes
+	}
+	multiply = -1
+}
+
+# 作用域：故事。久战厌战：与对方连续交战满两年起，每月推向主和 1，此后每满一年加 1，至多 4
+oe_sj_court_weary_value = {
+	value = 0
+	if = {
+		limit = { has_variable = oe_sj_war_months }
+		add = var:oe_sj_war_months
+		divide = 12
+		floor = yes
+		subtract = 1
+		min = 0
+		max = 4
+		multiply = -1
+	}
+}
+
+# 作用域：角色（主和权臣的人选）。挑人用：谋略与外交里较高的一项；史实的主和大臣（见 oe_sj_known_dove_trigger）在任时优先
+oe_sj_dove_minister_score_value = {
+	value = intrigue
+	if = {
+		limit = { diplomacy > intrigue }
+		value = diplomacy
+	}
+	if = {
+		limit = { oe_sj_known_dove_trigger = yes }
+		add = 100
+	}
+}
+
+# ---- 北伐 ----
+oe_sj_expedition_cooldown_days_value = 730		# 一场两国之间的战事结束后，两年内 AI 天子不再议北伐（同金方南侵的间隔）
+oe_sj_triumph_days_value = 1825				# 一方全胜的记录（oe_sj_song_triumph、oe_sj_jin_triumph）保留五年：其间议和按全胜立约
+oe_sj_expedition_strength_ratio_value = 0.8		# AI 天子：军力不到金帝的这个倍数时不议北伐
+oe_sj_expedition_prestige_cost_value = 150		# 决议“命将北伐”的威望花费；主和占优时加倍
+
+# 作用域：天子。天子与金帝的军力之比；需要 scope:oe_sj_jin_ruler
+oe_sj_song_strength_ratio_value = {
+	value = max_military_strength
+	divide = {
+		value = scope:oe_sj_jin_ruler.max_military_strength
+		min = 1
+	}
+}
+
+# ---- 天命局势催化剂 ----
+oe_sj_expedition_won_catalyst_gain = 300		# 宋方打赢一场北伐：推向治世
+oe_sj_recovered_capital_catalyst_gain = 500		# 收复东京（汴州）：推向治世，每局一次。还都只是迁都，不另给分
+oe_sj_recovered_region_catalyst_gain = 300		# 收复西京（河南府）、关中（京兆）：推向治世，各一次
+oe_sj_expedition_lost_catalyst_gain = 75		# 宋方将帅北伐战败：推向乱世（与原版天子战败同值；原版只在天子本人领兵时计）
+oe_sj_victory_relief_catalyst_loss = -150		# 宋方北伐告捷或打退一次南侵：减少向乱世的积分
+
+# ---- 本轮战事统计（进入南北对峙的通知里总结用，本地化里以 EmptyScope.ScriptValue 读取）----
+oe_sj_war_count_value = {
+	value = 0
+	if = {
+		limit = { has_global_variable = oe_sj_war_count }
+		add = global_var:oe_sj_war_count
+	}
+}
+
+oe_sj_song_wins_value = {
+	value = 0
+	if = {
+		limit = { has_global_variable = oe_sj_song_wins }
+		add = global_var:oe_sj_song_wins
+	}
+}
+
+oe_sj_jin_wins_value = {
+	value = 0
+	if = {
+		limit = { has_global_variable = oe_sj_jin_wins }
+		add = global_var:oe_sj_jin_wins
+	}
+}
+
+# ---- 靖康、南渡、还都（第三批）----
+oe_sj_jingkang_catalyst_gain = 300			# 靖康（金方攻破天子都城）：推向乱世，每局一次
+oe_sj_nandu_relief_catalyst_loss = -300		# 南渡立国（靖康后两年内在江南定都）：减少向乱世的积分，每局一次
+oe_sj_nandu_deadline_days_value = 730		# 靖康之后多久以内在江南定都才算“南渡立国”
+
+# 作用域：角色。靖康时另立人选的排序：史实偏向康王；其次故君之子、弟、近亲；有封地的（不在都城）靠前；太子多半随驾在京，靠后。需要 scope:oe_sj_old_emperor
+oe_sj_jingkang_successor_score_value = {
+	value = 0
+	if = {
+		limit = { this = character:zhuojun_zhao_292 }
+		add = 1000
+	}
+	if = {
+		limit = { is_child_of = scope:oe_sj_old_emperor }
+		add = 300
+	}
+	else_if = {
+		limit = { is_sibling_of = scope:oe_sj_old_emperor }
+		add = 250
+	}
+	else_if = {
+		limit = { is_close_family_of = scope:oe_sj_old_emperor }
+		add = 150
+	}
+	if = {
+		limit = { is_landed = yes }
+		add = 100
+	}
+	if = {
+		limit = { scope:oe_sj_old_emperor.primary_heir ?= this }
+		add = -200
+	}
+}
+
+# 作用域：头衔（州）。江南定都的优先次序：杭州（临安）、江宁（建康）、越州、苏州，其余不分先后
+oe_sj_southern_capital_score_value = {
+	value = 1
+	if = {
+		limit = { this = title:c_hangzhou }
+		add = 100
+	}
+	else_if = {
+		limit = { this = title:c_jiangning }
+		add = 90
+	}
+	else_if = {
+		limit = { this = title:c_yuezhou }
+		add = 80
+	}
+	else_if = {
+		limit = { this = title:c_suzhou_2 }
+		add = 70
+	}
+}
+
+# 任意作用域。南侵第二段里天子、金帝治下各有几州；需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_sj_tier2_song_count_value = {
+	value = 0
+	scope:oe_sj_song_ruler = {
+		every_sub_realm_county = {
+			limit = { oe_sj_tier2_county_trigger = yes }
+			add = 1
+		}
+	}
+}
+
+oe_sj_tier2_jin_count_value = {
+	value = 0
+	scope:oe_sj_jin_ruler = {
+		every_sub_realm_county = {
+			limit = { oe_sj_tier2_county_trigger = yes }
+			add = 1
+		}
+	}
+}
+
+oe_sj_returnee_latest_days_value = 1460		# 被俘朝臣南归：靖康满两年后每月有机会，满四年必定议一次
+
+# 作用域：角色。纵谁南归：史实偏向秦桧，其余按谋略
+oe_sj_returnee_score_value = {
+	value = intrigue
+	if = {
+		limit = { this = character:jiangning_qin_006 }
+		add = 100
+	}
+}
+
+# ---- 人物线（第四批）----
+oe_sj_post_peace_days_value = 1825			# 议和之后多久以内可以收兵权
+oe_sj_demand_tribute_ratio_value = 1.25		# 拒绝金人索杀名将：岁贡加重的倍数
+
+# 作用域：角色。战功：金人索杀名将时挑战功最大的；史实偏向岳飞
+oe_sj_merit_value = {
+	value = 0
+	if = {
+		limit = { has_variable = oe_sj_merit }
+		add = var:oe_sj_merit
+	}
+	if = {
+		limit = { this = character:tangyin_yue_014 }
+		add = 10
+	}
+}
+
+# 作用域：角色。金方主战将帅里由谁出头：史实偏向兀术，其余按兵力
+oe_sj_jin_hawk_score_value = {
+	value = max_military_strength
+	if = {
+		limit = { this = character:jurchen112 }
+		add = 100000
+	}
+}
+
+# ---- 南北对峙期（第五批）----
+oe_sj_court_strong_ratio_value = 1.5			# 对峙期的和战之议：军力达到对方的这个倍数，每月推向主战
+oe_sj_court_weak_ratio_value = 0.67				# 军力不到对方的这个倍数，每月推向主和
+oe_sj_treaty_breaking_catalyst_gain = 200		# 毁约之议：对峙期里一国主战当道，每年推向危世（两国各算各的）
+oe_sj_treaty_broken_catalyst_gain = 300			# 一方撕毁和约：推向危世
+oe_sj_treaty_upheld_catalyst_loss = -100		# 盟好日固：和约仍在、两国朝议都偏向主和，每年减少向危世的积分
+oe_sj_break_treaty_prestige_loss_value = -300	# 撕毁和约的一方失去的威望
+
+# 作用域：金帝。金帝与天子的军力之比；需要 scope:oe_sj_song_ruler
+oe_sj_jin_strength_ratio_value = {
+	value = max_military_strength
+	divide = {
+		value = scope:oe_sj_song_ruler.max_military_strength
+		min = 1
+	}
+}
+
+# 任意作用域。对峙面板显示用：天子每年的岁贡数额、两国沿边的榷场数（本地化里以 EmptyScope.ScriptValue 读取）
+oe_sj_tribute_display_value = {
+	value = 0
+	title:h_china.holder ?= {
+		add = oe_struggle_compromise_tribute_gold_value
+	}
+}
+
+oe_sj_market_count_value = {
+	value = 0
+	every_in_global_list = {
+		variable = oe_struggle_compromise_market_counties
+		add = 1
+	}
+}
+
+# ---- 靖康的处置（设计 7.3 J5）----
+oe_sj_jingkang_loot_bonus_value = 100		# 纵掠而还：金帝另得的金钱
+
+# 作用域：角色（天子）。纵掠而还：天子交出的金钱，手头的一半
+oe_sj_jingkang_loot_gold_value = {
+	value = gold
+	multiply = 0.5
+	min = 0
+}
+
+# 作用域：角色。立谁为傀儡之主：史实偏向张邦昌，其余按外交
+oe_sj_jingkang_puppet_score_value = {
+	value = diplomacy
+	if = {
+		limit = { this = character:dongguang_zhang_001 }
+		add = 1000
+	}
+}
+
+# 作用域：角色。将帅面板上显示的战功（不含挑人用的史实偏向）
+oe_sj_merit_display_value = {
+	value = 0
+	if = {
+		limit = { has_variable = oe_sj_merit }
+		add = var:oe_sj_merit
+	}
+}
+
+# 任意作用域。天命局势里开疆拓土派与政通人和派的实力之差（正数：开疆拓土派更强）；读不到时为 0。写法同原版 hegemon_favored_stability_phase_value
+oe_sj_movement_balance_value = {
+	value = 0
+	if = {
+		limit = {
+			exists = situation:dynastic_cycle.situation_participant_group:expansion_movement.var:movement_power
+		}
+		add = situation:dynastic_cycle.situation_participant_group:expansion_movement.var:movement_power
+	}
+	if = {
+		limit = {
+			exists = situation:dynastic_cycle.situation_participant_group:advancement_movement.var:movement_power
+		}
+		subtract = situation:dynastic_cycle.situation_participant_group:advancement_movement.var:movement_power
+	}
+}
+
+# 昭雪：继位者在位的头几年里才议（设计 7.2 E6）
+oe_sj_rehabilitation_window_years_value = 5
+
+# 靖康：AI 金帝另立异姓为傀儡的机会（百分比；作用域：金帝，需要 scope:oe_sj_old_emperor）。史实立张邦昌为楚帝，他在场时机会更大
+oe_sj_jingkang_ai_puppet_chance_value = {
+	value = 35
+	if = {
+		limit = {
+			scope:oe_sj_old_emperor = {
+				OR = {
+					any_courtier = {
+						this = character:dongguang_zhang_001
+						oe_sj_jingkang_puppet_candidate_trigger = yes
+					}
+					any_councillor = {
+						this = character:dongguang_zhang_001
+						oe_sj_jingkang_puppet_candidate_trigger = yes
+					}
+				}
+			}
+		}
+		add = 30
+	}
+}
+
+# AI 金帝惨败求和：被拒或议成之后，隔这么久才会再提
+oe_sj_jin_sue_for_peace_cooldown_days_value = 365
+
+# 郭药师（设计 11 D5）：联兵伐辽里进攻方战分到这个数，他就可能举州归宋（或等到史实的 1122 年十月）
+oe_sj_guo_join_song_war_score_value = 30
+
+# 条件成立后 AI 郭药师每月动念的机会（百分比）；动念后去留仍由事件里的 ai_chance 定
+oe_sj_guo_monthly_chance_value = 20
+
+# ---- 暗通金人 ----
+oe_sj_jin_pact_gold_value = 100		# 受金帛者每年从金帝处得到的金
+oe_sj_jin_leverage_max_value = 5		# 在金廷的人情至多几份
+oe_sj_leverage_major_cost_value = 2	# 放还亲眷、减岁贡、劝金廷罢兵、保住相位各需几份人情
+oe_sj_leverage_minor_cost_value = 1	# 索取金帛需几份人情
+oe_sj_leverage_gold_value = 200		# 用人情索取的金
+oe_sj_leverage_court_push_value = -15	# 用人情劝金廷罢兵：金国的和战之议
+oe_sj_leverage_tribute_ratio_value = 0.8	# 用人情减岁贡：岁贡的倍数
+oe_sj_leverage_tribute_floor_value = 0.5	# 岁贡比例已不高于此值时不能再减
+
+# 作用域：暗通者。每年一次（动用人情时另加一次）的败露机会（百分比）：天子的间谍首脑谋略越高越大，自己的谋略越高越小
+oe_sj_jin_pact_leak_chance_value = {
+	value = 6
+	if = {
+		limit = {
+			exists = title:h_china.holder.cp:councillor_spymaster
+			NOT = { this = title:h_china.holder.cp:councillor_spymaster }
+		}
+		add = {
+			value = title:h_china.holder.cp:councillor_spymaster.intrigue
+			subtract = intrigue
+			divide = 2
+		}
+	}
+	min = 2
+	max = 25
+}
+
+# 作用域：头衔（金帝直领的县）。赐给出奔者时的次序：先取天下之内的，再取繁荣度低的
+oe_sj_refuge_county_score_value = {
+	value = 0
+	if = {
+		limit = { target_is_de_jure_liege_or_above = title:h_china }
+		add = 200
+	}
+	subtract = prosperity_level	# 1.21 起发展度改为繁荣度
+}
+
+# 金国改行三省制：河北、河东、河南、青徐、关内合计须占有的州数（1134 年开局金国有 80 州）、所费威望
+oe_sj_three_departments_county_value = 30
+oe_sj_three_departments_prestige_cost_value = 1000
