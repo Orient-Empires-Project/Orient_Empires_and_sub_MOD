@@ -28,8 +28,29 @@ start_tributary_interaction_effect = {
 	$TRIBUTARY$ = { save_scope_as = tributary_loc }
 	$SUZERAIN$ = { save_scope_as = suzerain_loc }
 
-	#Mandala Tributaries
+	# 照原版 1.21 补上商人朝贡：商会政体成为受庇护者（tributary_merchant）。此前缺这一支，商会会落进最后的被征服朝贡者，多出朝贡交互，也不能贸易
+	#Merchant Tributaries
 	if = {
+		limit = { 
+			$TRIBUTARY$ = { government_has_flag = government_is_merchant }
+		}
+		$TRIBUTARY$ = {
+			# Clear up old patron contracts
+			every_character_task_contract = {
+				limit = { has_task_contract_group = merchant_patron_contract_group }
+				scheme ?= { invalidate_scheme = yes }
+				invalidate_contract = yes
+			}
+			remove_character_flag = patron_contract_cooldown_hobnob
+			# Create tributary
+			start_tributary = {
+				contract_group = tributary_merchant
+				suzerain = $SUZERAIN$
+			}
+		}
+	}
+	#Mandala Tributaries
+	else_if = {
 		limit = {
 			should_be_mandala_tributary_trigger = { 
 				SUZERAIN = $SUZERAIN$ 
@@ -750,5 +771,14 @@ start_tributary_interaction_effect = {
 			custom_tooltip = no_tributary_war_obligations
 		}
 	}
-	setup_tributary_truces_effect = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ }
+	# 照原版 1.21：商会成为受庇护者时不设停战
+	# Truces
+	if = {
+		limit = {
+			NOT = {
+				$TRIBUTARY$ = { government_has_flag = government_is_merchant }
+			}
+		}
+		setup_tributary_truces_effect = { SUZERAIN = $SUZERAIN$ TRIBUTARY = $TRIBUTARY$ }
+	}
 }
