@@ -71,13 +71,14 @@ oe_standoff_enter_by_treaty_effect = {
 # 需要 scope:oe_peace_emperor（天子）与 scope:oe_peace_rival（对手）
 #   和约：对手在交战中已大败时为“隆兴式”（天子不失威望与正统，岁贡减为八成），否则为“绍兴式”；
 #         对手已惨败（战分不高于 oe_standoff_peace_crush_score_value）时为“宋胜式”（宋金故事链设计 14.4）：天子不称臣、不纳岁贡，反得威望与正统；
-#         不按绍兴和议的边界交割，改按天子一方的占领逐州划界并取直（oe_standoff_peace_keep_occupied_effect）；不借此以“划界而治”结束塞上局势；金人也无从索杀名将
+#         不按绍兴和议的边界交割，改按天子一方的占领逐州划界并取直（oe_standoff_peace_keep_occupied_effect）；金人也无从索杀名将
 #   停战：两国之间的战争一律白和平，天子与对手互相停战 20 年
 #   金牌召还：天子封臣与对手一方的战争，AI 领兵者白和平，玩家领兵者在事件 oe_dynastic_standoff.0021 中选择奉诏班师或抗旨不还
 #   迎还：对手释放扣押的天子父母、配偶与子女；前代天子死在对手狱中的，迎还梓宫、天子获得正统；在世的前代天子由天子在事件 oe_dynastic_standoff.0031 中决定是否迎还
 #   称臣纳贡：岁贡与榷场沿用塞上局势“划界而治”的机制（同一全局变量，每年由 oe_struggle_compromise_tribute_pulse 结算，两国开战即止）
 #   天命局势：直接进入南北对峙
-#   塞上局势：对手若是局内人，视同其点了“划界而治”，局势就此结束
+#   塞上局势：不受影响。和约只定天子与对手的疆界，不涉及草原诸部（金未能控制漠北），塞上局势照常进行
+#   授予帝国（宋胜式除外）：对手若控制天下内某个无人持有的帝国至少一半法理郡，即获得该头衔，成为当地封臣的合法领主；并得正统
 oe_standoff_peace_treaty_effect = {
 	# 宋胜式、隆兴式：须在停战前判定
 	if = {
@@ -326,32 +327,28 @@ oe_standoff_peace_treaty_effect = {
 			value = scope:oe_peace_rival
 		}
 	}
-	# 对手是塞上局势的局内人：按对手点了“划界而治”处理，结束塞上局势（参考绍兴和议；此后不再需要塞上局势）
-	# oe_struggle.0901 负责法理定界、授予帝国、局内人停战与奖励、岁贡（受方同为对手）、天命局势进入南北对峙、结束局势并通知玩家
+	# 对手受天子称臣：得正统，并获授其已控制过半的天下内帝国头衔（与塞上局势“划界而治”结局同一做法）。须在换地之后
 	if = {
 		limit = {
-			scope:oe_peace_rival = { oe_standoff_peace_ends_struggle_trigger = yes }
 			NOT = { exists = scope:oe_peace_victory }
 		}
-		custom_tooltip = oe_standoff_peace_treaty_struggle_tt
-		custom_tooltip = oe_struggle_compromise_de_jure_tt
-		custom_tooltip = oe_struggle_compromise_empire_grant_tt
 		scope:oe_peace_rival = {
 			if = {
 				limit = { has_legitimacy = yes }
 				add_legitimacy = major_legitimacy_gain
 			}
-			hidden_effect = { trigger_event = oe_struggle.0901 }
 		}
-		# 天命局势由 oe_struggle.0901 在法理定界、立约之后切换，这里只显示提示
 		if = {
-			limit = { oe_standoff_enter_phase_trigger = yes }
-			custom_tooltip = oe_standoff_peace_treaty_situation_tt
+			limit = {
+				scope:oe_peace_rival = { primary_title.tier = tier_empire }
+			}
+			custom_tooltip = oe_standoff_peace_empire_grant_tt
+			hidden_effect = {
+				scope:oe_peace_rival = { oe_struggle_compromise_empire_grant_ruler_effect = yes }
+			}
 		}
 	}
-	else = {
-		oe_standoff_enter_by_treaty_effect = yes
-	}
+	oe_standoff_enter_by_treaty_effect = yes
 	# [OE] 宋金战局：议和之后的后续（金人索杀名将、收兵权），见 oe_song_jin_effects.txt
 	hidden_effect = {
 		oe_sj_post_peace_effect = yes
