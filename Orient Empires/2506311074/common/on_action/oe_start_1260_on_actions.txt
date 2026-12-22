@@ -1,0 +1,130 @@
+﻿# [OE] 1260.6.1 开局：大蒙古国分裂
+# 只追加子项，不覆盖原版；全部以开局日期或 1260 专用变量守门，不影响其他剧本。
+# 文件名排在 oe_special_on_actions.txt 之后，台账播种（oe_history_ledger_seeding）先于本文件执行。
+
+on_game_start = {
+	on_actions = { oe_start_1260_on_game_start }
+}
+
+on_game_start_after_lobby = {
+	on_actions = { oe_start_1260_after_lobby }
+}
+
+oe_start_1260_on_game_start = {
+	trigger = { game_start_date = 1260.6.1 }
+	effect = {
+		oe_start_1260_global_variables_effect = yes
+		oe_start_1260_tributary_setup_effect = yes
+		oe_start_1260_chagatai_regency_effect = yes
+		oe_start_1260_regencies_effect = yes
+		oe_start_1260_nicaea_co_emperor_effect = yes
+		oe_start_1260_song_heir_effect = yes
+		oe_start_1260_japan_setup_effect = yes
+		oe_start_1260_goryeo_setup_effect = yes
+	}
+}
+
+oe_start_1260_after_lobby = {
+	trigger = { game_start_date = 1260.6.1 }
+	effect = {
+		oe_start_1260_linan_capital_effect = yes
+		oe_start_1260_ledger_fix_effect = yes
+		oe_start_1260_ezhou_truce_effect = yes
+		oe_start_1260_merit_effect = yes
+		oe_start_1260_nianhao_song_effect = yes
+		oe_start_1260_japan_manor_effect = yes
+		# 放在原版把世族头衔持有人立为族长之后
+		oe_start_1260_japan_blocs_effect = yes
+
+		# 游牧诸汗的权威与畜群：等原版开局脚本给完帐幕与法律，次日再调
+		trigger_event = {
+			id = oe_start_1260.0001
+			days = 1
+		}
+		trigger_event = {
+			id = oe_start_1260.0002
+			days = 2
+		}
+		# 忽必烈五月丙戌（1260.6.29）建元中统
+		trigger_event = {
+			id = oe_start_1260.0003
+			days = 28
+		}
+	}
+}
+
+# 停战记在人与人之间；期限内任一方由同族继位（含在世传位），新君与对方按剩余时日续约
+on_title_gain = {
+	on_actions = { oe_start_1260_ezhou_truce_on_succession }
+}
+
+oe_start_1260_ezhou_truce_on_succession = {
+	trigger = {
+		has_global_variable = oe_ezhou_truce
+		OR = {
+			scope:title = title:h_china
+			scope:title = title:e_mongol_empire
+		}
+		OR = {
+			scope:transfer_type ?= flag:inheritance
+			scope:transfer_type ?= flag:abdication
+			scope:transfer_type ?= flag:stepped_down
+			scope:transfer_type ?= flag:appointment_succession
+		}
+		dynasty ?= scope:previous_holder.dynasty
+	}
+	effect = {
+		oe_start_1260_ezhou_truce_renew_effect = yes
+		# 封臣次日才全部归到新君名下，届时再补记
+		trigger_event = {
+			id = oe_start_1260.0008
+			days = 1
+		}
+	}
+}
+
+# 鄂州罢兵被撕毁：两位君主一旦开战，此后换君不再续约
+on_war_started = {
+	on_actions = { oe_start_1260_ezhou_truce_on_war_started }
+}
+
+oe_start_1260_ezhou_truce_on_war_started = {
+	trigger = {
+		has_global_variable = oe_ezhou_truce
+		OR = {
+			AND = {
+				scope:attacker ?= { has_title = title:h_china }
+				scope:defender ?= { has_title = title:e_mongol_empire }
+			}
+			AND = {
+				scope:attacker ?= { has_title = title:e_mongol_empire }
+				scope:defender ?= { has_title = title:h_china }
+			}
+		}
+	}
+	effect = {
+		remove_global_variable = oe_ezhou_truce
+	}
+}
+
+# 执权称号标记随将军的摄政走：摄政开始、易人、结束时各核对一次（oe_shikken_established 只在 1260 开局设定）
+on_entered_diarchy = {
+	on_actions = { oe_start_1260_shikken_on_diarchy }
+}
+
+on_diarch_change = {
+	on_actions = { oe_start_1260_shikken_on_diarchy }
+}
+
+on_left_diarchy = {
+	on_actions = { oe_start_1260_shikken_on_diarchy }
+}
+
+oe_start_1260_shikken_on_diarchy = {
+	trigger = {
+		has_global_variable = oe_shikken_established
+	}
+	effect = {
+		oe_start_1260_shikken_sync_effect = yes
+	}
+}

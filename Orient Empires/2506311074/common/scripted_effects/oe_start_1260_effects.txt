@@ -1,0 +1,644 @@
+﻿# [OE] 1260.6.1 开局专用效果。由 oe_start_1260_on_actions.txt 与 oe_start_1260_events.txt 调用
+
+# 全局变量：大蒙古国早已建立，与其兴起有关的脚本不再触发
+# 有意不设 mongol_empire_has_spawned（设了邻国会接连归附大汗），
+# 也不设 mongol_empire_was_broken_up、handed_out_mongolia_in_mongol_succession（两者并存时持有者一死便销毁 e_mongol_empire）
+oe_start_1260_global_variables_effect = {
+	# “随机蒙古入侵”规则没有日期上限，不设会再生一个成吉思汗
+	set_global_variable = {
+		name = mongols_have_appeared
+		value = yes
+	}
+	# 成吉思汗已故：众汗之汗决议的说明不再提示他尚未出世
+	set_global_variable = genghis_died
+	# “草原再起”应在 1206 年，见 zz_oe_1260_struggle_history.txt
+	set_global_variable = {
+		name = oe_steppe_rises_done
+		value = yes
+	}
+	# 众汗之汗决议停用
+	add_to_global_variable_list = {
+		name = unavailable_unique_decisions
+		target = flag:mpo_become_greatest_of_khans_decision
+	}
+}
+
+# 理宗定都临安（写法同 oe_story_on_actions.txt 的 1178 年一段）
+oe_start_1260_linan_capital_effect = {
+	character:zhuojun_zhao_596 ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				has_title = title:c_hangzhou
+			}
+			set_realm_capital = title:c_hangzhou
+			set_location = {
+				location = title:c_hangzhou.title_province
+				stick_to_location = yes
+			}
+			domicile ?= { move_domicile = title:c_hangzhou.title_province }
+		}
+	}
+}
+
+# 复国台账：播种脚本按 1259.8.11 把天下与安东记作忽必烈一族曾有，1260 年开局并非如此，去掉
+oe_start_1260_ledger_fix_effect = {
+	character:217266 ?= {
+		house ?= {
+			remove_list_variable = {
+				name = oe_history_empire_titles
+				target = title:h_china
+			}
+			remove_list_variable = {
+				name = oe_history_empire_titles
+				target = title:e_andong
+			}
+		}
+		dynasty ?= {
+			remove_list_variable = {
+				name = oe_history_empire_titles_dyn
+				target = title:h_china
+			}
+			remove_list_variable = {
+				name = oe_history_empire_titles_dyn
+				target = title:e_andong
+			}
+		}
+	}
+}
+
+# 宋蒙停战七年（1260.6.1 至 1267.6.1）
+oe_start_1260_ezhou_truce_effect = {
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			exists = title:e_mongol_empire.holder
+			NOT = { title:h_china.holder = title:e_mongol_empire.holder }
+		}
+		set_global_variable = {
+			name = oe_ezhou_truce
+			value = yes
+			years = 7
+		}
+		title:h_china.holder = {
+			add_truce_both_ways = {
+				character = title:e_mongol_empire.holder
+				years = 7
+				name = OE_TRUCE_EZHOU
+			}
+		}
+		oe_start_1260_ezhou_vassal_truce_effect = yes
+	}
+}
+
+# 一级官僚法只禁封臣内战，不禁对外：双方公国级以上有地封臣各对敌国君主停战，边境不致连年用兵
+oe_start_1260_ezhou_vassal_truce_effect = {
+	title:h_china.holder = { save_temporary_scope_as = oe_ezhou_song }
+	title:e_mongol_empire.holder = { save_temporary_scope_as = oe_ezhou_mongol }
+	scope:oe_ezhou_mongol = {
+		every_vassal_or_below = {
+			limit = {
+				is_landed = yes
+				highest_held_title_tier >= tier_duchy
+				NOT = { this = scope:oe_ezhou_song }
+				NOT = { has_truce = scope:oe_ezhou_song }
+			}
+			add_truce_one_way = {
+				character = scope:oe_ezhou_song
+				days = oe_ezhou_truce_remaining_days_value
+				name = OE_TRUCE_EZHOU
+			}
+		}
+	}
+	scope:oe_ezhou_song = {
+		every_vassal_or_below = {
+			limit = {
+				is_landed = yes
+				highest_held_title_tier >= tier_duchy
+				NOT = { this = scope:oe_ezhou_mongol }
+				NOT = { has_truce = scope:oe_ezhou_mongol }
+			}
+			add_truce_one_way = {
+				character = scope:oe_ezhou_mongol
+				days = oe_ezhou_truce_remaining_days_value
+				name = OE_TRUCE_EZHOU
+			}
+		}
+	}
+}
+
+# 停战期内换君，按剩余时日续约
+oe_start_1260_ezhou_truce_renew_effect = {
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			exists = title:e_mongol_empire.holder
+			NOT = { title:h_china.holder = title:e_mongol_empire.holder }
+			title:h_china.holder = {
+				NOT = { is_at_war_with = title:e_mongol_empire.holder }
+				NOT = { has_truce = title:e_mongol_empire.holder }
+			}
+		}
+		title:h_china.holder = {
+			add_truce_both_ways = {
+				character = title:e_mongol_empire.holder
+				days = oe_ezhou_truce_remaining_days_value
+				name = OE_TRUCE_EZHOU
+			}
+		}
+	}
+}
+
+# 朝贡兜底（人物作用域）：头衔历史已写 tributary_of，只在没有建成时补建
+# 本人是宗主、宗主头衔无人持有、已是他人封臣或朝贡国时跳过
+oe_start_1260_tributary_fallback_effect = {
+	if = {
+		limit = {
+			is_alive = yes
+			is_landed = yes
+			is_independent_ruler = yes
+			is_tributary = no
+			exists = $SUZERAIN_TITLE$.holder
+			NOT = { this = $SUZERAIN_TITLE$.holder }
+			$SUZERAIN_TITLE$.holder = { is_independent_ruler = yes }
+		}
+		start_tributary = {
+			contract_group = $CONTRACT$
+			suzerain = $SUZERAIN_TITLE$.holder
+		}
+	}
+}
+
+# 按头衔补建一家（不看作用域）。头衔无人持有时跳过，伯爵级头衔同样适用
+oe_start_1260_tributary_one_effect = {
+	$SUBJECT_TITLE$.holder ?= {
+		oe_start_1260_tributary_fallback_effect = {
+			SUZERAIN_TITLE = $SUZERAIN_TITLE$
+			CONTRACT = $CONTRACT$
+		}
+	}
+}
+
+# 名单与头衔历史 zz_oe_1260_*.txt 的 tributary_of 逐条对应，增减时两边同改
+# 斯摩棱斯克不在内：罗斯西部公国到 1274 至 1275 年才被括户，1260 年按独立处理
+oe_start_1260_tributary_setup_effect = {
+	# 朝贡于忽必烈
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:e_goryeo SUZERAIN_TITLE = title:e_mongol_empire CONTRACT = tributary_settled } # 高丽
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_tengchong SUZERAIN_TITLE = title:e_mongol_empire CONTRACT = tributary_settled } # 金齿诸部
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:c_yongchang_jingmadian SUZERAIN_TITLE = title:e_mongol_empire CONTRACT = tributary_settled } # 镇康诸甸
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_guge SUZERAIN_TITLE = title:e_mongol_empire CONTRACT = tributary_settled } # 古格
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_maryul SUZERAIN_TITLE = title:e_mongol_empire CONTRACT = tributary_settled } # 拉达克
+	# 朝贡于宋
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_luoshi SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 罗氏鬼国
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_luodian SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 罗殿
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_shimen SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 乌蒙
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_zangke SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 八番
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_xiyuan SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 特磨道
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_viet SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 大越
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_champa SUZERAIN_TITLE = title:k_viet CONTRACT = tributary_mandala } # 占婆
+	# 朝贡于别儿哥
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_perm SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 彼尔姆
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_konda SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 孔达
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_pelym SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 佩雷姆
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_kazym SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 卡济姆
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_opolye SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 弗拉基米尔
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_ryazan SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 梁赞
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:c_murom SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 穆罗姆
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_chernigov SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 切尔尼戈夫
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_galicia-volhynia SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 加利西亚-沃利尼亚
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_turov SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 图罗夫
+	# 朝贡于旭烈兀
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_rum SUZERAIN_TITLE = title:e_ilkhanate CONTRACT = tributary_settled } # 罗姆西部
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_pontus SUZERAIN_TITLE = title:e_ilkhanate CONTRACT = tributary_settled } # 罗姆东部
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_trebizond SUZERAIN_TITLE = title:e_ilkhanate CONTRACT = tributary_settled } # 特拉比松
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_armenia SUZERAIN_TITLE = title:e_ilkhanate CONTRACT = tributary_settled } # 奇里乞亚亚美尼亚
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_antioch SUZERAIN_TITLE = title:e_ilkhanate CONTRACT = tributary_settled } # 安条克
+}
+
+# 察合台：兀鲁忽乃为木八剌沙摄政（写法同原版 1178 年西辽一段）。人物不存在或已故时跳过
+oe_start_1260_chagatai_regency_effect = {
+	title:e_chagatai.holder ?= {
+		if = {
+			limit = {
+				this = character:93066
+				exists = character:oe1260_mg_wuluhunai
+				character:oe1260_mg_wuluhunai = { is_alive = yes }
+			}
+			if = {
+				limit = {
+					character:oe1260_mg_wuluhunai = {
+						is_ruler = no
+						NOT = { is_courtier_of = character:93066 }
+					}
+				}
+				add_courtier = character:oe1260_mg_wuluhunai
+			}
+			# 原版给幼主补摄政的延迟事件（diarchy.0011）若先到，摄政已立，只须换人
+			if = {
+				limit = { has_active_diarchy = no }
+				try_start_diarchy = nomad_regency
+			}
+			if = {
+				limit = {
+					has_active_diarchy = yes
+					NOT = { diarch ?= character:oe1260_mg_wuluhunai }
+				}
+				set_diarch = character:oe1260_mg_wuluhunai
+			}
+			set_diarchy_swing = 60
+			remove_generated_diarch_consequences_effect = {
+				NEW_DIARCH = character:oe1260_mg_wuluhunai
+				LIEGE = character:93066
+			}
+		}
+	}
+}
+
+# 幼主之母后、受禅之君的上皇等摄政（不看作用域）。RULER、REGENT 为人物编号，SWING 为权力天平
+# 写法同 oe_story_on_actions.txt 的历代摄政。摄政须是本人的封臣或廷臣，否则引擎报错，故先查；人物不存在或已故时跳过
+# 幼主若已由原版延迟事件（diarchy.0011）立了别人，改换为史实人选；指定摄政时落选者与封臣的不满照原版开局一并去掉
+oe_start_1260_regent_effect = {
+	character:$RULER$ ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				OR = {
+					has_active_diarchy = yes
+					basic_eligible_for_diarchy_trigger = yes
+				}
+				character:$REGENT$ ?= {
+					is_alive = yes
+					OR = {
+						is_courtier_of = character:$RULER$
+						is_vassal_of = character:$RULER$
+					}
+				}
+			}
+			if = {
+				limit = { has_active_diarchy = no }
+				designate_diarch = character:$REGENT$
+				try_start_diarchy = regency
+			}
+			if = {
+				limit = {
+					has_active_diarchy = yes
+					NOT = { diarch ?= character:$REGENT$ }
+				}
+				set_diarch = character:$REGENT$
+			}
+			set_diarchy_swing = $SWING$
+			remove_generated_diarch_consequences_effect = {
+				NEW_DIARCH = character:$REGENT$
+				LIEGE = character:$RULER$
+			}
+		}
+	}
+}
+
+oe_start_1260_regencies_effect = {
+	# 起儿漫：忽都鲁秃儿罕，1257 年忽都不丁卒后由诸臣与旭烈兀推举主政，至 1282 年
+	oe_start_1260_regent_effect = { RULER = 93261 REGENT = oe1260_xx_qutlugh_terken SWING = 90 }
+	# 法儿思：秃儿罕可敦为幼子穆罕默德主政
+	oe_start_1260_regent_effect = { RULER = oe1260_xx_muhammad_adud REGENT = oe1260_xx_terken_fars SWING = 80 }
+	# 大越：太上皇陈煚 1258 年禅位，退居北宫，国事仍取决焉（大越史记全书本纪卷五）。圣宗已成年，日后可收回大权
+	oe_start_1260_regent_effect = { RULER = oe1260_xx_tran_thanh_tong REGENT = oe1260_xx_tran_thai_tong SWING = 90 }
+	# 日本：龟山天皇年幼，后嵯峨上皇以治天之君行院政。上皇须在天皇廷中
+	oe_start_1260_regent_effect = { RULER = oe1260_jp_tsunehito REGENT = oe1260_jp_kunihito SWING = 90 }
+	# 雅罗斯拉夫尔：公瓦西里卒后，寡妇克塞尼娅为幼女玛丽亚主政
+	oe_start_1260_regent_effect = { RULER = 125177 REGENT = oe1260_g2_ksenia SWING = 85 }
+}
+
+# 尼西亚：米海尔八世 1259.1.1 称帝，与约安尼斯四世共治；1261.12.25 弄瞎约安尼斯后才独揽
+# 共治写法同原版 1066 年君士坦丁十世一段；共治皇帝在幼主名下权力天平会自行趋向最高
+oe_start_1260_nicaea_co_emperor_effect = {
+	title:e_byzantium.holder ?= {
+		if = {
+			limit = {
+				this = character:125743
+				character:465527 ?= {
+					is_alive = yes
+					is_vassal_of = character:125743
+				}
+			}
+			if = {
+				limit = {
+					has_ep3_dlc_trigger = yes
+					has_realm_law = acclamation_succession_law
+				}
+				# 原版延迟事件若已先立普通摄政，先撤去（写法同原版 title_on_actions.txt 设天下首辅一段）
+				if = {
+					limit = { has_active_diarchy = yes }
+					end_diarchy = yes
+				}
+				try_start_diarchy = co_emperorship
+				set_diarch = character:465527
+				set_diarchy_swing = 90
+				remove_generated_diarch_consequences_effect = {
+					NEW_DIARCH = character:465527
+					LIEGE = character:125743
+				}
+			}
+			else = {
+				oe_start_1260_regent_effect = { RULER = 125743 REGENT = 465527 SWING = 90 }
+			}
+		}
+	}
+}
+
+# 宋：理宗诸子早夭，1253 年立荣王与芮之子为皇子（赐名禥，封忠王），1260.7.15 才册为皇太子
+# 不收养则天下按血缘传给公主或荣王。只能指定直系后代为储君，须先收养（写法同 zhuojun_zhao.txt 高宗 1160.4.2 一条）
+oe_start_1260_song_heir_effect = {
+	character:zhuojun_zhao_596 ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				has_title = title:h_china
+				character:zhuojun_zhao_604 ?= { is_alive = yes }
+				NOT = {
+					any_child = {
+						is_alive = yes
+						is_male = yes
+					}
+				}
+			}
+			adopt = character:zhuojun_zhao_604
+			set_designated_heir = character:zhuojun_zhao_604
+		}
+	}
+}
+
+# 漠北、金帐、察合台三汗：游牧权威四级，畜群与帐幕照原版分封诸汗国的数目给
+oe_start_1260_nomad_khans_effect = {
+	title:e_mongolia.holder ?= { grant_mongol_successor_nomadic_bonuses_effect = yes }
+	title:e_golden_horde.holder ?= { grant_mongol_successor_nomadic_bonuses_effect = yes }
+	title:e_chagatai.holder ?= { grant_mongol_successor_nomadic_bonuses_effect = yes }
+}
+
+# 直属封臣仍超出上限的，提到五级（人物作用域）。开局次日与汗位之争结算后各复核一次
+oe_start_1260_nomad_vassal_limit_effect = {
+	if = {
+		limit = {
+			government_has_flag = government_is_nomadic
+			OR = {
+				has_realm_law = nomadic_authority_3
+				has_realm_law = nomadic_authority_4
+			}
+			vassal_count > vassal_limit
+		}
+		if = {
+			limit = { has_realm_law = nomadic_authority_3 }
+			remove_realm_law = nomadic_authority_3
+		}
+		if = {
+			limit = { has_realm_law = nomadic_authority_4 }
+			remove_realm_law = nomadic_authority_4
+		}
+		add_realm_law_skip_effects = nomadic_authority_5
+	}
+}
+
+# 忽必烈治下天朝制、军镇制官员按爵级补足功勋
+# 逻辑与数值同 oe_dynasty_on_actions.txt 的 oe_merit_on_action；那一段只认天下与六个中华帝国头衔
+oe_start_1260_merit_effect = {
+	title:e_mongol_empire.holder ?= {
+		every_vassal_or_below = {
+			limit = {
+				OR = {
+					has_government = celestial_government
+					has_government = stratocratic_government
+				}
+				government_has_flag = government_has_merit
+				NOR = {
+					AND = {
+						has_council_position = councillor_court_chaplain
+						NOT = { has_title = title:e_minister_of_rites }
+					}
+					has_trait = devoted
+				}
+				is_faith_dominant_gender = yes
+			}
+			change_merit = {
+				value = assign_merit_based_on_tier_value
+				subtract = merit
+				min = 0
+			}
+		}
+	}
+}
+
+# 日本：镰仓幕府、执权与上皇
+# d_shogunate、k_sekke、d_incho 不在此授予；它们只由 MOD 的建幕府决议与退位事件启用，与这里的变量无关
+oe_start_1260_japan_setup_effect = {
+	title:e_japan.holder ?= {
+		if = {
+			limit = {
+				has_government = japan_feudal_government
+				NOT = { has_title = title:k_chrysanthemum_throne }
+			}
+			set_global_variable = {
+				name = shogunate_established
+				value = yes
+			}
+			title:e_japan = { set_variable = shogun_flag }
+			add_character_flag = shogun_flag
+			if = {
+				limit = {
+					exists = character:oe1260_jp_nagatoki
+					NOT = { this = character:oe1260_jp_nagatoki }
+					character:oe1260_jp_nagatoki = { is_alive = yes }
+				}
+				set_global_variable = {
+					name = oe_shikken_established
+					value = yes
+				}
+				designate_diarch = character:oe1260_jp_nagatoki
+				try_start_diarchy = regency
+				set_diarchy_swing = 90
+				remove_generated_diarch_consequences_effect = {
+					NEW_DIARCH = character:oe1260_jp_nagatoki
+					LIEGE = title:e_japan.holder
+				}
+				character:oe1260_jp_nagatoki = { add_character_flag = oe_shikken_flag }
+			}
+		}
+	}
+	# 後嵯峨上皇，与 1260.1.9 让位的後深草上皇
+	character:oe1260_jp_kunihito ?= { oe_start_1260_joko_effect = yes }
+	character:oe1260_jp_hisahito ?= { oe_start_1260_joko_effect = yes }
+}
+
+# 上皇标记与前天皇特质（人物作用域）
+oe_start_1260_joko_effect = {
+	if = {
+		limit = {
+			is_alive = yes
+			NOT = { has_title = title:k_chrysanthemum_throne }
+		}
+		add_character_flag = joko_flag
+		if = {
+			limit = { NOT = { has_trait = former_emperor } }
+			add_trait = former_emperor
+		}
+	}
+}
+
+# 执权称号标记：前摄政已不辅佐将军的去掉，将军现任摄政为北条氏的加上（不看作用域，scope:old_diarch 可无）
+# 将军去世时新旧两次摄政的钩子先后不定，所以按现状核对，不按钩子种类判断
+oe_start_1260_shikken_sync_effect = {
+	if = {
+		limit = {
+			scope:old_diarch ?= { has_character_flag = oe_shikken_flag }
+			NOT = {
+				title:e_japan.holder ?= { diarch ?= scope:old_diarch }
+			}
+		}
+		scope:old_diarch = { remove_character_flag = oe_shikken_flag }
+	}
+	title:e_japan.holder ?= {
+		if = {
+			limit = {
+				has_global_variable = shogunate_established
+				diarch ?= { house ?= house:house_taira_hojo }
+			}
+			diarch = { add_character_flag = oe_shikken_flag }
+		}
+	}
+}
+
+# 原版开局把公家庄园一律迁到 e_japan 持有者的首府，幕府在镰仓时须迁回山城
+oe_start_1260_japan_manor_effect = {
+	title:e_japan.holder ?= {
+		if = {
+			limit = {
+				has_global_variable = shogunate_established
+				NOT = { capital_county ?= title:c_yamashiro }
+			}
+			every_vassal_or_below = {
+				limit = { government_has_flag = government_is_japan_administrative }
+				domicile ?= { move_domicile = title:c_yamashiro.title_province }
+			}
+		}
+	}
+}
+
+# 高丽：元宗兼持帝国与龙孙御座，用摄政继承法（写法同 korean.txt 文宗 1066.9.15 一条）
+oe_start_1260_goryeo_setup_effect = {
+	character:gaeseong_wang_271 ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				has_title = title:e_goryeo
+				NOT = { has_realm_law = meritocratic_regency_succession_law }
+				can_have_meritocratic_regency_succession_law_trigger = yes
+			}
+			add_realm_law = meritocratic_regency_succession_law
+		}
+	}
+}
+
+# 年号。变量每年正月由 nianhao_pulse_on_action 加一，界面右下角与头衔历史窗口读取
+oe_start_1260_nianhao_song_effect = {
+	title:h_china.holder ?= {
+		if = {
+			limit = { this = character:zhuojun_zhao_596 }
+			set_variable = {
+				name = nianhao_title
+				value = flag:oe_nianhao_jingding
+			}
+			set_variable = {
+				name = nianhao_date
+				value = 1
+			}
+		}
+	}
+}
+
+oe_start_1260_nianhao_mongol_effect = {
+	title:e_mongol_empire.holder ?= {
+		if = {
+			limit = {
+				this = character:217266
+				NOT = { has_nianhao_trigger = yes }
+			}
+			set_variable = {
+				name = nianhao_title
+				value = flag:oe_nianhao_zhongtong
+			}
+			set_variable = {
+				name = nianhao_date
+				value = 1
+			}
+		}
+	}
+}
+
+# 游牧诸部首领（公国级开局只有二级权威，封臣上限 3）直属封臣超出上限的，提到三级（上限 15）
+oe_start_1260_nomad_lords_vassal_limit_effect = {
+	every_ruler = {
+		limit = {
+			government_has_flag = government_is_nomadic
+			OR = {
+				has_realm_law = nomadic_authority_1
+				has_realm_law = nomadic_authority_2
+			}
+			vassal_count > vassal_limit
+		}
+		if = {
+			limit = { has_realm_law = nomadic_authority_1 }
+			remove_realm_law = nomadic_authority_1
+		}
+		if = {
+			limit = { has_realm_law = nomadic_authority_2 }
+			remove_realm_law = nomadic_authority_2
+		}
+		add_realm_law_skip_effects = nomadic_authority_3
+	}
+}
+
+# 日本家族集团。原版只在 867、1066、1178 年开局生成，效果沿用原版 tgp_setup_historical_house_bloc_effect 所用的两个
+# 族长须在世、有领地或世族头衔，不合条件的家族由原版效果与集团定义自行略过
+oe_start_1260_japan_blocs_effect = {
+	if = {
+		limit = {
+			has_tgp_dlc_trigger = yes
+			title:e_japan.holder ?= { tgp_uses_house_blocs_trigger = yes }
+		}
+		# 幕府：北条得宗与评定众、引付众及姻亲
+		house:house_taira_hojo ?= {
+			tgp_create_historical_house_bloc_effect = { TYPE = strength }
+			tgp_join_historical_house_bloc_effect = { JOINER = dynasty:japanese_adachi.dynasty_founder.house } # 安达：得宗外戚，泰盛任评定众
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_oe_nagai } # 长井：时秀任引付众
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_kudo_nikaido } # 二阶堂：世任评定众
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_minamoto_shimotsuke } # 足利：赖氏为北条时氏外孙
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_minamoto_sasaki } # 佐佐木：泰清任六波罗评定众
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_taira_miura } # 三浦佐原流：盛时宝治合战时附时赖
+		}
+		# 近卫流：关白鹰司兼平为近卫兼经之弟
+		house:house_fujiwara_takatsukasa ?= {
+			tgp_create_historical_house_bloc_effect = { TYPE = ceremony }
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_fujiwara_konoe }
+		}
+		# 九条流：一条实经为道家所爱，1247 年连坐罢摄政
+		house:house_fujiwara_kujo ?= {
+			tgp_create_historical_house_bloc_effect = { TYPE = ceremony }
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_fujiwara_ichijo }
+			# 二条良实被父道家义绝，不入九条一派。双方都是 AI 时，原版要求两家在世成员各满五人才记家族关系，不足则此条自行略过
+			tgp_set_historical_house_relation_effect = {
+				OTHER_HOUSE = house:house_fujiwara_nijo
+				LEVEL = rivalry
+			}
+		}
+		# 后嵯峨院政：关东申次西园寺实氏与院评定众、院近臣
+		house:house_fujiwara_saionji ?= {
+			tgp_create_historical_house_bloc_effect = { TYPE = service }
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_fujiwara_toin } # 洞院：实雄为实氏异母弟
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_fujiwara_tokudaiji } # 德大寺：实基任院评定众
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_fujiwara_hamuro } # 叶室：定嗣任院评定众
+			tgp_join_historical_house_bloc_effect = { JOINER = house:house_fujiwara_shijo } # 四条：隆亲之姊为实氏之妻
+		}
+		# 开局入盟不计冷却，同原版
+		every_confederation = {
+			every_confederation_member_house = { remove_variable = recently_joined_bloc }
+		}
+	}
+}
