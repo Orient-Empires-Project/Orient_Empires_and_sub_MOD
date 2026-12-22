@@ -937,3 +937,182 @@ oe_toluid_strip_loser_effect = {
 		}
 	}
 }
+
+##########
+# 五家兀鲁思：国名、标记、法理
+##########
+
+# 国名（不看作用域）。大厅前后各设一次：east_game_start.txt 开局时会把独立蒙古君主的国名冻结成纯文本，须再盖一遍
+# 阿里不哥若成为蒙古文化领袖，游牧命名会把 e_mongolia 改回“蒙古”，故关掉
+oe_start_1260_ulus_names_effect = {
+	title:e_mongol_empire = { set_title_name = oe_1260_n_mongol_empire }
+	title:e_mongolia = {
+		set_can_use_nomadic_naming = no
+		set_title_name = oe_1260_n_mongolia
+	}
+	title:e_ilkhanate = { set_title_name = oe_1260_n_ilkhanate }
+	title:e_golden_horde = { set_title_name = oe_1260_n_golden_horde }
+	title:e_chagatai = { set_title_name = oe_1260_n_chagatai }
+	# 术赤诸子三家。游牧命名会压过自定义国名，故关掉
+	title:k_cuman = {
+		set_can_use_nomadic_naming = no
+		set_title_name = oe_1260_n_orda
+	}
+	title:k_oghuz_il = {
+		set_can_use_nomadic_naming = no
+		set_title_name = oe_1260_n_toqa_temur
+	}
+	title:k_qara_dala = {
+		set_can_use_nomadic_naming = no
+		set_title_name = oe_1260_n_shiban
+	}
+	# 弘吉剌、吉利吉思称“部”。游牧命名自带“部”字，不关会叠成“部部”
+	title:k_khitan = {
+		set_can_use_nomadic_naming = no
+		set_title_name = oe1260_N1_n_onggirat
+	}
+	title:k_khakassia = {
+		set_can_use_nomadic_naming = no
+		set_title_name = oe_1260_n_qirghiz
+	}
+}
+
+# 头衔变量（不看作用域）：称号与等级名都从这里来，随头衔易主
+oe_start_1260_ulus_variables_effect = {
+	title:e_mongol_empire = {
+		set_variable = oe_1260_khan_flag
+		set_variable = oe_1260_ulus_flag
+	}
+	title:e_mongolia = {
+		set_variable = oe_1260_khan_flag
+		set_variable = oe_1260_ulus_flag
+	}
+	title:e_ilkhanate = {
+		set_variable = oe_1260_khan_flag
+		set_variable = oe_1260_ulus_flag
+	}
+	title:e_golden_horde = {
+		set_variable = oe_1260_khan_flag
+		set_variable = oe_1260_ulus_flag
+	}
+	title:e_chagatai = {
+		set_variable = oe_1260_khan_flag
+		set_variable = oe_1260_ulus_flag
+	}
+	# 东道诸王三家：斡赤斤、合撒儿、合赤温
+	title:k_shiwei = { set_variable = oe_1260_ulus_flag }
+	title:d_SW_dashiweiguo = { set_variable = oe_1260_ulus_flag }
+	title:d_SW_heicheziguo = { set_variable = oe_1260_ulus_flag }
+	# 术赤诸子三家：斡儿答、脱哈帖木儿、昔班
+	title:k_cuman = { set_variable = oe_1260_ulus_flag }
+	title:k_oghuz_il = { set_variable = oe_1260_ulus_flag }
+	title:k_qara_dala = { set_variable = oe_1260_ulus_flag }
+	# 弘吉剌、吉利吉思、谦州
+	title:k_khitan = { set_variable = oe_1260_noyan_flag }
+	title:k_khakassia = { set_variable = oe_1260_noyan_flag }
+	title:k_tuva = { set_variable = oe_1260_noyan_flag }
+}
+
+# 按现持头衔与宗族核对本人的称号标记（人物作用域），写法同 oe_ceremonial_regent_flag_sync_effect
+oe_1260_flag_sync_effect = {
+	# 不看是否独立：汗称臣后仍是汗，否则会退回作者的“大可汗”（203）
+	if = {
+		limit = {
+			primary_title ?= { has_variable = oe_1260_khan_flag }
+		}
+		add_character_flag = oe_1260_khan_flag
+	}
+	else_if = {
+		limit = { has_character_flag = oe_1260_khan_flag }
+		remove_character_flag = oe_1260_khan_flag
+	}
+	# 伊利汗须以该头衔为主头衔，兼有的不算
+	if = {
+		limit = {
+			primary_title ?= title:e_ilkhanate
+			primary_title ?= { has_variable = oe_1260_khan_flag }
+		}
+		add_character_flag = oe_1260_ilkhan_flag
+	}
+	else_if = {
+		limit = { has_character_flag = oe_1260_ilkhan_flag }
+		remove_character_flag = oe_1260_ilkhan_flag
+	}
+	if = {
+		limit = {
+			oe_1260_prince_trigger = yes
+		}
+		add_character_flag = oe_1260_prince_flag
+	}
+	else_if = {
+		limit = { has_character_flag = oe_1260_prince_flag }
+		remove_character_flag = oe_1260_prince_flag
+	}
+	if = {
+		limit = {
+			is_independent_ruler = no
+			primary_title ?= { has_variable = oe_1260_noyan_flag }
+			NOT = { oe_1260_prince_trigger = yes }
+		}
+		add_character_flag = oe_1260_noyan_flag
+	}
+	else_if = {
+		limit = { has_character_flag = oe_1260_noyan_flag }
+		remove_character_flag = oe_1260_noyan_flag
+	}
+}
+
+# 连同名下公爵以上封臣一并核对（人物作用域为兀鲁思之主）
+oe_1260_flag_sync_realm_effect = {
+	oe_1260_flag_sync_effect = yes
+	every_vassal_or_below = {
+		limit = { highest_held_title_tier >= tier_duchy }
+		oe_1260_flag_sync_effect = yes
+	}
+}
+
+oe_1260_flag_sync_all_effect = {
+	title:e_mongol_empire.holder ?= { oe_1260_flag_sync_realm_effect = yes }
+	title:e_mongolia.holder ?= { oe_1260_flag_sync_realm_effect = yes }
+	title:e_ilkhanate.holder ?= { oe_1260_flag_sync_realm_effect = yes }
+	title:e_golden_horde.holder ?= { oe_1260_flag_sync_realm_effect = yes }
+	title:e_chagatai.holder ?= { oe_1260_flag_sync_realm_effect = yes }
+}
+
+# 法理：西方三家的头衔原本几乎没有法理领地，封臣的钱、兵、畜群只交一半，AI 也可能另建波斯等帝国而弃本号
+# 划归的都是 1260 年已实控过半的王国，用意同原版 00_mongol_invasion_effects.txt 给诸汗国划法理
+# 四子分地据《世界征服者史》：术赤自海押立、花剌子模之境至撒哈辛、不里阿耳；察合台自畏兀儿之边至撒麻耳干、不花剌
+# 旭烈兀所领为阿姆河以西。叙利亚、耶路撒冷 1260 年春方下，九月即失，不划
+oe_start_1260_ulus_de_jure_effect = {
+	# 旭烈兀
+	title:k_persia = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_khorasan = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_daylam = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_mesopotamia = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_jazira = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_makran = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_kabulistan = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_armenia = { set_de_jure_liege_title = title:e_ilkhanate }
+	title:k_georgia = { set_de_jure_liege_title = title:e_ilkhanate }
+	# 术赤
+	title:k_caspian_steppe = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_pontic_steppe = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_caucasus = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_volga_bulgaria = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_mordvinia = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_bashkiria = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_cuman = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_oghuz_il = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_qara_dala = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_saryarka = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_kipchak = { set_de_jure_liege_title = title:e_golden_horde }
+	title:k_sibir = { set_de_jure_liege_title = title:e_golden_horde }
+	# 察合台（k_zhetysu 本来就是）
+	title:k_transoxiana = { set_de_jure_liege_title = title:e_chagatai }
+	title:k_syr_darya = { set_de_jure_liege_title = title:e_chagatai }
+	title:k_khotan = { set_de_jure_liege_title = title:e_chagatai }
+	# 花剌子模、毡的、昔格纳黑属术赤分地，1260 年也在别儿哥名下，不随河中归察合台
+	title:d_khorezm = { set_de_jure_liege_title = title:k_oghuz_il }
+	title:d_uzboy = { set_de_jure_liege_title = title:k_oghuz_il }
+	title:d_syr_darya = { set_de_jure_liege_title = title:k_oghuz_il }
+}
