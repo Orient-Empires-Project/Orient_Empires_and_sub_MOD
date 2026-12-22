@@ -709,14 +709,22 @@ oe_toluid_declare_war_effect = {
 				years = 3
 			}
 		}
+		# 断粮道之议：开战一个半月至两个半月之后
+		title:e_mongol_empire.holder = {
+			trigger_event = {
+				id = oe_start_1260.0050
+				days = { 45 75 }
+			}
+		}
 	}
 }
 
 # 宗王表态（人物作用域）。$KHAN$ 所奉的大汗，$OTHER$ 另一位
 oe_toluid_acclaim_effect = {
+	save_temporary_scope_as = oe_toluid_acclaimer
 	$KHAN$ = {
 		add_opinion = {
-			target = root
+			target = scope:oe_toluid_acclaimer
 			modifier = oe_toluid_acclaimed_opinion
 		}
 	}
@@ -726,10 +734,11 @@ oe_toluid_acclaim_effect = {
 	}
 	$OTHER$ = {
 		add_opinion = {
-			target = root
+			target = scope:oe_toluid_acclaimer
 			modifier = oe_toluid_spurned_opinion
 		}
 	}
+	oe_toluid_allegiance_effect = { KHAN = $KHAN$ }
 }
 
 # 分出胜负（宣战理由作用域）：$WINNER$ 胜者，$LOSER$ 败者
@@ -756,7 +765,18 @@ oe_toluid_war_settlement_effect = {
 			}
 			custom_tooltip = oe_toluid_settle_authority_tt
 		}
+		if = {
+			limit = {
+				$LOSER$ = {
+					any_tributary = {
+						NOT = { has_subject_contract_group = oe_ulus_allegiance }
+					}
+				}
+			}
+			custom_tooltip = oe_toluid_settle_tributaries_tt
+		}
 	}
+	custom_tooltip = oe_toluid_settle_princes_tt
 	if = {
 		limit = {
 			has_global_variable = oe_ezhou_truce
@@ -768,6 +788,22 @@ oe_toluid_war_settlement_effect = {
 		custom_tooltip = oe_toluid_settle_ezhou_tt
 	}
 	hidden_effect = {
+		oe_toluid_blockade_end_effect = yes
+
+		# 记下胜者原来是哪一位，供诸王重新表态时权衡
+		if = {
+			limit = {
+				$WINNER$ = {
+					has_title = title:e_mongolia
+					NOT = { has_title = title:e_mongol_empire }
+				}
+			}
+			set_global_variable = {
+				name = oe_toluid_north_won
+				value = yes
+			}
+		}
+
 		# 先把漠北各王国的法理划归大蒙古国，写法同原版 story_cycle_mongol_invasion.txt。
 		# 原版 title_event.0030 会让持有 e_mongol_empire 的 AI 销毁其余帝国头衔，e_mongolia 随之消失，法理不能留在它名下
 		title:e_mongolia = {
@@ -804,6 +840,16 @@ oe_toluid_war_settlement_effect = {
 			}
 		}
 		else = {
+			# 封臣不能受朝贡：先记下败者的朝贡国，结算后改向胜者朝贡；奉其为大汗的宗王不随转，另行表态
+			$LOSER$ = {
+				every_tributary = {
+					limit = {
+						NOT = { has_subject_contract_group = oe_ulus_allegiance }
+					}
+					add_to_list = oe_toluid_tributaries
+				}
+				every_tributary = { end_tributary = yes }
+			}
 			# 帝国头衔尽归胜者；余下以最高一级为限，同级以上的封臣改隶胜者（写法同 tribal_subjugation_cb）
 			$LOSER$ = {
 				every_held_title = {
@@ -851,7 +897,36 @@ oe_toluid_war_settlement_effect = {
 
 		resolve_title_and_vassal_change = scope:oe_toluid_change
 
+		every_in_list = {
+			list = oe_toluid_tributaries
+			limit = {
+				is_alive = yes
+				is_landed = yes
+				is_independent_ruler = yes
+				is_tributary = no
+				NOT = { this = $WINNER$ }
+				OR = {
+					NOT = { is_at_war_with = $WINNER$ }
+					is_participant_in_war = root.war # 随败者参战的，此战将结，不算敌对
+				}
+				$WINNER$ = { is_independent_ruler = yes }
+			}
+			oe_toluid_inherit_tributary_effect = { SUZERAIN = $WINNER$ }
+		}
+
 		remove_global_variable = oe_toluid_dispute
+
+		# 诸王重新表态：察合台一月之后，西方两家驿程二百余日
+		$WINNER$ = {
+			trigger_event = {
+				id = oe_start_1260.0060
+				days = 30
+			}
+			trigger_event = {
+				id = oe_start_1260.0061
+				days = 200
+			}
+		}
 
 		# 大蒙古国易主：鄂州罢兵未满期的，由新主接续
 		if = {
@@ -1115,4 +1190,242 @@ oe_start_1260_ulus_de_jure_effect = {
 	title:d_khorezm = { set_de_jure_liege_title = title:k_oghuz_il }
 	title:d_uzboy = { set_de_jure_liege_title = title:k_oghuz_il }
 	title:d_syr_darya = { set_de_jure_liege_title = title:k_oghuz_il }
+}
+
+##########
+# 名分：奉为大汗
+##########
+
+# 奉 $KHAN$ 为大汗（人物作用域为宗王）：契约组 oe_ulus_allegiance，不缴钱粮，不改地图国名；同时停战五年，期内不能断绝
+# 封臣与交战中的不立
+oe_toluid_allegiance_effect = {
+	if = {
+		limit = {
+			is_independent_ruler = yes
+			NOT = { is_at_war_with = $KHAN$ }
+			$KHAN$ = {
+				is_alive = yes
+				is_landed = yes
+				is_independent_ruler = yes
+			}
+		}
+		if = {
+			limit = {
+				is_tributary = yes
+				NOT = { is_tributary_of = $KHAN$ }
+			}
+			end_tributary = yes
+		}
+		if = {
+			limit = { NOT = { is_tributary_of = $KHAN$ } }
+			start_tributary = {
+				contract_group = oe_ulus_allegiance
+				suzerain = $KHAN$
+			}
+		}
+		custom_tooltip = oe_toluid_allegiance_tt
+		add_truce_both_ways = {
+			character = $KHAN$
+			years = 5
+			override = yes
+			name = OE_TRUCE_ALLEGIANCE
+		}
+		custom_tooltip = oe_toluid_allegiance_truce_tt
+	}
+}
+
+# 不再奉 $KHAN$ 为大汗（人物作用域为宗王）。五年停战未满的一并取消，以便对方兴兵问罪
+oe_toluid_renounce_effect = {
+	if = {
+		limit = {
+			is_tributary_of = $KHAN$
+			has_subject_contract_group = oe_ulus_allegiance
+		}
+		end_tributary = yes
+		if = {
+			limit = { has_truce = $KHAN$ }
+			$KHAN$ = { save_scope_as = oe_toluid_former_khan }
+			custom_tooltip = oe_toluid_truce_void_tt
+			hidden_effect = { cancel_truce_both_ways = $KHAN$ }
+		}
+	}
+}
+
+##########
+# 断粮与阿鲁忽
+##########
+
+# 和林得粮，饥荒缓解（人物作用域为阿里不哥）
+oe_toluid_famine_relief_effect = {
+	if = {
+		limit = { has_character_modifier = oe_toluid_famine_modifier }
+		remove_character_modifier = oe_toluid_famine_modifier
+	}
+	add_character_modifier = {
+		modifier = oe_toluid_west_grain_modifier
+		years = 2
+	}
+}
+
+# 战事结束，道路复通（不看作用域）
+oe_toluid_blockade_end_effect = {
+	if = {
+		limit = { has_global_variable = oe_toluid_blockade }
+		remove_global_variable = oe_toluid_blockade
+	}
+	title:e_mongolia.holder ?= {
+		if = {
+			limit = { has_character_modifier = oe_toluid_famine_modifier }
+			remove_character_modifier = oe_toluid_famine_modifier
+		}
+		if = {
+			limit = { has_character_modifier = oe_toluid_west_grain_modifier }
+			remove_character_modifier = oe_toluid_west_grain_modifier
+		}
+	}
+}
+
+# 阿鲁忽入主察合台兀鲁思（人物作用域为原主）。移交写法同 oe_toluid_strip_loser_effect
+# 史载阿鲁忽既至，兀鲁忽乃往诉于阿里不哥，故原主母子归和林
+oe_toluid_alghu_takeover_effect = {
+	custom_tooltip = oe_toluid_alghu_takeover_tt
+	hidden_effect = {
+		save_scope_as = oe_chagatai_ruler
+		# 先了结原主的战事，写法同原版 07_dlc_ep3_scripted_effects.txt：主战的议和，随人参战的退出
+		every_character_war = {
+			limit = {
+				OR = {
+					primary_attacker = scope:oe_chagatai_ruler
+					primary_defender = scope:oe_chagatai_ruler
+				}
+				is_white_peace_possible = yes
+			}
+			end_war = white_peace
+		}
+		every_character_war = {
+			limit = {
+				NOR = {
+					primary_attacker = scope:oe_chagatai_ruler
+					primary_defender = scope:oe_chagatai_ruler
+				}
+			}
+			remove_participant = scope:oe_chagatai_ruler
+		}
+		create_title_and_vassal_change = {
+			type = granted
+			save_scope_as = oe_alghu_change
+			add_claim_on_loss = yes
+		}
+		every_held_title = {
+			limit = {
+				tier >= tier_county
+				is_landless_type_title = no
+			}
+			change_title_holder_include_vassals = {
+				holder = scope:oe_alghu
+				change = scope:oe_alghu_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_alghu_change
+		# 营帐与世族头衔不随领地移交，留着便仍是统治者，不能收为廷臣
+		every_held_title = {
+			limit = {
+				OR = {
+					is_nomad_title = yes
+					is_noble_family_title = yes
+				}
+			}
+			scope:oe_chagatai_ruler = { destroy_title = prev }
+		}
+		if = {
+			limit = {
+				is_alive = yes
+				is_ruler = no
+				NOT = { is_courtier_of = scope:oe_toluid_north }
+			}
+			scope:oe_toluid_north = { add_courtier = scope:oe_chagatai_ruler }
+		}
+		if = {
+			limit = {
+				this = character:93066
+				exists = character:oe1260_mg_wuluhunai
+				character:oe1260_mg_wuluhunai = {
+					is_alive = yes
+					is_ruler = no
+					NOT = { is_courtier_of = scope:oe_toluid_north }
+				}
+			}
+			scope:oe_toluid_north = { add_courtier = character:oe1260_mg_wuluhunai }
+		}
+		scope:oe_alghu = {
+			if = {
+				limit = {
+					NOT = { government_has_flag = government_is_nomadic }
+				}
+				change_government = nomad_government
+			}
+			if = {
+				limit = {
+					has_title = title:c_iliq
+					NOT = { capital_county = title:c_iliq }
+				}
+				set_realm_capital = title:c_iliq
+			}
+			grant_mongol_successor_nomadic_bonuses_effect = yes
+			oe_1260_flag_sync_realm_effect = yes
+			oe_toluid_acclaim_effect = {
+				KHAN = scope:oe_toluid_north
+				OTHER = scope:oe_toluid_south
+			}
+			trigger_event = {
+				id = oe_start_1260.0054
+				days = { 450 600 }
+			}
+		}
+		scope:oe_toluid_north = {
+			oe_toluid_famine_relief_effect = yes
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_toluid_alghu_installed_msg
+				desc = oe_toluid_alghu_installed_msg_desc
+				left_icon = scope:oe_alghu
+			}
+		}
+	}
+}
+
+# 败者的朝贡国改向胜者朝贡（人物作用域为朝贡国之主）。契约组按双方政体取，同原版 00_setup_tests_effect.txt 的要求
+oe_toluid_inherit_tributary_effect = {
+	if = {
+		limit = {
+			OR = {
+				government_has_flag = government_is_nomadic
+				government_has_flag = government_is_herder
+			}
+			$SUZERAIN$ = { government_has_flag = government_is_nomadic }
+		}
+		start_tributary = {
+			contract_group = tributary_nomadic
+			suzerain = $SUZERAIN$
+		}
+	}
+	else_if = {
+		limit = {
+			OR = {
+				government_has_flag = government_is_nomadic
+				government_has_flag = government_is_herder
+			}
+			$SUZERAIN$ = { government_has_flag = government_is_steppe_admin }
+		}
+		start_tributary = {
+			contract_group = tributary_steppe
+			suzerain = $SUZERAIN$
+		}
+	}
+	else = {
+		start_tributary = {
+			contract_group = tributary_settled
+			suzerain = $SUZERAIN$
+		}
+	}
 }
