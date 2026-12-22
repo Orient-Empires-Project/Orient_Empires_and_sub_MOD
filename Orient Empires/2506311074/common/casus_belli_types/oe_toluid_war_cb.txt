@@ -1,0 +1,172 @@
+﻿# [OE] 汗位之争：忽必烈与阿里不哥争夺大汗之位，只由 1260 年开局的事件与决议发起，不能主动宣战。
+# 不能宣战的写法仿 oe_recover_lost_lands_cb；目标是对方全境，写法与战争分数仿原版 tribal_subjugation_cb。
+# 不指定目标头衔：e_mongol_empire 没有法理领地，不能作战争目标，而两汗都可能是攻方。
+# 胜负对称：败者失去汗位，降为封臣；白和则各守其地，停战五年，汗位之争仍未了结。
+oe_toluid_war_cb = {
+	icon = invasion
+	group = event
+	ai = no
+
+	allowed_for_character = {
+	}
+	allowed_against_character = {
+		scope:attacker.top_liege != scope:defender.top_liege
+	}
+	valid_to_start = {
+		always = no
+	}
+
+	target_titles = none
+	allow_hostages = no
+
+	should_invalidate = {
+		OR = {
+			scope:attacker = {
+				OR = {
+					is_independent_ruler = no
+					NOR = {
+						has_title = title:e_mongol_empire
+						has_title = title:e_mongolia
+					}
+				}
+			}
+			scope:defender = {
+				OR = {
+					is_independent_ruler = no
+					NOR = {
+						has_title = title:e_mongol_empire
+						has_title = title:e_mongolia
+					}
+				}
+			}
+		}
+	}
+
+	on_invalidated_desc = oe_toluid_war_invalidated_message
+
+	on_invalidated = {
+	}
+
+	on_declaration = {
+		on_declared_war = yes
+	}
+
+	on_victory_desc = {
+		desc = oe_toluid_war_victory_desc
+	}
+
+	on_victory = {
+		on_victory_aggressive_war_effect = yes
+
+		#EP2 accolade glory gain for winning against higher ranked enemy
+		scope:attacker = { accolade_attacker_war_end_glory_gain_high_effect = yes }
+
+		oe_toluid_war_settlement_effect = {
+			WINNER = scope:attacker
+			LOSER = scope:defender
+		}
+
+		# 双方盟友按参战贡献得威望
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:attacker
+			FAME_BASE = major_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+	}
+
+	on_white_peace_desc = {
+		desc = oe_toluid_war_white_peace_desc
+	}
+
+	on_white_peace = {
+		on_white_peace_effect = yes
+
+		scope:attacker = { accolade_attacker_war_end_glory_gain_low_effect = yes }
+		scope:defender = { accolade_defender_war_end_glory_gain_med_effect = yes }
+
+		# 上面的 on_white_peace_effect 已给攻方对守方的单向停战（本 MOD 覆盖后不看 special_truce，挡不住），
+		# 但期限会因特长、局势阶段缩短，也不约束守方，所以另加双向五年
+		scope:attacker = {
+			add_truce_both_ways = {
+				character = scope:defender
+				days = 1825
+				war = root.war
+				result = white_peace
+			}
+		}
+
+		# 停战期满再议时换用议和之后的文案，见 oe_start_1260.0010
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_toluid_peace_made
+				value = yes
+			}
+			if = {
+				limit = { has_global_variable = oe_toluid_asked }
+				remove_global_variable = oe_toluid_asked
+			}
+		}
+
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:attacker # Not important as the scales are identical
+			FAME_BASE = medium_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+	}
+
+	on_defeat_desc = {
+		desc = oe_toluid_war_defeat_desc
+	}
+
+	on_defeat = {
+		on_defeat_aggressive_war_effect = yes
+
+		scope:defender = { accolade_defender_war_end_glory_gain_high_effect = yes }
+
+		oe_toluid_war_settlement_effect = {
+			WINNER = scope:defender
+			LOSER = scope:attacker
+		}
+
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:defender
+			FAME_BASE = major_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+	}
+
+	transfer_behavior = invalidate
+
+	on_primary_attacker_death = inherit
+	on_primary_defender_death = inherit
+	check_attacker_inheritance_validity = no
+	check_defender_inheritance_validity = no
+
+	attacker_allies_inherit = yes
+	defender_allies_inherit = yes
+
+	war_name = "OE_TOLUID_WAR_NAME"
+	war_name_base = "OE_TOLUID_WAR_NAME_BASE"
+	cb_name = "OE_TOLUID_WAR_CB_NAME"
+
+	# 胜负对称，两边的分数也对等：战斗分上限相同，都不随时日涨分
+	# 不写则守方战斗分上限为攻方两倍，且满一年后每日涨分，僵持即算攻方败
+	attacker_score_from_occupation_scale = 150
+	defender_score_from_occupation_scale = 150
+	attacker_score_from_battles_scale = 150
+	defender_score_from_battles_scale = 150
+	max_attacker_score_from_battles = 100
+	max_defender_score_from_battles = 100
+	max_defender_score_from_occupation = 150
+	max_attacker_score_from_occupation = 150
+	ticking_war_score_targets_entire_realm = yes
+	attacker_ticking_warscore = 0
+	defender_ticking_warscore = 0
+	attacker_wargoal_percentage = 0.8
+}

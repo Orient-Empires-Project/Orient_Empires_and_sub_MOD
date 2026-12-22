@@ -1,4 +1,4 @@
-﻿# [OE] 1260.6.1 开局专用效果。由 oe_start_1260_on_actions.txt 与 oe_start_1260_events.txt 调用
+﻿# [OE] 1260.6.1 开局专用效果。由 oe_start_1260_on_actions.txt、oe_start_1260_events.txt、oe_toluid_war_cb.txt 调用
 
 # 全局变量：大蒙古国早已建立，与其兴起有关的脚本不再触发
 # 有意不设 mongol_empire_has_spawned（设了邻国会接连归附大汗），
@@ -639,6 +639,301 @@ oe_start_1260_japan_blocs_effect = {
 		# 开局入盟不计冷却，同原版
 		every_confederation = {
 			every_confederation_member_house = { remove_variable = recently_joined_bloc }
+		}
+	}
+}
+
+##########
+# 汗位之争
+##########
+
+# 存下两位大汗，供事件文案与效果引用
+oe_toluid_save_khans_effect = {
+	title:e_mongol_empire.holder = { save_scope_as = oe_toluid_south }
+	title:e_mongolia.holder = { save_scope_as = oe_toluid_north }
+}
+
+# 两汗暂不交战（不看作用域）。$DAYS$ 天数，只在消息传到之前用
+oe_toluid_hold_truce_effect = {
+	if = {
+		limit = {
+			oe_toluid_two_khans_trigger = yes
+			oe_toluid_no_war_or_truce_trigger = yes
+		}
+		title:e_mongol_empire.holder = {
+			add_truce_both_ways = {
+				character = title:e_mongolia.holder
+				days = $DAYS$
+				name = OE_TRUCE_TOLUID
+			}
+		}
+	}
+}
+
+# 本人向另一位大汗开战（人物作用域）。事件与决议共用，出征的修正都在这里给，两条途径所得相同
+oe_toluid_declare_war_effect = {
+	if = {
+		limit = {
+			oe_toluid_contender_trigger = yes
+			oe_toluid_no_war_or_truce_trigger = yes
+		}
+		if = {
+			limit = { has_title = title:e_mongol_empire }
+			title:e_mongolia.holder = { save_scope_as = oe_toluid_rival }
+		}
+		else = {
+			title:e_mongol_empire.holder = { save_scope_as = oe_toluid_rival }
+		}
+		if = {
+			limit = { is_allied_to = scope:oe_toluid_rival }
+			break_alliance = scope:oe_toluid_rival
+		}
+		start_war = {
+			cb = oe_toluid_war_cb
+			target = scope:oe_toluid_rival
+		}
+		if = {
+			limit = { has_title = title:e_mongol_empire }
+			add_character_modifier = {
+				modifier = oe_toluid_campaign_modifier
+				years = 3
+			}
+		}
+		else = {
+			if = {
+				limit = { has_character_modifier = oe_toluid_muster_modifier }
+				remove_character_modifier = oe_toluid_muster_modifier
+			}
+			add_character_modifier = {
+				modifier = oe_toluid_southward_modifier
+				years = 3
+			}
+		}
+	}
+}
+
+# 宗王表态（人物作用域）。$KHAN$ 所奉的大汗，$OTHER$ 另一位
+oe_toluid_acclaim_effect = {
+	$KHAN$ = {
+		add_opinion = {
+			target = root
+			modifier = oe_toluid_acclaimed_opinion
+		}
+	}
+	add_opinion = {
+		target = $KHAN$
+		modifier = oe_toluid_acclaimed_opinion
+	}
+	$OTHER$ = {
+		add_opinion = {
+			target = root
+			modifier = oe_toluid_spurned_opinion
+		}
+	}
+}
+
+# 分出胜负（宣战理由作用域）：$WINNER$ 胜者，$LOSER$ 败者
+oe_toluid_war_settlement_effect = {
+	$LOSER$ = { save_scope_as = oe_toluid_loser }
+	$WINNER$ = { save_scope_as = oe_toluid_winner }
+	custom_tooltip = oe_toluid_settle_title_tt
+	custom_tooltip = oe_toluid_settle_de_jure_tt
+	if = {
+		limit = {
+			$LOSER$ = { highest_held_title_tier > tier_empire }
+		}
+		custom_tooltip = oe_toluid_settle_hegemon_tt
+	}
+	else = {
+		custom_tooltip = oe_toluid_settle_vassal_tt
+		custom_tooltip = oe_toluid_settle_vassals_tt
+		if = {
+			limit = {
+				$WINNER$ = {
+					government_has_flag = government_is_nomadic
+					NOT = { has_realm_law = nomadic_authority_5 }
+				}
+			}
+			custom_tooltip = oe_toluid_settle_authority_tt
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_ezhou_truce
+			$WINNER$ = {
+				NOT = { has_title = title:e_mongol_empire }
+				NOT = { has_title = title:h_china }
+			}
+		}
+		custom_tooltip = oe_toluid_settle_ezhou_tt
+	}
+	hidden_effect = {
+		# 先把漠北各王国的法理划归大蒙古国，写法同原版 story_cycle_mongol_invasion.txt。
+		# 原版 title_event.0030 会让持有 e_mongol_empire 的 AI 销毁其余帝国头衔，e_mongolia 随之消失，法理不能留在它名下
+		title:e_mongolia = {
+			every_in_de_jure_hierarchy = {
+				limit = { tier = tier_kingdom }
+				set_de_jure_liege_title = title:e_mongol_empire
+			}
+		}
+
+		create_title_and_vassal_change = {
+			type = swear_fealty
+			save_scope_as = oe_toluid_change
+			add_claim_on_loss = no
+		}
+
+		if = {
+			# 败者另有霸权级头衔（如已得天下）：只失所争汗位，不降为封臣
+			limit = {
+				$LOSER$ = { highest_held_title_tier > tier_empire }
+			}
+			$LOSER$ = {
+				every_held_title = {
+					limit = {
+						OR = {
+							this = title:e_mongol_empire
+							this = title:e_mongolia
+						}
+					}
+					change_title_holder = {
+						holder = $WINNER$
+						change = scope:oe_toluid_change
+					}
+				}
+			}
+		}
+		else = {
+			# 帝国头衔尽归胜者；余下以最高一级为限，同级以上的封臣改隶胜者（写法同 tribal_subjugation_cb）
+			$LOSER$ = {
+				every_held_title = {
+					limit = { is_landless_type_title = no }
+					if = {
+						limit = { tier = tier_empire }
+						change_title_holder = {
+							holder = $WINNER$
+							change = scope:oe_toluid_change
+						}
+					}
+					else_if = {
+						limit = {
+							OR = {
+								NOT = { exists = scope:oe_toluid_secondary }
+								tier > scope:oe_toluid_secondary.tier
+							}
+						}
+						save_temporary_scope_as = oe_toluid_secondary
+					}
+				}
+			}
+			$LOSER$ = {
+				if = {
+					limit = { exists = scope:oe_toluid_secondary }
+					every_vassal = {
+						limit = {
+							primary_title.tier >= scope:oe_toluid_secondary.tier
+							NOT = { primary_title.tier = tier_barony }
+						}
+						change_liege = {
+							liege = $WINNER$
+							change = scope:oe_toluid_change
+						}
+					}
+				}
+			}
+			$LOSER$ = {
+				change_liege = {
+					liege = $WINNER$
+					change = scope:oe_toluid_change
+				}
+			}
+		}
+
+		resolve_title_and_vassal_change = scope:oe_toluid_change
+
+		remove_global_variable = oe_toluid_dispute
+
+		# 大蒙古国易主：鄂州罢兵未满期的，由新主接续
+		if = {
+			limit = { has_global_variable = oe_ezhou_truce }
+			oe_start_1260_ezhou_truce_renew_effect = yes
+			$WINNER$ = {
+				trigger_event = {
+					id = oe_start_1260.0008
+					days = 1
+				}
+			}
+		}
+
+		$WINNER$ = {
+			# 新附封臣可能超出游牧权威的封臣上限，次日复核
+			trigger_event = {
+				id = oe_start_1260.0007
+				days = 1
+			}
+			trigger_event = {
+				id = oe_start_1260.0040
+				days = 3
+			}
+		}
+	}
+
+	$WINNER$ = {
+		add_prestige_experience = major_prestige_value
+		add_legitimacy = major_legitimacy_gain
+	}
+	$LOSER$ = {
+		add_prestige = major_prestige_loss
+	}
+}
+
+# 夺败者之地（人物作用域为胜者），败者成为胜者宫廷中的廷臣
+oe_toluid_strip_loser_effect = {
+	custom_tooltip = oe_toluid_strip_loser_tt
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_toluid_strip_change
+			add_claim_on_loss = yes
+		}
+		scope:oe_toluid_loser = {
+			every_held_title = {
+				limit = {
+					tier >= tier_county
+					is_landless_type_title = no
+				}
+				change_title_holder_include_vassals = {
+					holder = root
+					change = scope:oe_toluid_strip_change
+				}
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_toluid_strip_change
+		# 营帐与世族头衔不随领地移交，留着便仍是统治者，不能收为廷臣
+		scope:oe_toluid_loser = {
+			every_held_title = {
+				limit = {
+					OR = {
+						is_nomad_title = yes
+						is_noble_family_title = yes
+					}
+				}
+				scope:oe_toluid_loser = { destroy_title = prev }
+			}
+		}
+		if = {
+			limit = {
+				scope:oe_toluid_loser = {
+					is_alive = yes
+					is_ruler = no
+					NOT = { is_courtier_of = root }
+				}
+			}
+			add_courtier = scope:oe_toluid_loser
+		}
+		trigger_event = {
+			id = oe_start_1260.0007
+			days = 1
 		}
 	}
 }
