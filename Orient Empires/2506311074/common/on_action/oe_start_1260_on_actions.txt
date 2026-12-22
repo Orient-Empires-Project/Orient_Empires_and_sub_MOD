@@ -14,6 +14,10 @@ oe_start_1260_on_game_start = {
 	trigger = { game_start_date = 1260.6.1 }
 	effect = {
 		oe_start_1260_global_variables_effect = yes
+		oe_start_1260_ulus_variables_effect = yes
+		oe_start_1260_ulus_names_effect = yes
+		oe_start_1260_ulus_de_jure_effect = yes
+		oe_1260_flag_sync_all_effect = yes
 		oe_start_1260_tributary_setup_effect = yes
 		oe_start_1260_chagatai_regency_effect = yes
 		oe_start_1260_regencies_effect = yes
@@ -27,6 +31,8 @@ oe_start_1260_on_game_start = {
 oe_start_1260_after_lobby = {
 	trigger = { game_start_date = 1260.6.1 }
 	effect = {
+		oe_start_1260_ulus_names_effect = yes
+		oe_1260_flag_sync_all_effect = yes
 		oe_start_1260_linan_capital_effect = yes
 		oe_start_1260_ledger_fix_effect = yes
 		oe_start_1260_ezhou_truce_effect = yes
@@ -75,9 +81,131 @@ oe_start_1260_after_lobby = {
 	}
 }
 
+# 称号标记随头衔走：头衔得失、等级升降时各核对一次
+on_rank_up = {
+	on_actions = { oe_start_1260_flag_sync }
+}
+
+on_rank_down = {
+	on_actions = { oe_start_1260_flag_sync }
+}
+
+on_title_lost = {
+	on_actions = { oe_start_1260_flag_sync }
+}
+
+# 隶属变动时也核对：宗王、那颜看的是有无领主与最高领主的宗族
+on_vassal_change = {
+	on_actions = {
+		oe_start_1260_flag_sync
+		oe_start_1260_ulus_vassalized
+	}
+}
+
+# 原版 on_vassal_change 会在独立君主称臣时重置主头衔的国名，次日补回
+oe_start_1260_ulus_vassalized = {
+	trigger = {
+		game_start_date = 1260.6.1
+		scope:old_liege ?= root
+		is_independent_ruler = no
+		primary_title ?= {
+			OR = {
+				has_variable = oe_1260_ulus_flag # 五家帝国头衔也都带这个变量
+				has_variable = oe_1260_noyan_flag
+			}
+		}
+	}
+	effect = {
+		trigger_event = {
+			on_action = oe_start_1260_ulus_name_restore
+			days = 1
+		}
+	}
+}
+
+oe_start_1260_ulus_name_restore = {
+	trigger = {
+		is_alive = yes
+		primary_title ?= { has_custom_title_name = no }
+	}
+	effect = {
+		if = {
+			limit = { primary_title = title:e_ilkhanate }
+			title:e_ilkhanate = { set_title_name = oe_1260_n_ilkhanate }
+		}
+		else_if = {
+			limit = { primary_title = title:e_golden_horde }
+			title:e_golden_horde = { set_title_name = oe_1260_n_golden_horde }
+		}
+		else_if = {
+			limit = { primary_title = title:e_chagatai }
+			title:e_chagatai = { set_title_name = oe_1260_n_chagatai }
+		}
+		else_if = {
+			limit = { primary_title = title:e_mongolia }
+			title:e_mongolia = { set_title_name = oe_1260_n_mongolia }
+		}
+		else_if = {
+			limit = { primary_title = title:e_mongol_empire }
+			title:e_mongol_empire = { set_title_name = oe_1260_n_mongol_empire }
+		}
+		else_if = {
+			limit = { primary_title = title:k_cuman }
+			title:k_cuman = { set_title_name = oe_1260_n_orda }
+		}
+		else_if = {
+			limit = { primary_title = title:k_oghuz_il }
+			title:k_oghuz_il = { set_title_name = oe_1260_n_toqa_temur }
+		}
+		else_if = {
+			limit = { primary_title = title:k_qara_dala }
+			title:k_qara_dala = { set_title_name = oe_1260_n_shiban }
+		}
+		else_if = {
+			limit = { primary_title = title:k_khitan }
+			title:k_khitan = { set_title_name = oe1260_N1_n_onggirat }
+		}
+		else_if = {
+			limit = { primary_title = title:k_khakassia }
+			title:k_khakassia = { set_title_name = oe_1260_n_qirghiz }
+		}
+		else_if = {
+			limit = { primary_title = title:k_shiwei }
+			title:k_shiwei = { set_title_name = oe1260_N1_n_otchigin }
+		}
+		else_if = {
+			limit = { primary_title = title:d_SW_dashiweiguo }
+			title:d_SW_dashiweiguo = { set_title_name = oe1260_N1_n_qasar }
+		}
+		else_if = {
+			limit = { primary_title = title:d_SW_heicheziguo }
+			title:d_SW_heicheziguo = { set_title_name = oe1260_N1_n_qachiun }
+		}
+	}
+}
+
+oe_start_1260_flag_sync = {
+	trigger = {
+		game_start_date = 1260.6.1
+		is_alive = yes
+		OR = {
+			highest_held_title_tier >= tier_duchy
+			has_character_flag = oe_1260_khan_flag
+			has_character_flag = oe_1260_prince_flag
+			has_character_flag = oe_1260_noyan_flag
+		}
+	}
+	effect = {
+		oe_1260_flag_sync_effect = yes
+	}
+}
+
 # 停战记在人与人之间；期限内任一方由同族继位（含在世传位），新君与对方按剩余时日续约
 on_title_gain = {
-	on_actions = { oe_start_1260_ezhou_truce_on_succession }
+	on_actions = {
+		oe_start_1260_ezhou_truce_on_succession
+		oe_start_1260_flag_sync
+	}
 }
 
 oe_start_1260_ezhou_truce_on_succession = {
