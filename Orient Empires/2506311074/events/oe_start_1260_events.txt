@@ -1,8 +1,10 @@
 ﻿namespace = oe_start_1260
 
 # [OE] 1260.6.1 开局
-# 0001 至 0006 为无作用域的调度事件，由 oe_start_1260_on_actions.txt 按日发出；0007、0008 为汗位或皇位易主次日的隐藏复核
+# 0001 至 0006、0009 为无作用域的调度事件，由 oe_start_1260_on_actions.txt 按日发出；0007、0008 为汗位或皇位易主次日的隐藏复核
 # 0010 忽必烈收到阿里不哥称汗的消息；0020 阿里不哥收到开平来诏；0030 宗王表态；0040 败者归降
+# 0050 断漠北粮道；0051 和林大饥；0052 阿鲁忽来主察合台；0054 阿鲁忽倒戈
+# 0060、0061 汗位既定后的调度；0070 诸王重新表态
 
 ##################################################
 # 调度
@@ -81,6 +83,15 @@ oe_start_1260.0005 = {
 				NOT = { oe_toluid_two_khans_trigger = yes }
 			}
 			remove_global_variable = oe_toluid_dispute
+			oe_toluid_blockade_end_effect = yes
+			trigger_event = {
+				id = oe_start_1260.0060
+				days = 30
+			}
+			trigger_event = {
+				id = oe_start_1260.0061
+				days = 200
+			}
 		}
 		else_if = {
 			limit = { oe_toluid_no_war_or_truce_trigger = yes }
@@ -131,8 +142,29 @@ oe_start_1260.0005 = {
 	}
 }
 
-# 知会诸宗王
+# 知会察合台
 oe_start_1260.0006 = {
+	hidden = yes
+	scope = none
+
+	trigger = {
+		has_global_variable = oe_toluid_dispute
+		oe_toluid_two_khans_trigger = yes
+	}
+
+	immediate = {
+		oe_toluid_save_khans_effect = yes
+		title:e_chagatai.holder ?= {
+			if = {
+				limit = { oe_toluid_prince_trigger = yes }
+				trigger_event = oe_start_1260.0030
+			}
+		}
+	}
+}
+
+# 知会旭烈兀、别儿哥：术赤封地驿程二百余日，旭烈兀比照办理，使者年底方到。其时胜负已分的，由 0061 另问
+oe_start_1260.0009 = {
 	hidden = yes
 	scope = none
 
@@ -155,16 +187,50 @@ oe_start_1260.0006 = {
 				trigger_event = oe_start_1260.0030
 			}
 		}
+	}
+}
+
+# 汗位既定，察合台重新表态
+oe_start_1260.0060 = {
+	hidden = yes
+	scope = none
+
+	trigger = {
+		oe_toluid_settled_trigger = yes
+	}
+
+	immediate = {
+		title:e_mongol_empire.holder = { save_scope_as = oe_toluid_khan }
 		title:e_chagatai.holder ?= {
 			if = {
-				limit = { oe_toluid_prince_trigger = yes }
-				trigger_event = oe_start_1260.0030
+				limit = { oe_toluid_elector_trigger = yes }
+				trigger_event = oe_start_1260.0070
 			}
 		}
-		character:217305 ?= {
+	}
+}
+
+# 汗位既定，旭烈兀、别儿哥两家重新表态
+oe_start_1260.0061 = {
+	hidden = yes
+	scope = none
+
+	trigger = {
+		oe_toluid_settled_trigger = yes
+	}
+
+	immediate = {
+		title:e_mongol_empire.holder = { save_scope_as = oe_toluid_khan }
+		title:e_ilkhanate.holder ?= {
 			if = {
-				limit = { oe_toluid_prince_trigger = yes }
-				trigger_event = oe_start_1260.0030
+				limit = { oe_toluid_elector_trigger = yes }
+				trigger_event = oe_start_1260.0070
+			}
+		}
+		title:e_golden_horde.holder ?= {
+			if = {
+				limit = { oe_toluid_elector_trigger = yes }
+				trigger_event = oe_start_1260.0070
 			}
 		}
 	}
@@ -368,10 +434,6 @@ oe_start_1260.0030 = {
 				trigger = { has_title = title:e_chagatai }
 				desc = oe_start_1260.0030.desc_chagatai
 			}
-			triggered_desc = {
-				trigger = { this = character:217305 }
-				desc = oe_start_1260.0030.desc_kaidu
-			}
 		}
 		desc = oe_start_1260.0030.desc_end
 	}
@@ -401,6 +463,16 @@ oe_start_1260.0030 = {
 			KHAN = scope:oe_toluid_south
 			OTHER = scope:oe_toluid_north
 		}
+		hidden_effect = {
+			scope:oe_toluid_south = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_recognized_msg
+					desc = oe_toluid_recognized_msg_desc
+					left_icon = root
+				}
+			}
+		}
 		ai_chance = {
 			base = 10
 			modifier = {
@@ -428,6 +500,16 @@ oe_start_1260.0030 = {
 		}
 		add_prestige = medium_prestige_loss
 		custom_tooltip = oe_toluid_alliance_south_tt
+		hidden_effect = {
+			scope:oe_toluid_south = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_recognized_msg
+					desc = oe_toluid_recognized_msg_desc
+					left_icon = root
+				}
+			}
+		}
 		ai_chance = {
 			base = 0
 			modifier = {
@@ -444,12 +526,18 @@ oe_start_1260.0030 = {
 			KHAN = scope:oe_toluid_north
 			OTHER = scope:oe_toluid_south
 		}
+		hidden_effect = {
+			scope:oe_toluid_north = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_recognized_msg
+					desc = oe_toluid_recognized_msg_desc
+					left_icon = root
+				}
+			}
+		}
 		ai_chance = {
 			base = 10
-			modifier = {
-				add = 60
-				this = character:217305
-			}
 			modifier = {
 				add = 50
 				has_title = title:e_golden_horde
@@ -479,6 +567,16 @@ oe_start_1260.0030 = {
 		}
 		add_prestige = medium_prestige_loss
 		custom_tooltip = oe_toluid_alliance_north_tt
+		hidden_effect = {
+			scope:oe_toluid_north = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_recognized_msg
+					desc = oe_toluid_recognized_msg_desc
+					left_icon = root
+				}
+			}
+		}
 		ai_chance = {
 			base = 0
 			modifier = {
@@ -561,6 +659,523 @@ oe_start_1260.0040 = {
 		add_tyranny = medium_tyranny_gain
 		ai_chance = {
 			base = 0
+		}
+	}
+}
+
+##################################################
+# 忽必烈：断漠北粮道
+##################################################
+
+oe_start_1260.0050 = {
+	type = character_event
+	title = oe_start_1260.0050.t
+	desc = oe_start_1260.0050.desc
+	theme = war
+	override_background = { reference = mpo_camp_steppe }
+
+	left_portrait = {
+		character = root
+		animation = personality_rational
+	}
+	right_portrait = {
+		character = scope:oe_toluid_north
+		animation = war_defender
+	}
+
+	trigger = {
+		NOT = { has_global_variable = oe_toluid_blockade }
+		has_title = title:e_mongol_empire
+		oe_toluid_contender_trigger = yes
+		is_at_war_with = title:e_mongolia.holder
+	}
+
+	immediate = {
+		oe_toluid_save_khans_effect = yes
+	}
+
+	# 封闭道路
+	option = {
+		name = oe_start_1260.0050.a
+		remove_short_term_gold = minor_gold_value
+		scope:oe_toluid_north = {
+			add_character_modifier = {
+				modifier = oe_toluid_famine_modifier
+				years = 3
+			}
+		}
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_toluid_blockade
+				value = yes
+			}
+			scope:oe_toluid_north = {
+				trigger_event = {
+					id = oe_start_1260.0051
+					days = { 20 40 }
+				}
+			}
+		}
+		custom_tooltip = oe_toluid_blockade_history_tt
+		ai_chance = {
+			base = 100
+		}
+	}
+
+	# 商旅如常
+	option = {
+		name = oe_start_1260.0050.b
+		add_legitimacy = minor_legitimacy_gain
+		scope:oe_toluid_north = {
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_roads_open_opinion
+			}
+		}
+		ai_chance = {
+			base = 0
+		}
+	}
+}
+
+##################################################
+# 阿里不哥：和林大饥
+##################################################
+
+oe_start_1260.0051 = {
+	type = character_event
+	title = oe_start_1260.0051.t
+	desc = {
+		desc = oe_start_1260.0051.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_alghu
+					oe_toluid_alghu_available_trigger = yes
+				}
+				desc = oe_start_1260.0051.desc_alghu
+			}
+			desc = oe_start_1260.0051.desc_alone
+		}
+	}
+	theme = realm
+	override_background = { reference = mpo_tent_interior_mongol }
+
+	left_portrait = {
+		character = root
+		animation = stress
+	}
+	right_portrait = {
+		character = scope:oe_alghu
+		trigger = { exists = scope:oe_alghu }
+		animation = personality_bold
+	}
+
+	trigger = {
+		has_global_variable = oe_toluid_blockade
+		has_title = title:e_mongolia
+		oe_toluid_contender_trigger = yes
+	}
+
+	immediate = {
+		oe_toluid_save_khans_effect = yes
+		if = {
+			limit = { oe_toluid_alghu_available_trigger = yes }
+			character:93068 = { save_scope_as = oe_alghu }
+			title:e_chagatai.holder = { save_scope_as = oe_chagatai_ruler }
+		}
+	}
+
+	# 遣阿鲁忽往主察合台兀鲁思
+	option = {
+		name = oe_start_1260.0051.a
+		trigger = {
+			exists = scope:oe_alghu
+			oe_toluid_alghu_available_trigger = yes
+		}
+		custom_tooltip = oe_toluid_send_alghu_tt
+		hidden_effect = {
+			scope:oe_chagatai_ruler = {
+				trigger_event = {
+					id = oe_start_1260.0052
+					days = { 20 40 }
+				}
+			}
+		}
+		ai_chance = {
+			base = 100
+		}
+	}
+
+	# 括诸部牛羊
+	option = {
+		name = oe_start_1260.0051.b
+		domicile ?= { change_herd = medium_herd_gain }
+		if = {
+			limit = { has_character_modifier = oe_toluid_famine_modifier }
+			remove_character_modifier = oe_toluid_famine_modifier
+		}
+		add_character_modifier = {
+			modifier = oe_toluid_famine_modifier
+			years = 1
+		}
+		every_vassal = {
+			limit = { highest_held_title_tier >= tier_county }
+			custom = all_vassals
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_levied_opinion
+			}
+		}
+		ai_chance = {
+			base = 20
+		}
+	}
+
+	# 节食固守
+	option = {
+		name = oe_start_1260.0051.c
+		add_prestige = minor_prestige_gain
+		ai_chance = {
+			base = 5
+		}
+	}
+}
+
+##################################################
+# 察合台兀鲁思之主：阿鲁忽来
+##################################################
+
+oe_start_1260.0052 = {
+	type = character_event
+	title = oe_start_1260.0052.t
+	desc = oe_start_1260.0052.desc
+	theme = realm
+	override_background = { reference = mpo_nomadic_throneroom }
+
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_alghu
+		animation = personality_bold
+	}
+	lower_right_portrait = scope:oe_toluid_north
+
+	trigger = {
+		has_global_variable = oe_toluid_dispute
+		has_title = title:e_chagatai
+		oe_toluid_two_khans_trigger = yes
+		oe_toluid_alghu_available_trigger = yes
+	}
+
+	immediate = {
+		oe_toluid_save_khans_effect = yes
+		character:93068 = { save_scope_as = oe_alghu }
+	}
+
+	# 奉诏让位（玩家不设此项，以免失去全部领地）
+	option = {
+		name = oe_start_1260.0052.a
+		trigger = { is_ai = yes }
+		oe_toluid_alghu_takeover_effect = yes
+		ai_chance = {
+			base = 90
+			modifier = {
+				add = -70
+				is_tributary_of = scope:oe_toluid_south
+			}
+		}
+	}
+
+	# 与其粮畜，不让其位
+	option = {
+		name = oe_start_1260.0052.b
+		pay_short_term_gold = {
+			target = scope:oe_toluid_north
+			gold = medium_gold_value
+		}
+		domicile ?= { change_herd = medium_herd_loss }
+		scope:oe_toluid_north = {
+			oe_toluid_famine_relief_effect = yes
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_sent_grain_opinion
+			}
+		}
+		hidden_effect = {
+			scope:oe_toluid_north = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_alghu_grain_msg
+					desc = oe_toluid_alghu_grain_msg_desc
+					left_icon = root
+				}
+			}
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+
+	# 不奉其诏
+	option = {
+		name = oe_start_1260.0052.c
+		oe_toluid_renounce_effect = { KHAN = scope:oe_toluid_north }
+		scope:oe_toluid_north = {
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_spurned_opinion
+			}
+		}
+		hidden_effect = {
+			scope:oe_toluid_north = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_alghu_refused_msg
+					desc = oe_toluid_alghu_refused_msg_desc
+					left_icon = root
+				}
+			}
+		}
+		ai_chance = {
+			base = 5
+			modifier = {
+				add = 60
+				is_tributary_of = scope:oe_toluid_south
+			}
+		}
+	}
+}
+
+##################################################
+# 阿鲁忽：留其财物，杀其使者
+##################################################
+
+oe_start_1260.0054 = {
+	type = character_event
+	title = oe_start_1260.0054.t
+	desc = oe_start_1260.0054.desc
+	theme = intrigue
+	override_background = { reference = mpo_tent_interior_mongol }
+
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:oe_toluid_north
+		animation = anger
+	}
+	lower_right_portrait = scope:oe_toluid_south
+
+	trigger = {
+		has_global_variable = oe_toluid_dispute
+		has_title = title:e_chagatai
+		is_independent_ruler = yes
+		oe_toluid_two_khans_trigger = yes
+	}
+
+	immediate = {
+		oe_toluid_save_khans_effect = yes
+	}
+
+	# 归款于忽必烈
+	option = {
+		name = oe_start_1260.0054.a
+		add_gold = medium_gold_value
+		domicile ?= { change_herd = medium_herd_gain }
+		oe_toluid_renounce_effect = { KHAN = scope:oe_toluid_north }
+		oe_toluid_acclaim_effect = {
+			KHAN = scope:oe_toluid_south
+			OTHER = scope:oe_toluid_north
+		}
+		scope:oe_toluid_north = {
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_betrayed_opinion
+			}
+		}
+		scope:oe_toluid_north = {
+			if = {
+				limit = { has_character_modifier = oe_toluid_west_grain_modifier }
+				remove_character_modifier = oe_toluid_west_grain_modifier
+			}
+			if = {
+				limit = {
+					has_global_variable = oe_toluid_blockade
+					NOT = { has_character_modifier = oe_toluid_famine_modifier }
+				}
+				add_character_modifier = {
+					modifier = oe_toluid_famine_modifier
+					years = 2
+				}
+			}
+		}
+		hidden_effect = {
+			# 名分已断而停战犹在的（如曾被释去），也一并作废；史载阿里不哥旋即西征阿力麻里
+			if = {
+				limit = { has_truce = scope:oe_toluid_north }
+				cancel_truce_both_ways = scope:oe_toluid_north
+			}
+			scope:oe_toluid_north = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_alghu_defect_msg
+					desc = oe_toluid_alghu_defect_msg_desc
+					left_icon = root
+				}
+			}
+			scope:oe_toluid_south = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_alghu_submit_msg
+					desc = oe_toluid_alghu_submit_msg_desc
+					left_icon = root
+				}
+			}
+		}
+		ai_chance = {
+			base = 90
+		}
+	}
+
+	# 输送如约
+	option = {
+		name = oe_start_1260.0054.b
+		pay_short_term_gold = {
+			target = scope:oe_toluid_north
+			gold = medium_gold_value
+		}
+		scope:oe_toluid_north = { oe_toluid_famine_relief_effect = yes }
+		ai_chance = {
+			base = 10
+		}
+	}
+}
+
+##################################################
+# 诸王：汗位既定，重新表态
+##################################################
+
+oe_start_1260.0070 = {
+	type = character_event
+	title = oe_start_1260.0070.t
+	desc = {
+		desc = oe_start_1260.0070.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = { has_title = title:e_ilkhanate }
+				desc = oe_start_1260.0070.desc_ilkhan
+			}
+			triggered_desc = {
+				trigger = { has_title = title:e_golden_horde }
+				desc = oe_start_1260.0070.desc_golden_horde
+			}
+			desc = oe_start_1260.0070.desc_chagatai
+		}
+		desc = oe_start_1260.0070.desc_end
+	}
+	theme = diplomacy
+	override_background = { reference = mpo_tent_interior_mongol }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_toluid_khan
+		animation = personality_rational
+	}
+
+	trigger = {
+		oe_toluid_settled_trigger = yes
+		oe_toluid_elector_trigger = yes
+		scope:oe_toluid_khan = {
+			is_alive = yes
+			has_title = title:e_mongol_empire
+		}
+	}
+
+	# 奉其为大汗
+	option = {
+		name = oe_start_1260.0070.a
+		scope:oe_toluid_khan = {
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_acclaimed_opinion
+			}
+			add_legitimacy = minor_legitimacy_gain
+		}
+		oe_toluid_allegiance_effect = { KHAN = scope:oe_toluid_khan }
+		hidden_effect = {
+			scope:oe_toluid_khan = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_recognized_msg
+					desc = oe_toluid_recognized_msg_desc
+					left_icon = root
+				}
+			}
+		}
+		ai_chance = {
+			base = 20
+			# 已奉其为大汗的，多半照旧
+			modifier = {
+				add = 60
+				is_tributary_of = scope:oe_toluid_khan
+			}
+			# 忽必烈胜：旭烈兀、阿鲁忽先已附忽必烈。别儿哥据《史集》曾允赴大会，终未成行，近人多以为其始终未承认忽必烈，故多半不奉
+			modifier = {
+				add = 60
+				has_title = title:e_ilkhanate
+				NOT = { has_global_variable = oe_toluid_north_won }
+			}
+			modifier = {
+				add = 20
+				has_title = title:e_chagatai
+			}
+			# 阿里不哥胜：两家先前多倾向漠北
+			modifier = {
+				add = 50
+				has_global_variable = oe_toluid_north_won
+				OR = {
+					has_title = title:e_golden_horde
+					has_title = title:e_chagatai
+				}
+			}
+		}
+	}
+
+	# 各守其土
+	option = {
+		name = oe_start_1260.0070.b
+		oe_toluid_renounce_effect = { KHAN = scope:oe_toluid_khan }
+		scope:oe_toluid_khan = {
+			add_opinion = {
+				target = root
+				modifier = oe_toluid_spurned_opinion
+			}
+		}
+		custom_tooltip = oe_toluid_separate_tt
+		hidden_effect = {
+			scope:oe_toluid_khan = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_toluid_unrecognized_msg
+					desc = oe_toluid_unrecognized_msg_desc
+					left_icon = root
+				}
+			}
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 40
+				has_title = title:e_golden_horde
+				NOT = { has_global_variable = oe_toluid_north_won }
+			}
 		}
 	}
 }
