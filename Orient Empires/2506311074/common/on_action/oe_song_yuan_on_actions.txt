@@ -1,0 +1,151 @@
+﻿# [OE] 南宋故事（1260 开局）的挂点。只追加子项，不覆盖原版；全部以开局日期或 oe_sy_ 变量守门，不影响其他剧本
+# 本文件排在 oe_start_1260_on_actions.txt 之前，同一挂点上先于它执行，故开局一段推迟一日，等 1260 开局自己的设定（停战、储君、都城）做完
+
+on_game_start_after_lobby = {
+	on_actions = { oe_sy_after_lobby }
+}
+
+oe_sy_after_lobby = {
+	trigger = {
+		game_start_date = 1260.6.1
+		oe_sy_rulers_trigger = yes
+	}
+	effect = {
+		trigger_event = {
+			id = oe_sy_core.0001
+			days = 1
+		}
+	}
+}
+
+# 天下、大蒙古国易主：停战记在人与人之间，新君即位当日即续；封臣次日才归到新君名下，届时再补
+# root 为新的持有者。战争进行中的，两君停战不补（见 oe_sy_truce_rulers_effect）
+on_title_gain = {
+	on_actions = {
+		oe_sy_on_title_gain
+		oe_sy_coexist_on_title_gain
+		oe_sy_yuan_realm_on_title_gain
+	}
+}
+
+oe_sy_on_title_gain = {
+	trigger = {
+		has_global_variable = oe_sy_active
+		OR = {
+			scope:title = title:h_china
+			scope:title = title:e_mongol_empire
+		}
+	}
+	effect = {
+		if = {
+			limit = { oe_sy_rulers_trigger = yes }
+			oe_sy_truce_rulers_effect = yes
+			# 新君只承袭先帝四分之一的正统，当日即托底，不等月结
+			oe_sy_mandate_floor_effect = yes
+			oe_sy_refresh_panels_effect = yes
+			trigger_event = {
+				id = oe_sy_core.0002
+				days = 1
+			}
+			# 皋亭山、江防复振两事，先帝未及裁决的即行撤去，由当月月结另问新君（见 oe_sy_conquest_monthly_effect）
+			if = {
+				limit = { scope:title = title:h_china }
+				oe_sy_clear_global_effect = { NAME = oe_sy_gaoting_open }
+				oe_sy_clear_global_effect = { NAME = oe_sy_holds_open }
+			}
+		}
+		else = {
+			# 天下易姓之类：留出七日，待战争结算等先行了结；届时故事仍在而双方已不全，即行收场
+			trigger_event = {
+				id = oe_sy_core.0003
+				days = 7
+			}
+		}
+	}
+}
+
+# 南北并立期间宋帝嗣位：正统只承袭四分之一，当日托底，不等正月
+oe_sy_coexist_on_title_gain = {
+	trigger = {
+		has_global_variable = oe_sy_coexist
+		scope:title = title:h_china
+		dynasty ?= dynasty:zhuojun_zhao_dyn
+	}
+	effect = {
+		oe_sy_mandate_floor_effect = yes
+	}
+}
+
+# 1260 开局：天下与大蒙古国同归一位孛儿只斤氏，不论由哪场战争得来，或由嗣君继承
+# 记 oe_sy_yuan_realm，AI 因此不会把大蒙古国头衔授予他人（见 oe_government_types.txt）
+# 国名：作者的国号规则与原版会改掉“大元”“大蒙古国”，AI 的次日补回；玩家可能自定国号，不动
+oe_sy_yuan_realm_on_title_gain = {
+	trigger = {
+		game_start_date = 1260.6.1
+		OR = {
+			scope:title = title:h_china
+			scope:title = title:e_mongol_empire
+		}
+		has_title = title:h_china
+		has_title = title:e_mongol_empire
+		dynasty ?= dynasty:11100
+	}
+	effect = {
+		set_global_variable = {
+			name = oe_sy_yuan_realm
+			value = yes
+		}
+		if = {
+			limit = { is_ai = yes }
+			trigger_event = {
+				id = oe_sy_war.0005
+				days = 1
+			}
+		}
+	}
+}
+
+# 占领州郡：root 为占领者，scope:county、scope:war 由引擎给出
+on_county_occupied = {
+	on_actions = { oe_sy_on_county_occupied }
+}
+
+oe_sy_on_county_occupied = {
+	trigger = {
+		has_global_variable = oe_sy_active
+	}
+	effect = {
+		oe_sy_on_county_occupied_effect = yes
+	}
+}
+
+# 会战结束：root 为得胜一方。胜负两面都从这里判，不另挂 on_combat_end_loser
+on_combat_end_winner = {
+	on_actions = { oe_sy_on_combat_end_winner }
+}
+
+oe_sy_on_combat_end_winner = {
+	trigger = {
+		oe_sy_battle_in_jinghu_trigger = yes
+	}
+	effect = {
+		oe_sy_battle_effect = yes
+	}
+}
+
+# 每年正月：兜底核对，以及收场后南北并立是否已成过去
+yearly_global_pulse = {
+	on_actions = { oe_sy_yearly_pulse }
+}
+
+oe_sy_yearly_pulse = {
+	trigger = {
+		OR = {
+			has_global_variable = oe_sy_active
+			has_global_variable = oe_sy_coexist
+		}
+	}
+	effect = {
+		oe_sy_yearly_effect = yes
+	}
+}
