@@ -1,0 +1,1339 @@
+﻿namespace = oe_sy_siege
+
+# [OE] 南宋故事：襄樊之围。各事由 oe_song_yuan_siege_effects.txt 的每月结算发出
+# 0010 攻宋方略（元主）；0020 白河口蜡书（京湖帅或天子）；0030 京湖易帅（首相或天子）；0040 援襄结果（天子、首相、京湖帅里的玩家）
+# 0041 二张援襄；0043 龙尾洲；0050 樊城破，襄阳守将抉择；0060 解围；0061 师老罢兵（宋帝）；0062 围师北还（元主）；0070 漠北来犯
+# 史实依据见 .claude/notes/song_line/research/R5 二之一；各选项的走向，★ 为史实
+
+# 解围一事仍可裁决：围困未再收紧，或两君已不交战（宋胜次日发来的）。搁置过久而围城复合的，不再生效
+scripted_trigger oe_sy_siege_liftable_trigger = {
+	has_global_variable = oe_sy_active
+	oe_sy_stage_trigger = { STAGE = 2 }
+	OR = {
+		global_var:oe_sy_encircle <= 20
+		NOT = { oe_sy_at_war_trigger = yes }
+	}
+}
+
+##################################################
+# 元主：攻宋方略
+##################################################
+
+# 元史卷6：至元四年十一月，刘整入朝，奏先攻襄阳，撤其扞蔽，廷议多沮之。郭侃平宋之策见元史卷149
+oe_sy_siege.0010 = {
+	type = character_event
+	title = oe_sy_siege.0010.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { has_global_variable = oe_sy_ev_baihe_razed }
+				desc = oe_sy_siege.0010.desc_razed
+			}
+			triggered_desc = {
+				trigger = { has_global_variable = oe_sy_ev_besieged }
+				desc = oe_sy_siege.0010.desc_second
+			}
+			triggered_desc = {
+				trigger = {
+					has_global_variable = oe_sy_defer_count
+					global_var:oe_sy_defer_count >= 1
+				}
+				desc = oe_sy_siege.0010.desc_again
+			}
+			desc = oe_sy_siege.0010.desc
+		}
+		first_valid = {
+			triggered_desc = {
+				trigger = { scope:oe_sy_adviser ?= character:oe1260_liu_zheng }
+				desc = oe_sy_siege.0010.desc_liu_zheng
+			}
+			triggered_desc = {
+				trigger = { scope:oe_sy_adviser ?= character:oe1260_guo_kan }
+				desc = oe_sy_siege.0010.desc_guo_kan
+			}
+			desc = oe_sy_siege.0010.desc_generals
+		}
+		triggered_desc = {
+			trigger = {
+				has_global_variable = oe_toluid_dispute
+				oe_toluid_two_khans_trigger = yes
+			}
+			desc = oe_sy_siege.0010.desc_two_khans
+		}
+	}
+	theme = war
+	override_background = { reference = mpo_nomadic_throneroom }
+
+	left_portrait = {
+		character = root
+		animation = throne_room_ruler
+	}
+	right_portrait = {
+		character = scope:oe_sy_adviser
+		trigger = { exists = scope:oe_sy_adviser }
+		animation = throne_room_messenger_1
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 1 }
+		oe_sy_is_yuan_ruler_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		if = {
+			limit = {
+				has_global_variable = oe_sy_liu_zheng_defected
+				character:oe1260_liu_zheng ?= {
+					is_alive = yes
+					is_imprisoned = no
+					oe_sy_yuan_side_trigger = yes
+					NOT = { this = root }
+				}
+			}
+			character:oe1260_liu_zheng = { save_scope_as = oe_sy_adviser }
+		}
+		else_if = {
+			limit = {
+				character:oe1260_guo_kan ?= {
+					is_alive = yes
+					is_imprisoned = no
+					oe_sy_yuan_side_trigger = yes
+					NOT = { this = root }
+				}
+			}
+			character:oe1260_guo_kan = { save_scope_as = oe_sy_adviser }
+		}
+	}
+
+	# ★ 先取襄阳
+	option = {
+		name = oe_sy_siege.0010.a
+		# 初次定策，须先筑堡、点兵，九月而后大举（史实 1267 年十一月献策，次年九月围襄阳）；再议时诸事已备，两月可发
+		if = {
+			limit = { has_global_variable = oe_sy_ev_baihe }
+			custom_tooltip = oe_sy_plan_siege_soon_tt
+		}
+		else = {
+			custom_tooltip = oe_sy_plan_siege_tt
+		}
+		custom_tooltip = oe_sy_plan_siege_stakes_tt
+		hidden_effect = {
+			if = {
+				limit = {
+					has_global_variable = oe_sy_active
+					oe_sy_stage_trigger = { STAGE = 1 }
+					# 前一份方略已在施行的，不另起算
+					NOT = { has_global_variable = oe_sy_plan_months }
+				}
+				set_global_variable = {
+					name = oe_sy_plan_asked
+					value = yes
+					days = 365
+				}
+				if = {
+					limit = { has_global_variable = oe_sy_ev_baihe }
+					set_global_variable = {
+						name = oe_sy_plan_months
+						value = 2
+					}
+				}
+				else = {
+					set_global_variable = {
+						name = oe_sy_plan_months
+						value = 9
+					}
+				}
+				# 宋方先得边报。一局只有一次
+				if = {
+					limit = {
+						NOT = { has_global_variable = oe_sy_ev_baihe }
+					}
+					set_global_variable = {
+						name = oe_sy_ev_baihe
+						value = yes
+					}
+					oe_sy_ask_front_effect = { EVENT = oe_sy_siege.0020 }
+				}
+			}
+		}
+		ai_chance = {
+			base = 80
+			# 漠北一系为主，或仍守草原旧制的，不以南伐为急
+			modifier = {
+				add = -65
+				OR = {
+					has_global_variable = oe_toluid_north_won
+					government_has_flag = government_is_nomadic
+				}
+			}
+			# 新君初立，先定内事：一二五九年蒙哥既殁，北军即撤围北返
+			modifier = {
+				add = -35
+				NOT = { this = character:217266 }
+				NOR = {
+					has_global_variable = oe_toluid_north_won
+					government_has_flag = government_is_nomadic
+				}
+			}
+		}
+	}
+
+	# 暂缓三年
+	option = {
+		name = oe_sy_siege.0010.b
+		trigger = {
+			NAND = {
+				has_global_variable = oe_sy_defer_count
+				global_var:oe_sy_defer_count >= 1
+			}
+		}
+		custom_tooltip = oe_sy_plan_defer_tt
+		add_character_modifier = {
+			modifier = oe_sy_rested_troops_modifier
+			years = 3
+		}
+		hidden_effect = { oe_sy_plan_defer_effect = yes }
+		ai_chance = {
+			base = 14
+			modifier = {
+				add = 65
+				OR = {
+					has_global_variable = oe_toluid_north_won
+					government_has_flag = government_is_nomadic
+				}
+			}
+			modifier = {
+				add = 35
+				NOT = { this = character:217266 }
+				NOR = {
+					has_global_variable = oe_toluid_north_won
+					government_has_flag = government_is_nomadic
+				}
+			}
+		}
+	}
+
+	# 再缓即作罢论
+	option = {
+		name = oe_sy_siege.0010.c
+		trigger = {
+			has_global_variable = oe_sy_defer_count
+			global_var:oe_sy_defer_count >= 1
+		}
+		custom_tooltip = oe_sy_plan_abandon_tt
+		custom_tooltip = oe_sy_coexist_terms_tt
+		add_character_modifier = {
+			modifier = oe_sy_rested_troops_modifier
+			years = 3
+		}
+		hidden_effect = {
+			if = {
+				limit = {
+					has_global_variable = oe_sy_active
+					oe_sy_stage_trigger = { STAGE = 1 }
+				}
+				oe_sy_plan_defer_effect = yes
+				oe_sy_finish_effect = { RESULT = north }
+				oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+			}
+		}
+		ai_chance = {
+			base = 15
+			modifier = {
+				add = 70
+				OR = {
+					has_global_variable = oe_toluid_north_won
+					government_has_flag = government_is_nomadic
+				}
+			}
+		}
+	}
+}
+
+##################################################
+# 宋方：白河口蜡书
+##################################################
+
+# 宋史卷46：咸淳四年正月己丑，吕文德奏，吕文焕、唐永坚蜡书报白河口、万山、鹿门山北帅兴筑城堡，檄知郢州翟贵、两淮都统张世杰申严备御
+# 即刻出兵拔堡、请朝廷遣将专办，均为推演
+oe_sy_siege.0020 = {
+	type = character_event
+	title = oe_sy_siege.0020.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_sy_defender
+					NOT = { scope:oe_sy_defender = root }
+				}
+				desc = oe_sy_siege.0020.desc
+			}
+			desc = oe_sy_siege.0020.desc_scouts
+		}
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_sy_commander
+					NOT = { scope:oe_sy_commander = root }
+				}
+				desc = oe_sy_siege.0020.desc_court
+			}
+			desc = oe_sy_siege.0020.desc_front
+		}
+		desc = oe_sy_siege.0020.desc_end
+	}
+	theme = war
+	override_background = { reference = tgp_study_asia }
+
+	left_portrait = {
+		character = root
+		animation = page_flipping
+	}
+	right_portrait = {
+		character = scope:oe_sy_defender
+		trigger = {
+			exists = scope:oe_sy_defender
+			NOT = { scope:oe_sy_defender = root }
+		}
+		animation = war_defender
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_song_side_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		if = {
+			limit = { exists = scope:oe_sy_commander }
+			scope:oe_sy_commander = { save_scope_as = oe_sy_sortie_general }
+		}
+		else = {
+			save_scope_as = oe_sy_sortie_general
+		}
+	}
+
+	# ★ 行文戒备
+	option = {
+		name = oe_sy_siege.0020.a
+		custom_tooltip = oe_sy_baihe_watch_tt
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 即刻出兵拔堡
+	option = {
+		name = oe_sy_siege.0020.b
+		remove_treasury_or_gold = minor_treasury_or_gold_value
+		random_list = {
+			15 = {
+				modifier = {
+					add = {
+						value = scope:oe_sy_sortie_general.martial
+						subtract = 10
+					}
+				}
+				desc = oe_sy_baihe_won
+				custom_tooltip = oe_sy_baihe_won_tt
+				add_prestige = medium_prestige_gain
+				hidden_effect = {
+					oe_sy_baihe_razed_effect = yes
+					oe_sy_siege_message_effect = {
+						KEY = oe_sy_baihe_won_msg
+						ICON = scope:oe_sy_sortie_general
+					}
+				}
+			}
+			45 = {
+				desc = oe_sy_baihe_lost
+				custom_tooltip = oe_sy_baihe_lost_tt
+				add_prestige = medium_prestige_loss
+				hidden_effect = {
+					oe_sy_plan_shift_effect = { VALUE = 15 }
+					oe_sy_siege_message_effect = {
+						KEY = oe_sy_baihe_lost_msg
+						ICON = scope:oe_sy_sortie_general
+					}
+				}
+			}
+		}
+		ai_chance = {
+			base = 12
+		}
+	}
+
+	# 请朝廷遣将专办
+	option = {
+		name = oe_sy_siege.0020.c
+		oe_sy_song_pays_effect = { GOLD = medium_treasury_or_gold_value }
+		custom_tooltip = oe_sy_baihe_reinforced_tt
+		oe_sy_change_dominance_effect = { VALUE = 5 }
+		hidden_effect = {
+			oe_sy_plan_shift_effect = { VALUE = -5 }
+		}
+		ai_chance = {
+			base = 13
+		}
+	}
+}
+
+##################################################
+# 宋廷：京湖易帅
+##################################################
+
+# 宋史卷46：咸淳五年十二月吕文德卒；六年正月以李庭芝为京湖安抚制置使，高达知鄂州。范文虎不受京阃节制见宋史卷421；
+# “吾用达，如吕氏何”见宋史卷474。史料未见有人奏请专任李庭芝，该项为推演
+oe_sy_siege.0030 = {
+	type = character_event
+	title = oe_sy_siege.0030.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_sy_command_vacant
+					character:oe1260_lv_wende ?= { is_alive = no }
+				}
+				desc = oe_sy_siege.0030.desc_vacant
+			}
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_commander }
+				desc = oe_sy_siege.0030.desc
+			}
+			desc = oe_sy_siege.0030.desc_no_commander
+		}
+		desc = oe_sy_siege.0030.desc_debate
+		triggered_desc = {
+			trigger = { exists = scope:oe_sy_gao_da }
+			desc = oe_sy_siege.0030.desc_gao_da
+		}
+		triggered_desc = {
+			trigger = { exists = scope:oe_sy_fan_wenhu }
+			desc = oe_sy_siege.0030.desc_fan_wenhu
+		}
+	}
+	theme = realm
+	override_background = { reference = tgp_asia_throne_room }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_new_commander
+		trigger = {
+			exists = scope:oe_sy_new_commander
+			NOT = { scope:oe_sy_new_commander = root }
+		}
+		animation = grand_marshal
+	}
+	lower_left_portrait = {
+		character = scope:oe_sy_gao_da
+		trigger = { exists = scope:oe_sy_gao_da }
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_fan_wenhu
+		trigger = { exists = scope:oe_sy_fan_wenhu }
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		oe_sy_song_side_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		# 京湖帅是新继位的吕氏子弟、或暂归天子时，才另行任命；其余情形只定号令，不动头衔
+		if = {
+			limit = {
+				NOT = {
+					character:oe1260_lv_wende ?= { is_alive = yes }
+				}
+				title:k_shannan.holder ?= {
+					is_ai = yes
+					OR = {
+						this = scope:oe_sy_song
+						has_character_flag = oe_sy_jinghu_house
+						dynasty ?= dynasty:oe1260_lv_anfeng
+					}
+				}
+				character:oe1260_li_tingzhi ?= {
+					oe_sy_appointable_trigger = yes
+					NOT = { this = title:k_shannan.holder }
+				}
+			}
+			save_scope_value_as = {
+				name = oe_sy_command_vacant
+				value = yes
+			}
+			character:oe1260_li_tingzhi = { save_scope_as = oe_sy_new_commander }
+		}
+		else_if = {
+			limit = { exists = scope:oe_sy_commander }
+			scope:oe_sy_commander = { save_scope_as = oe_sy_new_commander }
+		}
+		if = {
+			limit = {
+				character:oe1260_gao_da ?= {
+					oe_sy_appointable_trigger = yes
+					NOT = { this = root }
+				}
+			}
+			character:oe1260_gao_da = { save_scope_as = oe_sy_gao_da }
+		}
+		if = {
+			limit = {
+				character:oe1260_fan_wenhu ?= {
+					oe_sy_appointable_trigger = yes
+					NOT = { this = root }
+				}
+			}
+			character:oe1260_fan_wenhu = { save_scope_as = oe_sy_fan_wenhu }
+		}
+	}
+
+	# ★ 帅臣领京湖，而殿前之兵不受节制
+	option = {
+		name = {
+			text = oe_sy_siege.0030.a
+			trigger = {
+				exists = scope:oe_sy_command_vacant
+				exists = scope:oe_sy_fan_wenhu
+			}
+		}
+		name = {
+			text = oe_sy_siege.0030.a_fan
+			trigger = {
+				NOT = { exists = scope:oe_sy_command_vacant }
+				exists = scope:oe_sy_fan_wenhu
+			}
+		}
+		name = {
+			text = oe_sy_siege.0030.a_plain
+			trigger = {
+				NOT = { exists = scope:oe_sy_fan_wenhu }
+			}
+		}
+		custom_tooltip = oe_sy_command_divided_tt
+		oe_sy_fill_jinghu_effect = yes
+		oe_sy_change_dominance_effect = { VALUE = 5 }
+		if = {
+			limit = {
+				exists = scope:oe_sy_new_commander
+				NOT = { scope:oe_sy_new_commander = root }
+			}
+			scope:oe_sy_new_commander = {
+				add_opinion = {
+					target = scope:oe_sy_song
+					modifier = oe_sy_command_divided_opinion
+				}
+			}
+		}
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_relief_command
+				value = flag:divided
+			}
+		}
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 诸路援兵并听节制
+	option = {
+		name = {
+			text = oe_sy_siege.0030.b
+			trigger = { exists = scope:oe_sy_new_commander }
+		}
+		name = {
+			text = oe_sy_siege.0030.b_plain
+			trigger = {
+				NOT = { exists = scope:oe_sy_new_commander }
+			}
+		}
+		custom_tooltip = oe_sy_command_unified_tt
+		oe_sy_fill_jinghu_effect = yes
+		oe_sy_change_dominance_effect = { VALUE = -10 }
+		if = {
+			limit = {
+				exists = scope:oe_sy_new_commander
+				NOT = { scope:oe_sy_new_commander = root }
+			}
+			scope:oe_sy_new_commander = {
+				add_opinion = {
+					target = scope:oe_sy_song
+					modifier = oe_sy_command_trusted_opinion
+				}
+			}
+		}
+		oe_sy_minister_overruled_effect = yes
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_relief_command
+				value = flag:unified
+			}
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+
+	# 起用宿将
+	option = {
+		name = oe_sy_siege.0030.c
+		trigger = { exists = scope:oe_sy_gao_da }
+		custom_tooltip = oe_sy_command_veteran_tt
+		if = {
+			limit = { exists = scope:oe_sy_command_vacant }
+			custom_tooltip = oe_sy_jinghu_to_gao_da_tt
+			hidden_effect = {
+				oe_sy_give_jinghu_effect = { PERSON = scope:oe_sy_gao_da }
+			}
+		}
+		oe_sy_estrange_house_effect = yes
+		scope:oe_sy_gao_da = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_command_trusted_opinion
+			}
+		}
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_relief_command
+				value = flag:veteran
+			}
+		}
+		ai_chance = {
+			base = 8
+		}
+	}
+
+	# 首相亲往
+	option = {
+		name = {
+			text = oe_sy_siege.0030.d
+			trigger = {
+				NOT = { scope:oe_sy_minister ?= root }
+			}
+		}
+		name = {
+			text = oe_sy_siege.0030.d_minister
+			trigger = { scope:oe_sy_minister ?= root }
+		}
+		trigger = {
+			exists = scope:oe_sy_minister
+			has_global_variable = oe_sy_dominance
+			global_var:oe_sy_dominance >= 60
+		}
+		custom_tooltip = oe_sy_command_minister_tt
+		custom_tooltip = oe_sy_command_minister_stakes_tt
+		oe_sy_fill_jinghu_effect = yes
+		oe_sy_change_dominance_effect = { VALUE = -5 }
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_relief_command
+				value = flag:minister
+			}
+		}
+		ai_chance = {
+			base = 7
+		}
+	}
+}
+
+##################################################
+# 援襄结果
+##################################################
+
+# 只发给玩家。得失已在 oe_sy_resolve_relief_effect 里结算，这里只述其事
+# 夏贵鹿门之败见元史卷6、卷128；范文虎鹿门夜遁见元史卷7
+oe_sy_siege.0040 = {
+	type = character_event
+	title = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { global_var:oe_sy_relief_result ?= flag:won }
+				desc = oe_sy_siege.0040.t_won
+			}
+			desc = oe_sy_siege.0040.t_lost
+		}
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					global_var:oe_sy_relief_result ?= flag:won
+					exists = scope:oe_sy_relief_general
+				}
+				desc = oe_sy_siege.0040.desc_won
+			}
+			triggered_desc = {
+				trigger = { global_var:oe_sy_relief_result ?= flag:won }
+				desc = oe_sy_siege.0040.desc_won_plain
+			}
+			triggered_desc = {
+				trigger = { scope:oe_sy_relief_general ?= character:oe1260_xia_gui }
+				desc = oe_sy_siege.0040.desc_lost_xia_gui
+			}
+			triggered_desc = {
+				trigger = { scope:oe_sy_relief_general ?= character:oe1260_fan_wenhu }
+				desc = oe_sy_siege.0040.desc_lost_fan_wenhu
+			}
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_relief_general }
+				desc = oe_sy_siege.0040.desc_lost
+			}
+			desc = oe_sy_siege.0040.desc_lost_plain
+		}
+		triggered_desc = {
+			trigger = {
+				global_var:oe_sy_relief_result ?= flag:lost
+				has_global_variable = oe_sy_defeat_hidden
+			}
+			desc = oe_sy_siege.0040.desc_hidden
+		}
+	}
+	theme = war
+	override_background = { reference = bp3_riverside }
+
+	left_portrait = {
+		character = root
+		triggered_animation = {
+			trigger = { global_var:oe_sy_relief_result ?= flag:won }
+			animation = happiness
+		}
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sy_relief_general
+		trigger = {
+			exists = scope:oe_sy_relief_general
+			NOT = { scope:oe_sy_relief_general = root }
+		}
+		triggered_animation = {
+			trigger = { global_var:oe_sy_relief_result ?= flag:won }
+			animation = war_over_win
+		}
+		animation = war_over_loss
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_relief_result
+	}
+
+	# 得胜：行赏
+	option = {
+		name = oe_sy_siege.0040.a
+		trigger = { global_var:oe_sy_relief_result ?= flag:won }
+		custom_tooltip = oe_sy_relief_won_tt
+	}
+
+	# 失利：收拾散卒
+	option = {
+		name = oe_sy_siege.0040.b
+		trigger = { global_var:oe_sy_relief_result ?= flag:lost }
+		custom_tooltip = oe_sy_relief_lost_tt
+		if = {
+			limit = { has_global_variable = oe_sy_defeat_hidden }
+			custom_tooltip = oe_sy_defeat_hidden_tt
+		}
+	}
+
+	# 失利而败状尽知：重议号令
+	option = {
+		name = oe_sy_siege.0040.c
+		trigger = {
+			global_var:oe_sy_relief_result ?= flag:lost
+			NOT = { has_global_variable = oe_sy_defeat_hidden }
+			has_global_variable = oe_sy_ev_command
+			OR = {
+				oe_sy_is_song_ruler_trigger = yes
+				oe_sy_chief_minister_trigger = yes
+			}
+		}
+		custom_tooltip = oe_sy_relief_lost_tt
+		add_prestige = medium_prestige_loss
+		custom_tooltip = oe_sy_command_reopen_tt
+		hidden_effect = {
+			if = {
+				limit = {
+					has_global_variable = oe_sy_active
+					oe_sy_stage_trigger = { STAGE = 2 }
+				}
+				oe_sy_ask_command_effect = yes
+			}
+		}
+	}
+}
+
+##################################################
+# 二张援襄
+##################################################
+
+# 宋史卷450、齐东野语卷18：咸淳八年五月，张顺、张贵率死士三千，自均州中水峪发舟入襄阳，张顺战死。
+# 张贵请还郢州、约龙尾洲夹击，事在同年九月
+oe_sy_siege.0041 = {
+	type = character_event
+	title = oe_sy_siege.0041.t
+	desc = {
+		desc = oe_sy_siege.0041.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_defender }
+				desc = oe_sy_siege.0041.desc_defender
+			}
+			desc = oe_sy_siege.0041.desc_plain
+		}
+	}
+	theme = war
+	override_background = { reference = tgp_docks_asia }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_zhang_gui
+		animation = aggressive_sword
+	}
+	lower_right_portrait = scope:oe_sy_zhang_shun
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		scope:oe_sy_zhang_gui ?= { is_alive = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+	}
+
+	# ★ 许其突围，约郢州兵会于龙尾洲
+	option = {
+		name = oe_sy_siege.0041.a
+		if = {
+			limit = { global_var:oe_sy_relief_command ?= flag:unified }
+			custom_tooltip = oe_sy_longwei_unified_tt
+		}
+		else = {
+			custom_tooltip = oe_sy_longwei_tt
+		}
+		hidden_effect = {
+			trigger_event = {
+				id = oe_sy_siege.0043
+				days = { 30 50 }
+			}
+		}
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 留守襄阳
+	option = {
+		name = oe_sy_siege.0041.b
+		custom_tooltip = oe_sy_zhang_gui_stays_tt
+		oe_sy_change_encircle_effect = { VALUE = -5 }
+		ai_chance = {
+			base = 25
+		}
+	}
+}
+
+# 龙尾洲。胜算二成，号令归一时四成
+oe_sy_siege.0043 = {
+	type = character_event
+	title = oe_sy_siege.0043.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_longwei_won }
+				desc = oe_sy_siege.0043.desc_won
+			}
+			desc = oe_sy_siege.0043.desc_lost
+		}
+	}
+	theme = war
+	override_background = { reference = tgp_overflowing_river }
+
+	left_portrait = {
+		character = root
+		triggered_animation = {
+			trigger = { exists = scope:oe_sy_longwei_won }
+			animation = happiness
+		}
+		animation = grief
+	}
+	right_portrait = {
+		character = scope:oe_sy_zhang_gui
+		triggered_animation = {
+			trigger = { exists = scope:oe_sy_longwei_won }
+			animation = celebrate_sword
+		}
+		animation = severelywounded
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		scope:oe_sy_zhang_gui ?= { is_alive = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		random = {
+			chance = 20
+			modifier = {
+				add = 20
+				global_var:oe_sy_relief_command ?= flag:unified
+			}
+			save_scope_value_as = {
+				name = oe_sy_longwei_won
+				value = yes
+			}
+		}
+		# 力战被执，不屈而死
+		if = {
+			limit = {
+				NOT = { exists = scope:oe_sy_longwei_won }
+			}
+			scope:oe_sy_zhang_gui = {
+				death = {
+					death_reason = death_execution
+					killer = scope:oe_sy_yuan
+				}
+			}
+		}
+	}
+
+	option = {
+		name = {
+			text = oe_sy_siege.0043.a_won
+			trigger = { exists = scope:oe_sy_longwei_won }
+		}
+		name = {
+			text = oe_sy_siege.0043.a_lost
+			trigger = {
+				NOT = { exists = scope:oe_sy_longwei_won }
+			}
+		}
+		if = {
+			limit = { exists = scope:oe_sy_longwei_won }
+			oe_sy_change_encircle_effect = { VALUE = -10 }
+			add_prestige = minor_prestige_gain
+		}
+		else = {
+			custom_tooltip = oe_sy_longwei_lost_tt
+			add_prestige = minor_prestige_loss
+		}
+	}
+}
+
+##################################################
+# 襄阳守将：樊城破
+##################################################
+
+# 宋史卷450、元史卷128、卷203：咸淳九年正月樊城破，牛富赴火死；二月回回炮中襄阳谯楼，阿里海牙至城下折箭为誓，吕文焕出降。范天顺不从，自经死
+oe_sy_siege.0050 = {
+	type = character_event
+	title = oe_sy_siege.0050.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_besieged_again }
+				desc = oe_sy_siege.0050.desc_again
+			}
+			triggered_desc = {
+				trigger = { has_global_variable = oe_sy_work_trebuchet }
+				desc = oe_sy_siege.0050.desc_trebuchet
+			}
+			desc = oe_sy_siege.0050.desc
+		}
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_besieger }
+				desc = oe_sy_siege.0050.desc_oath
+			}
+			desc = oe_sy_siege.0050.desc_oath_plain
+		}
+	}
+	theme = war
+	override_background = { reference = battlefield }
+
+	left_portrait = {
+		character = root
+		animation = stress
+	}
+	right_portrait = {
+		character = scope:oe_sy_besieger
+		trigger = { exists = scope:oe_sy_besieger }
+		animation = war_attacker
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		oe_sy_xiangyang_defender_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		if = {
+			limit = { has_global_variable = oe_sy_ev_fancheng }
+			save_scope_value_as = {
+				name = oe_sy_besieged_again
+				value = yes
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_fancheng
+			value = yes
+		}
+		# 城下招谕之人：阿里海牙，不在则阿术
+		if = {
+			limit = {
+				character:oe1260_mg_alihaiya ?= {
+					is_alive = yes
+					is_imprisoned = no
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			character:oe1260_mg_alihaiya = { save_scope_as = oe_sy_besieger }
+		}
+		else_if = {
+			limit = {
+				character:oe1260_mg_azhu ?= {
+					is_alive = yes
+					is_imprisoned = no
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			character:oe1260_mg_azhu = { save_scope_as = oe_sy_besieger }
+		}
+	}
+
+	# ★ 开门出降
+	option = {
+		name = oe_sy_siege.0050.a
+		oe_sy_defender_choice_effect = { MODE = surrender }
+		ai_chance = {
+			base = 80
+		}
+	}
+
+	# 死守
+	option = {
+		name = oe_sy_siege.0050.b
+		# 城破之前已在野战中被俘的，只余出降一途
+		trigger = { is_imprisoned = no }
+		# 只有此议仍待决、本人仍守襄阳时才算数，免得积下的几份事件各选一次死守
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_stage_trigger = { STAGE = 2 }
+				has_global_variable = oe_sy_fancheng_pending
+				oe_sy_xiangyang_defender_trigger = yes
+			}
+			custom_tooltip = oe_sy_holdout_tt
+			custom_tooltip = oe_sy_holdout_relief_tt
+			add_prestige = medium_prestige_gain
+			hidden_effect = {
+				remove_global_variable = oe_sy_fancheng_pending
+				set_global_variable = {
+					name = oe_sy_holdout_months
+					value = 3
+				}
+				# 事急，不拘一年一援之限
+				oe_sy_drop_variable_effect = { VAR = oe_sy_relief_cooldown }
+				oe_sy_siege_message_effect = {
+					KEY = oe_sy_holdout_msg
+					ICON = root
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_sy_siege_stale_tt
+		}
+		ai_chance = {
+			base = 15
+			modifier = {
+				add = 15
+				OR = {
+					has_trait = honest
+					has_trait = just
+				}
+			}
+			modifier = {
+				add = -10
+				oe_sy_estranged_trigger = yes
+			}
+		}
+	}
+
+	# 弃城突围
+	option = {
+		name = oe_sy_siege.0050.c
+		trigger = { is_imprisoned = no }
+		oe_sy_defender_choice_effect = { MODE = breakout }
+		ai_chance = {
+			base = 5
+		}
+	}
+}
+
+##################################################
+# 天子：解围
+##################################################
+
+# 推演：史实襄樊之围未解
+oe_sy_siege.0060 = {
+	type = character_event
+	title = oe_sy_siege.0060.t
+	desc = {
+		desc = oe_sy_siege.0060.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_defender }
+				desc = oe_sy_siege.0060.desc_defender
+			}
+			desc = oe_sy_siege.0060.desc_plain
+		}
+	}
+	theme = war
+	override_background = { reference = tgp_chinese_city }
+
+	left_portrait = {
+		character = root
+		animation = happiness
+	}
+	right_portrait = {
+		character = scope:oe_sy_defender
+		trigger = { exists = scope:oe_sy_defender }
+		animation = war_over_win
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		oe_sy_is_song_ruler_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		# 待宋帝裁决期间，每月结算不再另作处置（宋胜次日由 oe_sy_war 事件直接发来的，也在此记下）
+		set_global_variable = {
+			name = oe_sy_lifted_asked
+			value = yes
+			days = 120
+		}
+		# 修备待敌一项可抚慰一名离心的将帅：先襄阳守将，次及他人
+		if = {
+			limit = {
+				scope:oe_sy_defender ?= { has_character_flag = oe_sy_estranged }
+			}
+			scope:oe_sy_defender = { save_scope_as = oe_sy_consoled }
+		}
+		else = {
+			random_vassal_or_below = {
+				limit = { has_character_flag = oe_sy_estranged }
+				save_scope_as = oe_sy_consoled
+			}
+		}
+	}
+
+	# 遣使罢兵
+	option = {
+		name = oe_sy_siege.0060.a
+		if = {
+			limit = { oe_sy_siege_liftable_trigger = yes }
+			custom_tooltip = oe_sy_lifted_peace_tt
+			custom_tooltip = oe_sy_coexist_terms_tt
+			add_prestige = major_prestige_gain
+			add_legitimacy = medium_legitimacy_gain
+			hidden_effect = {
+				oe_sy_close_siege_effect = { RESULT = defender }
+				oe_sy_finish_effect = { RESULT = relief }
+				# 元主在内的各方由通知事件得知
+				oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+			}
+		}
+		else = {
+			custom_tooltip = oe_sy_siege_stale_tt
+		}
+		ai_chance = {
+			base = 60
+		}
+	}
+
+	# 修备待敌
+	option = {
+		name = oe_sy_siege.0060.b
+		if = {
+			limit = { oe_sy_siege_liftable_trigger = yes }
+			custom_tooltip = oe_sy_lifted_ready_tt
+			remove_treasury_or_gold = medium_treasury_or_gold_value
+			add_prestige = major_prestige_gain
+			if = {
+				limit = { exists = scope:oe_sy_consoled }
+				scope:oe_sy_consoled = { oe_sy_reconcile_effect = yes }
+			}
+			hidden_effect = {
+				oe_sy_close_siege_effect = { RESULT = defender }
+				oe_sy_set_stage_effect = { STAGE = 1 }
+				oe_sy_siege_reset_effect = yes
+				set_global_variable = {
+					name = oe_sy_plan_asked
+					value = yes
+					years = 5
+				}
+				scope:oe_sy_yuan = {
+					if = {
+						limit = { is_ai = no }
+						trigger_event = oe_sy_siege.0062
+					}
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_sy_siege_stale_tt
+		}
+		ai_chance = {
+			base = 40
+		}
+	}
+}
+
+# 元主（玩家）：襄阳之师北还，而宋方未请罢兵
+oe_sy_siege.0062 = {
+	type = character_event
+	title = oe_sy_siege.0062.t
+	desc = oe_sy_siege.0062.desc
+	theme = war
+	override_background = { reference = mpo_camp_steppe }
+
+	left_portrait = {
+		character = root
+		animation = disappointed
+	}
+
+	option = {
+		name = oe_sy_siege.0062.a
+		custom_tooltip = oe_sy_lifted_again_tt
+		add_prestige = medium_prestige_loss
+	}
+}
+
+##################################################
+# 师老罢兵
+##################################################
+
+# 围城满八年而不决。推演。事情已在 oe_sy_siege_exhausted_effect 里了结，这里只告知宋帝；元主在内的其余各方由 oe_sy_end.0901 得知
+oe_sy_siege.0061 = {
+	type = character_event
+	title = oe_sy_siege.0061.t
+	desc = oe_sy_siege.0061.desc
+	theme = war
+	override_background = { reference = army_camp }
+
+	left_portrait = {
+		character = root
+		animation = war_over_tie
+	}
+
+	option = {
+		name = oe_sy_siege.0061.a
+		custom_tooltip = oe_sy_exhausted_tt
+		custom_tooltip = oe_sy_coexist_terms_tt
+		add_legitimacy = minor_legitimacy_gain
+	}
+}
+
+##################################################
+# 元主：漠北来犯
+##################################################
+
+# 只在两汗并立而襄樊已围时出现，推演
+oe_sy_siege.0070 = {
+	type = character_event
+	title = oe_sy_siege.0070.t
+	desc = oe_sy_siege.0070.desc
+	theme = war
+	override_background = { reference = mpo_steppe_evening }
+
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_toluid_north
+		animation = horse_archer_aggressive
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		oe_sy_is_yuan_ruler_trigger = yes
+		has_global_variable = oe_toluid_dispute
+		oe_toluid_two_khans_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_toluid_save_khans_effect = yes
+	}
+
+	# 抽围襄之兵北返
+	option = {
+		name = oe_sy_siege.0070.a
+		oe_sy_change_encircle_effect = { VALUE = -15 }
+		every_vassal = {
+			limit = {
+				highest_held_title_tier >= tier_county
+				culture = { has_cultural_pillar = heritage_mongolic }
+			}
+			custom = oe_sy_mongol_vassals
+			add_opinion = {
+				target = scope:oe_sy_yuan
+				modifier = oe_sy_north_defended_opinion
+			}
+		}
+		ai_chance = {
+			base = 55
+		}
+	}
+
+	# 襄阳为重，漠北诸王自守
+	option = {
+		name = oe_sy_siege.0070.b
+		add_prestige = major_prestige_loss
+		add_character_modifier = {
+			modifier = oe_sy_north_raided_modifier
+			years = 3
+		}
+		every_vassal = {
+			limit = {
+				highest_held_title_tier >= tier_county
+				culture = { has_cultural_pillar = heritage_mongolic }
+			}
+			custom = oe_sy_mongol_vassals
+			add_opinion = {
+				target = scope:oe_sy_yuan
+				modifier = oe_sy_north_neglected_opinion
+			}
+		}
+		ai_chance = {
+			base = 45
+		}
+	}
+}

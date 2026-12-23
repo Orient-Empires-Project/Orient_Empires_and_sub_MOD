@@ -1,0 +1,1645 @@
+﻿# [OE] 南宋故事：襄樊之围与事件池。由 oe_song_yuan_core_effects.txt 的每月结算、面板决议，以及 oe_sy_siege、oe_sy_pool 两套事件调用
+# 对外接口：oe_sy_plan_check_effect、oe_sy_siege_monthly_effect、oe_sy_pool_monthly_effect、oe_sy_start_work_effect、oe_sy_assault_effect、
+#   oe_sy_send_relief_effect、oe_sy_send_grain_effect、oe_sy_send_volunteers_effect、oe_sy_siege_cleanup_effect（收场时清本组变量）
+# 花费一律由调用处付（决议写在 cost 里，AI 由每月结算扣），这几个效果里不另扣
+# 凡须等一段时日的（开战、工事、援军、死守）都用月数变量由每月结算递减，不排延时事件：当事人中途去世也不会落空
+# 本文件自用的全局变量（全部只在 oe_sy_active 期间读写）：
+#   oe_sy_plan_months      方略已定，距开战的月数
+#   oe_sy_plan_shift       开战时围困初值的增减
+#   oe_sy_work_months      在办工事尚余月数
+#   oe_sy_relief_months    援军在途月数
+#   oe_sy_relief_chance、oe_sy_relief_drop、oe_sy_relief_result（flag:won、flag:lost）   最近一次援襄的胜算、所减围困、胜负
+#   oe_sy_holdout_months   襄阳守将死守，尚余月数
+#   oe_sy_month_gain       每月围困增数（临时）；oe_sy_orphan_months 襄樊阶段而两君没有交战的月数
+#   oe_sy_assault_cooldown（一年）、oe_sy_defeat_hidden（一年）、oe_sy_pool_quiet（九十日）、oe_sy_fancheng_asked、oe_sy_lifted_asked（一百二十日）
+#   oe_sy_fancheng_pending 樊城已破而尚未作答的襄阳守将其人（不设期限，作答或逾期论定时清去）
+#   oe_sy_command_before_death 援襄号令是吕文德在世时议的，他去世后须再议一次
+#   oe_sy_artisans_arrived 西域炮匠已至；oe_sy_yingzhou_works 郢州已筑新城
+#   oe_sy_ev_baihe（蜡书已到）、oe_sy_ev_baihe_razed（白河口之堡为宋所毁）、oe_sy_ev_besieged（曾围襄阳）、oe_sy_ev_command、oe_sy_ev_volunteers、oe_sy_ev_fancheng、oe_sy_ev_north、oe_sy_ev_pool_*   各事已出过
+
+##################################################
+# 通用
+##################################################
+
+# 撤去一个全局变量，没有则不动
+oe_sy_drop_variable_effect = {
+	if = {
+		limit = { has_global_variable = $VAR$ }
+		remove_global_variable = $VAR$
+	}
+}
+
+# 战局有事之后三个月内不抽事件池
+oe_sy_pool_quiet_effect = {
+	set_global_variable = {
+		name = oe_sy_pool_quiet
+		value = yes
+		days = 90
+	}
+}
+
+# 战局消息：发给当事的玩家（两位君主、首相、京湖帅、襄阳守将）。需要 scope:oe_sy_song、scope:oe_sy_yuan
+oe_sy_siege_message_effect = {
+	every_player = {
+		limit = {
+			OR = {
+				this = scope:oe_sy_song
+				this = scope:oe_sy_yuan
+				oe_sy_chief_minister_trigger = yes
+				oe_sy_jinghu_commander_trigger = yes
+				oe_sy_xiangyang_defender_trigger = yes
+			}
+		}
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = $KEY$
+			desc = $KEY$_desc
+			left_icon = $ICON$
+		}
+	}
+}
+
+# 国库支应前线钱粮（不看作用域，需要 scope:oe_sy_song）。师臣专权则筹款速而费省，权轻则转输迟而费多，见 oe_song_yuan_values.txt
+oe_sy_song_pays_effect = {
+	scope:oe_sy_song = {
+		remove_treasury_or_gold = {
+			value = $GOLD$
+			multiply = oe_sy_supply_cost_mult_value
+		}
+	}
+}
+
+# 收场时清本组变量。只清本文件自用的；第 2 节列出的共用变量由 oe_sy_finish_effect 清
+oe_sy_siege_cleanup_effect = {
+	oe_sy_prologue_cleanup_effect = yes
+	oe_sy_siege_reset_effect = yes
+	oe_sy_drop_variable_effect = { VAR = oe_sy_work_navy }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_plan_months }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_plan_shift }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_pool_quiet }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_artisans_arrived }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_yingzhou_works }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_relief_chance }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_relief_drop }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_relief_result }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_month_gain }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_ev_besieged }
+}
+
+# 开围之前把上一次围城留下的计数与工事清掉（解围后五年元军可再来一次）。水军既成则不废
+oe_sy_siege_reset_effect = {
+	oe_sy_drop_variable_effect = { VAR = oe_sy_work_lumen }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_work_wanshan }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_work_trebuchet }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_work_current }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_work_months }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_relief_months }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_relief_cooldown }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_holdout_months }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_assault_cooldown }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_defeat_hidden }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_fancheng_asked }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_fancheng_pending }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_lifted_asked }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_ev_fancheng }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_ev_command }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_command_before_death }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_ev_north }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_orphan_months }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_ev_baihe_razed }
+	set_global_variable = {
+		name = oe_sy_idle_months
+		value = 0
+	}
+	set_global_variable = {
+		name = oe_sy_relief_command
+		value = flag:divided
+	}
+}
+
+##################################################
+# 第 1 阶段：方略与开围
+##################################################
+
+# 每月一次（不看作用域）
+oe_sy_plan_check_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_stage_trigger = { STAGE = 1 }
+			oe_sy_rulers_trigger = yes
+		}
+		# 襄阳已不属宋：取襄阳之议落空，不能再等。开场诸事止于 1267 年夏，此前不论；两国正交战的，待战事了结
+		if = {
+			limit = {
+				current_date >= 1267.6.1
+				NOT = { oe_sy_at_war_trigger = yes }
+				NOT = {
+					title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+				}
+			}
+			# 没有援襄之败，不议罪
+			set_global_variable = {
+				name = oe_sy_ev_blame
+				value = yes
+			}
+			oe_sy_xiangyang_lost_effect = yes
+		}
+		# 方略已定，数到头便开战
+		else_if = {
+			limit = { has_global_variable = oe_sy_plan_months }
+			change_global_variable = {
+				name = oe_sy_plan_months
+				add = -1
+			}
+			if = {
+				limit = { global_var:oe_sy_plan_months <= 0 }
+				oe_sy_plan_launch_effect = yes
+			}
+		}
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_plan_asked }
+				oe_sy_ready_for_siege_trigger = yes
+			}
+			oe_sy_save_rulers_effect = yes
+			# 大汗一年不答的，再问一次
+			set_global_variable = {
+				name = oe_sy_plan_asked
+				value = yes
+				days = 365
+			}
+			oe_sy_pool_quiet_effect = yes
+			scope:oe_sy_yuan = { trigger_event = oe_sy_siege.0010 }
+		}
+	}
+}
+
+# 开围（不看作用域）。其间两汗又起战端、襄阳已失，或开战不成的，搁置半年再议，并知会元主
+oe_sy_plan_launch_effect = {
+	oe_sy_drop_variable_effect = { VAR = oe_sy_plan_months }
+	if = {
+		limit = { oe_sy_ready_for_siege_trigger = yes }
+		oe_sy_save_rulers_effect = yes
+		oe_sy_siege_reset_effect = yes
+		oe_sy_open_siege_effect = yes
+	}
+	# 白河口一事的得失
+	if = {
+		limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+		set_global_variable = {
+			name = oe_sy_ev_besieged
+			value = yes
+		}
+		if = {
+			limit = { has_global_variable = oe_sy_plan_shift }
+			oe_sy_change_encircle_effect = { VALUE = global_var:oe_sy_plan_shift }
+			remove_global_variable = oe_sy_plan_shift
+		}
+		oe_sy_pool_quiet_effect = yes
+		debug_log = "OE song-yuan: the siege of Xiangyang was opened"
+		debug_log_date = yes
+	}
+	else = {
+		oe_sy_drop_variable_effect = { VAR = oe_sy_plan_shift }
+		set_global_variable = {
+			name = oe_sy_plan_asked
+			value = yes
+			days = 180
+		}
+		oe_sy_save_rulers_effect = yes
+		scope:oe_sy_yuan ?= {
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_sy_plan_shelved_msg
+				desc = oe_sy_plan_shelved_msg_desc
+				left_icon = scope:oe_sy_song
+			}
+		}
+		debug_log = "OE song-yuan: the siege plan was shelved"
+		debug_log_date = yes
+	}
+}
+
+# 襄阳不经故事而易手（被边将或大汗以寻常理由取去，或随京湖帅独立、归了他国）。不看作用域，第 1、2 阶段每月结算用
+# 已归元方的，进入整军；归了第三方或自立的，南北再无襄阳可争，就此收场。围襄之战若仍在，先行作废
+oe_sy_xiangyang_lost_effect = {
+	oe_sy_save_rulers_effect = yes
+	oe_sy_drop_variable_effect = { VAR = oe_sy_plan_months }
+	oe_sy_drop_variable_effect = { VAR = oe_sy_plan_shift }
+	oe_sy_close_siege_effect = { RESULT = invalidated }
+	if = {
+		limit = {
+			title:c_xiangyang.holder ?= { oe_sy_yuan_side_trigger = yes }
+		}
+		oe_sy_siege_message_effect = {
+			KEY = oe_sy_xiangyang_lost_msg
+			ICON = scope:oe_sy_yuan
+		}
+		oe_sy_set_stage_effect = { STAGE = 3 }
+	}
+	else = {
+		oe_sy_siege_message_effect = {
+			KEY = oe_sy_xiangyang_astray_msg
+			ICON = scope:oe_sy_yuan
+		}
+		oe_sy_finish_effect = { RESULT = north }
+		oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+	}
+	debug_log = "OE song-yuan: Xiangyang changed hands outside the story"
+	debug_log_date = yes
+}
+
+# 白河口之事改变围困初值 $VALUE$（不看作用域）。作答时已经开围的，直接改围困
+oe_sy_plan_shift_effect = {
+	if = {
+		limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+		oe_sy_change_encircle_effect = { VALUE = $VALUE$ }
+	}
+	else = {
+		set_global_variable = {
+			name = oe_sy_plan_shift
+			value = $VALUE$
+		}
+	}
+}
+
+##################################################
+# 第 2 阶段：围困月结
+##################################################
+
+# 每月一次（不看作用域）
+oe_sy_siege_monthly_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_stage_trigger = { STAGE = 2 }
+			oe_sy_rulers_trigger = yes
+		}
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		# 襄阳已不属宋，围城无从说起
+		if = {
+			limit = {
+				NOT = {
+					title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+				}
+			}
+			oe_sy_xiangyang_lost_effect = yes
+		}
+		else_if = {
+			limit = { oe_sy_at_war_trigger = yes }
+			oe_sy_drop_variable_effect = { VAR = oe_sy_orphan_months }
+			oe_sy_siege_count_effect = yes
+			oe_sy_siege_work_effect = yes
+			if = {
+				limit = { has_global_variable = oe_sy_relief_months }
+				oe_sy_relief_tick_effect = yes
+			}
+			oe_sy_siege_ai_yuan_effect = yes
+			oe_sy_siege_ai_song_effect = yes
+			oe_sy_siege_end_check_effect = yes
+			# 本月没有结局的，再看有无定点事件
+			if = {
+				limit = {
+					has_global_variable = oe_sy_active
+					oe_sy_stage_trigger = { STAGE = 2 }
+					NOT = { has_global_variable = oe_sy_fancheng_asked }
+					NOT = { has_global_variable = oe_sy_lifted_asked }
+				}
+				oe_sy_siege_event_check_effect = yes
+			}
+		}
+		# 战事已了而解围一事正待宋帝裁决的，不另作处置
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_lifted_asked }
+			}
+			oe_sy_siege_orphaned_effect = yes
+		}
+	}
+}
+
+# 襄樊之战以别的方式了结（作废而未能重开之类）而襄阳仍属宋：故事不能停在这里，退回相持，五年后再议
+# 战争结束的次日 oe_song_yuan_war_effects.txt 会自行结算或重开，故隔一月再查，连续两月没有交战才在此处置
+oe_sy_siege_orphaned_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_orphan_months }
+		}
+		set_global_variable = {
+			name = oe_sy_orphan_months
+			value = 1
+		}
+	}
+	else = {
+		remove_global_variable = oe_sy_orphan_months
+		oe_sy_siege_orphan_settle_effect = yes
+	}
+}
+
+oe_sy_siege_orphan_settle_effect = {
+	oe_sy_set_stage_effect = { STAGE = 1 }
+	set_global_variable = {
+		name = oe_sy_plan_asked
+		value = yes
+		years = 5
+	}
+	oe_sy_siege_reset_effect = yes
+	# 战争不是经 oe_sy_close_siege_effect 了结的，城防须在此撤去
+	oe_sy_update_xiangyang_fort_effect = yes
+	oe_sy_siege_message_effect = {
+		KEY = oe_sy_siege_dispersed_msg
+		ICON = scope:oe_sy_yuan
+	}
+	debug_log = "OE song-yuan: the Xiangyang war ended outside the story"
+	debug_log_date = yes
+}
+
+# 围困增减。有围城军则按工事逐月收紧；连续三月没有围城军，道路复通，每月减五
+oe_sy_siege_count_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_idle_months }
+		}
+		set_global_variable = {
+			name = oe_sy_idle_months
+			value = 0
+		}
+	}
+	if = {
+		limit = { oe_sy_xiangyang_invested_trigger = yes }
+		set_global_variable = {
+			name = oe_sy_idle_months
+			value = 0
+		}
+		set_global_variable = {
+			name = oe_sy_month_gain
+			value = {
+				value = 0.5
+				if = {
+					limit = { has_global_variable = oe_sy_work_lumen }
+					add = 0.5
+				}
+				if = {
+					limit = { has_global_variable = oe_sy_work_wanshan }
+					add = 0.5
+				}
+				if = {
+					limit = { has_global_variable = oe_sy_work_navy }
+					add = 0.25
+				}
+				# 高达久守襄阳，熟其地利
+				if = {
+					limit = {
+						has_global_variable = oe_sy_gao_da_holds
+						title:c_xiangyang.holder ?= character:oe1260_gao_da
+					}
+					multiply = 0.8
+				}
+				# 两汗并立，大军不敢尽出
+				if = {
+					limit = {
+						has_global_variable = oe_toluid_dispute
+						oe_toluid_two_khans_trigger = yes
+					}
+					multiply = 0.75
+				}
+			}
+		}
+		oe_sy_change_encircle_effect = { VALUE = global_var:oe_sy_month_gain }
+	}
+	else = {
+		change_global_variable = {
+			name = oe_sy_idle_months
+			add = 1
+		}
+		if = {
+			limit = { global_var:oe_sy_idle_months >= 3 }
+			oe_sy_change_encircle_effect = { VALUE = -5 }
+		}
+	}
+}
+
+##################################################
+# 元方：工事、急攻
+##################################################
+
+# 开工（人物作用域为大汗）。$WORK$ 取 lumen（鹿门、白河诸堡）、wanshan（万山、灌子滩）、navy（造船练水军）、trebuchet（回回炮）
+# 同时只办一项。工期：鹿门、万山六月，水军十二月，回回炮九月，西域炮匠已至则五月
+oe_sy_start_work_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_work_current }
+			NOT = { has_global_variable = oe_sy_work_$WORK$ }
+		}
+		custom_tooltip = oe_sy_work_start_$WORK$_tt
+		custom_tooltip = oe_sy_work_halt_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_work_current
+				value = flag:$WORK$
+			}
+			set_global_variable = {
+				name = oe_sy_work_months
+				value = {
+					value = 6
+					if = {
+						limit = { global_var:oe_sy_work_current = flag:navy }
+						add = 6
+					}
+					if = {
+						limit = { global_var:oe_sy_work_current = flag:trebuchet }
+						add = 3
+						if = {
+							limit = { has_global_variable = oe_sy_artisans_arrived }
+							subtract = 4
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+# 工事逐月推进；没有围城军的月份停工
+oe_sy_siege_work_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_work_current
+			has_global_variable = oe_sy_work_months
+			global_var:oe_sy_idle_months = 0
+		}
+		change_global_variable = {
+			name = oe_sy_work_months
+			add = -1
+		}
+		if = {
+			limit = { global_var:oe_sy_work_months <= 0 }
+			if = {
+				limit = { global_var:oe_sy_work_current = flag:lumen }
+				oe_sy_finish_work_effect = { WORK = lumen }
+			}
+			else_if = {
+				limit = { global_var:oe_sy_work_current = flag:wanshan }
+				oe_sy_finish_work_effect = { WORK = wanshan }
+			}
+			else_if = {
+				limit = { global_var:oe_sy_work_current = flag:navy }
+				oe_sy_finish_work_effect = { WORK = navy }
+				scope:oe_sy_yuan = {
+					add_character_modifier = {
+						modifier = oe_sy_yuan_navy_modifier
+						years = 15
+					}
+				}
+			}
+			else_if = {
+				limit = { global_var:oe_sy_work_current = flag:trebuchet }
+				oe_sy_finish_work_effect = { WORK = trebuchet }
+				oe_sy_change_encircle_effect = { VALUE = 20 }
+				scope:oe_sy_yuan = {
+					add_character_modifier = {
+						modifier = oe_sy_yuan_trebuchet_modifier
+						years = 10
+					}
+				}
+			}
+			oe_sy_drop_variable_effect = { VAR = oe_sy_work_current }
+			oe_sy_drop_variable_effect = { VAR = oe_sy_work_months }
+		}
+	}
+	# 新即位的大汗接续已成的水军与炮队
+	if = {
+		limit = {
+			has_global_variable = oe_sy_work_navy
+			scope:oe_sy_yuan = {
+				NOT = { has_character_modifier = oe_sy_yuan_navy_modifier }
+			}
+		}
+		scope:oe_sy_yuan = {
+			add_character_modifier = {
+				modifier = oe_sy_yuan_navy_modifier
+				years = 10
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_sy_work_trebuchet
+			scope:oe_sy_yuan = {
+				NOT = { has_character_modifier = oe_sy_yuan_trebuchet_modifier }
+			}
+		}
+		scope:oe_sy_yuan = {
+			add_character_modifier = {
+				modifier = oe_sy_yuan_trebuchet_modifier
+				years = 5
+			}
+		}
+	}
+}
+
+# 一项工事完工，知会当事的玩家
+oe_sy_finish_work_effect = {
+	set_global_variable = {
+		name = oe_sy_work_$WORK$
+		value = yes
+	}
+	oe_sy_siege_message_effect = {
+		KEY = oe_sy_work_done_$WORK$_msg
+		ICON = scope:oe_sy_yuan
+	}
+}
+
+# 四面急攻（人物作用域为大汗）。七成五得手，围困增二十；攻城之兵折损一成半，不克则两成
+oe_sy_assault_effect = {
+	custom_tooltip = oe_sy_assault_tt
+	random_list = {
+		75 = {
+			desc = oe_sy_assault_won
+			oe_sy_change_encircle_effect = { VALUE = 20 }
+			custom_tooltip = oe_sy_assault_won_tt
+			hidden_effect = {
+				oe_sy_save_rulers_effect = yes
+				oe_sy_siege_attrition_effect = { SHARE = 0.15 }
+				oe_sy_siege_message_effect = {
+					KEY = oe_sy_assault_won_msg
+					ICON = scope:oe_sy_yuan
+				}
+			}
+		}
+		25 = {
+			desc = oe_sy_assault_lost
+			custom_tooltip = oe_sy_assault_lost_tt
+			hidden_effect = {
+				oe_sy_save_rulers_effect = yes
+				oe_sy_siege_attrition_effect = { SHARE = 0.2 }
+				oe_sy_siege_message_effect = {
+					KEY = oe_sy_assault_lost_msg
+					ICON = scope:oe_sy_yuan
+				}
+			}
+		}
+	}
+	hidden_effect = {
+		set_global_variable = {
+			name = oe_sy_assault_cooldown
+			value = yes
+			years = 1
+		}
+	}
+}
+
+# 襄阳境内元方军队各折损 $SHARE$（写法同 game_rule_events.txt 的 every_army_in_location 一段）
+oe_sy_siege_attrition_effect = {
+	title:c_xiangyang = {
+		every_county_province = {
+			every_army_in_location = {
+				if = {
+					limit = {
+						army_owner ?= { oe_sy_yuan_side_trigger = yes }
+					}
+					deplete_army_by_percentage = $SHARE$
+				}
+			}
+		}
+	}
+}
+
+# AI 大汗：逐项开工，围困过七成时择机急攻。开工的年月仿史实：一二六九年春城鹿门，一二七〇年冬筑万山、栅灌子滩，
+# 一二七〇年起练水军，一二七二年冬回回炮至军前
+oe_sy_siege_ai_yuan_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_yuan = { is_ai = yes }
+			global_var:oe_sy_idle_months = 0
+		}
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_work_current }
+			}
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_sy_work_lumen }
+					global_var:oe_sy_stage_months >= 2
+				}
+				oe_sy_ai_work_effect = { WORK = lumen }
+			}
+			else_if = {
+				limit = {
+					has_global_variable = oe_sy_work_lumen
+					NOT = { has_global_variable = oe_sy_work_wanshan }
+					global_var:oe_sy_stage_months >= 18
+				}
+				oe_sy_ai_work_effect = { WORK = wanshan }
+			}
+			else_if = {
+				limit = {
+					has_global_variable = oe_sy_work_wanshan
+					NOT = { has_global_variable = oe_sy_work_navy }
+					global_var:oe_sy_stage_months >= 24
+				}
+				oe_sy_ai_work_effect = { WORK = navy }
+			}
+			else_if = {
+				limit = {
+					NOT = { has_global_variable = oe_sy_work_trebuchet }
+					OR = {
+						AND = {
+							global_var:oe_sy_stage_months >= 36
+							global_var:oe_sy_encircle >= 75
+						}
+						global_var:oe_sy_stage_months >= 48
+					}
+				}
+				oe_sy_ai_work_effect = { WORK = trebuchet }
+			}
+		}
+		if = {
+			limit = {
+				global_var:oe_sy_encircle >= 70
+				global_var:oe_sy_encircle < 100
+				NOT = { has_global_variable = oe_sy_assault_cooldown }
+				# 城下须真有攻城之军，折兵才落得到实处
+				oe_sy_yuan_army_in_xiangyang_county_trigger = yes
+			}
+			random = {
+				chance = 6
+				scope:oe_sy_yuan = { oe_sy_assault_effect = yes }
+			}
+		}
+	}
+}
+
+# AI 大汗开工：财力够时付半价，不够也照办，免得故事停在这里
+oe_sy_ai_work_effect = {
+	scope:oe_sy_yuan = {
+		if = {
+			limit = { treasury_or_gold >= minor_treasury_or_gold_value }
+			remove_treasury_or_gold = minor_treasury_or_gold_value
+		}
+		oe_sy_start_work_effect = { WORK = $WORK$ }
+	}
+}
+
+##################################################
+# 宋方：援襄、运粮、死士
+##################################################
+
+# 遣将援襄（不看作用域）。两月后见胜负，此后一年内不能再援
+oe_sy_send_relief_effect = {
+	custom_tooltip = oe_sy_relief_sent_tt
+	hidden_effect = {
+		set_global_variable = {
+			name = oe_sy_relief_cooldown
+			value = yes
+			years = 1
+		}
+		set_global_variable = {
+			name = oe_sy_relief_months
+			value = 2
+		}
+	}
+}
+
+oe_sy_relief_tick_effect = {
+	change_global_variable = {
+		name = oe_sy_relief_months
+		add = -1
+	}
+	if = {
+		limit = { global_var:oe_sy_relief_months <= 0 }
+		oe_sy_resolve_relief_effect = yes
+	}
+}
+
+# 选出主其事之将，存为 scope:oe_sy_relief_general（可能不存在）。需要 oe_sy_save_roles_effect
+# 号令未议定之前（吕文德仍在）为夏贵，史实 1269 年春夏贵两次溯汉赴援；此后按号令取人，不在则取京湖帅
+oe_sy_save_relief_general_effect = {
+	clear_saved_scope = oe_sy_relief_general
+	if = {
+		limit = {
+			global_var:oe_sy_relief_command = flag:divided
+			NOT = { has_global_variable = oe_sy_ev_command }
+			character:oe1260_xia_gui ?= {
+				is_alive = yes
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		character:oe1260_xia_gui = { save_scope_as = oe_sy_relief_general }
+	}
+	else_if = {
+		limit = {
+			global_var:oe_sy_relief_command = flag:divided
+			has_global_variable = oe_sy_ev_command
+			character:oe1260_fan_wenhu ?= {
+				is_alive = yes
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		character:oe1260_fan_wenhu = { save_scope_as = oe_sy_relief_general }
+	}
+	else_if = {
+		limit = {
+			global_var:oe_sy_relief_command = flag:veteran
+			character:oe1260_gao_da ?= {
+				is_alive = yes
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		character:oe1260_gao_da = { save_scope_as = oe_sy_relief_general }
+	}
+	else_if = {
+		limit = {
+			global_var:oe_sy_relief_command = flag:minister
+			exists = scope:oe_sy_minister
+			scope:oe_sy_minister = {
+				is_alive = yes
+				is_imprisoned = no
+			}
+		}
+		scope:oe_sy_minister = { save_scope_as = oe_sy_relief_general }
+	}
+	else_if = {
+		limit = {
+			exists = scope:oe_sy_commander
+			scope:oe_sy_commander = {
+				is_alive = yes
+				is_imprisoned = no
+			}
+		}
+		scope:oe_sy_commander = { save_scope_as = oe_sy_relief_general }
+	}
+}
+
+# 结算一次援襄。底数：分属十五、专任四十、宿将三十五、首相亲往二十五；主将军略以二十四为中点，每两点增减一（史载名将连特质多在二十八以上）；元方工事每成一项减五
+oe_sy_resolve_relief_effect = {
+	oe_sy_drop_variable_effect = { VAR = oe_sy_relief_months }
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_relief_command }
+		}
+		set_global_variable = {
+			name = oe_sy_relief_command
+			value = flag:divided
+		}
+	}
+	oe_sy_save_relief_general_effect = yes
+	set_global_variable = {
+		name = oe_sy_relief_chance
+		value = {
+			value = 15
+			if = {
+				limit = { global_var:oe_sy_relief_command = flag:unified }
+				add = 25
+			}
+			else_if = {
+				limit = { global_var:oe_sy_relief_command = flag:veteran }
+				add = 20
+			}
+			else_if = {
+				limit = { global_var:oe_sy_relief_command = flag:minister }
+				add = 10
+			}
+			if = {
+				limit = { exists = scope:oe_sy_relief_general }
+				add = {
+					value = scope:oe_sy_relief_general.martial
+					subtract = 24
+					multiply = 0.5
+				}
+			}
+			if = {
+				limit = { has_global_variable = oe_sy_work_lumen }
+				subtract = 5
+			}
+			if = {
+				limit = { has_global_variable = oe_sy_work_wanshan }
+				subtract = 5
+			}
+			if = {
+				limit = { has_global_variable = oe_sy_work_navy }
+				subtract = 5
+			}
+			# 郢州既筑新城，援军进退有所凭依
+			if = {
+				limit = { has_global_variable = oe_sy_yingzhou_works }
+				add = 5
+			}
+			if = {
+				limit = { global_var:oe_sy_dominance >= 70 }
+				subtract = 5
+			}
+			min = 5
+			max = 75
+		}
+	}
+	set_global_variable = {
+		name = oe_sy_relief_result
+		value = flag:lost
+	}
+	random = {
+		chance = global_var:oe_sy_relief_chance
+		set_global_variable = {
+			name = oe_sy_relief_result
+			value = flag:won
+		}
+	}
+	if = {
+		limit = { global_var:oe_sy_relief_result = flag:won }
+		set_global_variable = {
+			name = oe_sy_relief_drop
+			value = {
+				integer_range = {
+					min = 20
+					max = 35
+				}
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_month_gain
+			value = {
+				value = 0
+				subtract = global_var:oe_sy_relief_drop
+			}
+		}
+		oe_sy_change_encircle_effect = { VALUE = global_var:oe_sy_month_gain }
+		scope:oe_sy_song = { add_prestige = medium_prestige_gain }
+		if = {
+			limit = { exists = scope:oe_sy_relief_general }
+			scope:oe_sy_relief_general = { add_prestige = medium_prestige_gain }
+		}
+		if = {
+			limit = { global_var:oe_sy_relief_command = flag:minister }
+			oe_sy_change_dominance_effect = { VALUE = 15 }
+		}
+	}
+	else = {
+		scope:oe_sy_song = {
+			add_prestige = medium_prestige_loss
+			remove_treasury_or_gold = minor_treasury_or_gold_value
+		}
+		if = {
+			limit = { exists = scope:oe_sy_relief_general }
+			scope:oe_sy_relief_general = { add_prestige = minor_prestige_loss }
+		}
+		# 首相亲往而败，其威望先受其损
+		if = {
+			limit = { global_var:oe_sy_relief_command = flag:minister }
+			oe_sy_change_dominance_effect = { VALUE = -15 }
+		}
+		# 讳败：专权已重，败状不得尽达，一年之内不能据以改换号令
+		else_if = {
+			limit = { global_var:oe_sy_dominance >= 60 }
+			set_global_variable = {
+				name = oe_sy_defeat_hidden
+				value = yes
+				years = 1
+			}
+		}
+	}
+	oe_sy_pool_quiet_effect = yes
+	# 天子、首相、京湖帅里的玩家各得一报；其余当事的玩家得一条消息
+	every_player = {
+		limit = {
+			OR = {
+				this = scope:oe_sy_song
+				oe_sy_chief_minister_trigger = yes
+				oe_sy_jinghu_commander_trigger = yes
+			}
+		}
+		trigger_event = oe_sy_siege.0040
+	}
+	every_player = {
+		limit = {
+			OR = {
+				this = scope:oe_sy_yuan
+				AND = {
+					oe_sy_xiangyang_defender_trigger = yes
+					NOT = { oe_sy_jinghu_commander_trigger = yes }
+				}
+			}
+		}
+		if = {
+			limit = { global_var:oe_sy_relief_result = flag:won }
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_sy_relief_won_msg
+				desc = oe_sy_relief_won_msg_desc
+				left_icon = scope:oe_sy_song
+			}
+		}
+		else = {
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_sy_relief_lost_msg
+				desc = oe_sy_relief_lost_msg_desc
+				left_icon = scope:oe_sy_song
+			}
+		}
+	}
+	debug_log = "OE song-yuan: a relief of Xiangyang was resolved"
+	debug_log_date = yes
+}
+
+# 犒师运粮（不看作用域）。万山、灌子滩既成，襄樊道绝，所入减半
+oe_sy_send_grain_effect = {
+	if = {
+		limit = { has_global_variable = oe_sy_work_wanshan }
+		custom_tooltip = oe_sy_grain_blocked_tt
+		oe_sy_change_encircle_effect = { VALUE = -3 }
+	}
+	else = {
+		oe_sy_change_encircle_effect = { VALUE = -5 }
+	}
+}
+
+# 募死士入援（不看作用域）：张顺、张贵（宋史卷450）。一局一次
+oe_sy_send_volunteers_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_volunteers }
+		}
+		custom_tooltip = oe_sy_volunteers_tt
+		oe_sy_change_encircle_effect = { VALUE = -15 }
+		hidden_effect = { oe_sy_volunteers_enter_effect = yes }
+	}
+}
+
+# 上一效果专用：记下已募，生二张，张贵入城，张顺战死，再问张贵去留
+oe_sy_volunteers_enter_effect = {
+	set_global_variable = {
+		name = oe_sy_ev_volunteers
+		value = yes
+	}
+	oe_sy_save_rulers_effect = yes
+	oe_sy_save_roles_effect = yes
+	create_character = {
+		name = "oe_sy_name_zhang_shun"
+		location = title:c_junzhou.title_province
+		culture = culture:han
+		faith = scope:oe_sy_song.faith
+		rite = scope:oe_sy_song.rite
+		dynasty = none
+		age = 38
+		gender_female_chance = 0
+		random_traits = no
+		trait = education_martial_2
+		trait = brave
+		trait = diligent
+		martial = 12
+		prowess = 18
+		save_scope_as = oe_sy_zhang_shun
+	}
+	create_character = {
+		name = "oe_sy_name_zhang_gui"
+		location = title:c_junzhou.title_province
+		culture = culture:han
+		faith = scope:oe_sy_song.faith
+		rite = scope:oe_sy_song.rite
+		dynasty = none
+		age = 34
+		gender_female_chance = 0
+		random_traits = no
+		trait = education_martial_2
+		trait = brave
+		trait = stubborn
+		martial = 12
+		prowess = 20
+		save_scope_as = oe_sy_zhang_gui
+	}
+	# 张贵先登入城，留在襄阳守将帐下；没有守将时归朝廷
+	if = {
+		limit = {
+			exists = scope:oe_sy_defender
+			scope:oe_sy_defender = { is_alive = yes }
+		}
+		scope:oe_sy_defender = { add_courtier = scope:oe_sy_zhang_gui }
+	}
+	else = {
+		scope:oe_sy_song = { add_courtier = scope:oe_sy_zhang_gui }
+	}
+	# 张顺殿后战死
+	scope:oe_sy_zhang_shun = {
+		death = { death_reason = death_battle }
+	}
+	oe_sy_pool_quiet_effect = yes
+	oe_sy_ask_front_effect = { EVENT = oe_sy_siege.0041 }
+	scope:oe_sy_yuan = {
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_sy_volunteers_msg
+			desc = oe_sy_volunteers_msg_desc
+			left_icon = scope:oe_sy_zhang_gui
+		}
+	}
+}
+
+# AI 天子：每年援襄一次，间或运粮，围困过四成半后募死士一次
+# 冷却期满后逐月掷骰而不即发，留出工夫给任首相、京湖帅的玩家先行奏请
+# 花费与玩家的决议同一口径，按师臣专权与援襄号令折算
+oe_sy_siege_ai_song_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_song = { is_ai = yes }
+		}
+		if = {
+			limit = {
+				global_var:oe_sy_stage_months >= 5
+				NOT = { has_global_variable = oe_sy_relief_cooldown }
+				NOT = { has_global_variable = oe_sy_relief_months }
+			}
+			random = {
+				chance = 40
+				scope:oe_sy_song = {
+					if = {
+						limit = {
+							treasury_or_gold >= {
+								value = minor_treasury_or_gold_value
+								multiply = oe_sy_relief_cost_mult_value
+							}
+						}
+						remove_treasury_or_gold = {
+							value = minor_treasury_or_gold_value
+							multiply = oe_sy_relief_cost_mult_value
+						}
+					}
+				}
+				oe_sy_send_relief_effect = yes
+			}
+		}
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_volunteers }
+				global_var:oe_sy_encircle >= 45
+				global_var:oe_sy_encircle < 100
+				global_var:oe_sy_stage_months >= 20
+			}
+			random = {
+				chance = 20
+				oe_sy_send_volunteers_effect = yes
+			}
+		}
+		if = {
+			limit = {
+				global_var:oe_sy_encircle >= 40
+				global_var:oe_sy_encircle < 100
+				scope:oe_sy_song = { treasury_or_gold >= medium_treasury_or_gold_value }
+			}
+			random = {
+				chance = 4
+				oe_sy_song_pays_effect = { GOLD = minor_treasury_or_gold_value }
+				oe_sy_send_grain_effect = yes
+			}
+		}
+	}
+}
+
+##################################################
+# 收场判断与定点事件
+##################################################
+
+# 每月月末看有无结局（不看作用域）
+oe_sy_siege_end_check_effect = {
+	# 守将已决意死守：数到头城陷；其间围困降到八十以下，得以不死
+	if = {
+		limit = { has_global_variable = oe_sy_holdout_months }
+		change_global_variable = {
+			name = oe_sy_holdout_months
+			add = -1
+		}
+		if = {
+			limit = { global_var:oe_sy_encircle < 80 }
+			remove_global_variable = oe_sy_holdout_months
+			oe_sy_drop_variable_effect = { VAR = oe_sy_fancheng_asked }
+			oe_sy_drop_variable_effect = { VAR = oe_sy_fancheng_pending }
+			oe_sy_siege_message_effect = {
+				KEY = oe_sy_holdout_saved_msg
+				ICON = scope:oe_sy_song
+			}
+		}
+		else_if = {
+			limit = { global_var:oe_sy_holdout_months <= 0 }
+			remove_global_variable = oe_sy_holdout_months
+			oe_sy_xiangyang_falls_effect = { MODE = storm }
+		}
+	}
+	# 樊城已破而守将四月不答：围困仍满的，作城破论。围困已松，或守将已易人的，前议作罢，围困仍满或再满时重问
+	else_if = {
+		limit = {
+			has_global_variable = oe_sy_fancheng_pending
+			NOT = { has_global_variable = oe_sy_fancheng_asked }
+		}
+		if = {
+			limit = {
+				global_var:oe_sy_encircle >= 100
+				global_var:oe_sy_fancheng_pending ?= title:c_xiangyang.holder
+			}
+			remove_global_variable = oe_sy_fancheng_pending
+			oe_sy_xiangyang_falls_effect = { MODE = storm }
+		}
+		else = {
+			remove_global_variable = oe_sy_fancheng_pending
+		}
+	}
+	# 围困满百：樊城破，襄阳守将抉择。守将不在则城随之陷
+	else_if = {
+		limit = {
+			global_var:oe_sy_encircle >= 100
+			NOT = { has_global_variable = oe_sy_fancheng_asked }
+		}
+		oe_sy_pool_quiet_effect = yes
+		if = {
+			limit = {
+				title:c_xiangyang.holder ?= {
+					is_alive = yes
+					oe_sy_xiangyang_defender_trigger = yes
+				}
+			}
+			set_global_variable = {
+				name = oe_sy_fancheng_asked
+				value = yes
+				days = 120
+			}
+			set_global_variable = {
+				name = oe_sy_fancheng_pending
+				value = title:c_xiangyang.holder
+			}
+			title:c_xiangyang.holder = {
+				save_scope_as = oe_sy_defender
+				trigger_event = oe_sy_siege.0050
+			}
+		}
+		else = {
+			oe_sy_xiangyang_falls_effect = { MODE = storm }
+		}
+	}
+	# 开围满一年而围困归零：解围
+	else_if = {
+		limit = {
+			global_var:oe_sy_encircle <= 0
+			global_var:oe_sy_stage_months >= 12
+			NOT = { has_global_variable = oe_sy_lifted_asked }
+		}
+		set_global_variable = {
+			name = oe_sy_lifted_asked
+			value = yes
+			days = 120
+		}
+		oe_sy_pool_quiet_effect = yes
+		scope:oe_sy_song = { trigger_event = oe_sy_siege.0060 }
+	}
+	# 围城满八年：师老罢兵。樊城已破、守将正待抉择时不算
+	else_if = {
+		limit = {
+			global_var:oe_sy_stage_months >= 96
+			NOT = { has_global_variable = oe_sy_fancheng_asked }
+		}
+		oe_sy_siege_exhausted_effect = yes
+	}
+}
+
+# 师老罢兵（不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan）
+oe_sy_siege_exhausted_effect = {
+	oe_sy_close_siege_effect = { RESULT = invalidated }
+	oe_sy_finish_effect = { RESULT = relief }
+	oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+	scope:oe_sy_song = { trigger_event = oe_sy_siege.0061 }
+}
+
+# 定点事件，同一月至多一件
+oe_sy_siege_event_check_effect = {
+	# 京湖易帅：吕文德去世之后。他在世时也可先议援襄号令：宋帝是玩家的，围城过十四月；其余过三十月。
+	# 在世时议过的，他去世后再议一次，京湖另行任人（史实 1269 年十二月卒，次年正月李庭芝代）
+	if = {
+		limit = {
+			global_var:oe_sy_stage_months >= 2
+			OR = {
+				AND = {
+					NOT = { has_global_variable = oe_sy_ev_command }
+					OR = {
+						NOT = {
+							character:oe1260_lv_wende ?= { is_alive = yes }
+						}
+						global_var:oe_sy_stage_months >= 30
+						AND = {
+							global_var:oe_sy_stage_months >= 14
+							scope:oe_sy_song = { is_ai = no }
+						}
+					}
+				}
+				AND = {
+					has_global_variable = oe_sy_command_before_death
+					NOT = {
+						character:oe1260_lv_wende ?= { is_alive = yes }
+					}
+				}
+			}
+		}
+		oe_sy_ask_command_effect = yes
+	}
+	# 漠北来犯：两汗并立时，一局一次
+	else_if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_north }
+			global_var:oe_sy_stage_months >= 4
+			has_global_variable = oe_toluid_dispute
+			oe_toluid_two_khans_trigger = yes
+		}
+		random = {
+			chance = 8
+			set_global_variable = {
+				name = oe_sy_ev_north
+				value = yes
+			}
+			oe_sy_pool_quiet_effect = yes
+			scope:oe_sy_yuan = { trigger_event = oe_sy_siege.0070 }
+		}
+	}
+}
+
+# 议京湖帅任与援襄号令（不看作用域）。面板决议重议号令时也走这里
+oe_sy_ask_command_effect = {
+	set_global_variable = {
+		name = oe_sy_ev_command
+		value = yes
+	}
+	if = {
+		limit = {
+			character:oe1260_lv_wende ?= { is_alive = yes }
+		}
+		set_global_variable = {
+			name = oe_sy_command_before_death
+			value = yes
+		}
+	}
+	else = {
+		oe_sy_drop_variable_effect = { VAR = oe_sy_command_before_death }
+	}
+	oe_sy_pool_quiet_effect = yes
+	oe_sy_ask_court_effect = { EVENT = oe_sy_siege.0030 }
+}
+
+# 把京湖交给 $PERSON$（不看作用域）：先鄂州，再鄂岳、京湖。
+# 京湖的法理治所在襄阳而帅司在鄂州，无地者直接授京湖会因治所不在原任者手中而跳过，故须先授一州
+# 新任者若知扬州（李庭芝自 1260 年七月起），先以扬州交还两淮帅，免得一人兼领江淮两头
+oe_sy_give_jinghu_effect = {
+	if = {
+		limit = {
+			title:c_yangzhou.holder ?= $PERSON$
+			title:k_huainan.holder ?= {
+				oe_sy_appointable_trigger = yes
+				NOT = { this = $PERSON$ }
+			}
+			# 鄂州授不成的不动，免得他两头落空
+			title:c_ezhou.holder ?= {
+				oe_sy_song_side_trigger = yes
+				OR = {
+					is_ai = yes
+					any_held_title = {
+						tier = tier_county
+						count >= 2
+					}
+				}
+			}
+		}
+		oe_sy_appoint_effect = {
+			TITLE = title:c_yangzhou
+			PERSON = title:k_huainan.holder
+		}
+		# 交出扬州而一时无地的，先收在朝中，免得流落在外
+		oe_sy_prologue_keep_at_court_effect = {
+			PERSON = $PERSON$
+			LIEGE = scope:oe_sy_song
+		}
+	}
+	oe_sy_appoint_effect = {
+		TITLE = title:c_ezhou
+		PERSON = $PERSON$
+	}
+	oe_sy_appoint_effect = {
+		TITLE = title:d_eyue
+		PERSON = $PERSON$
+	}
+	oe_sy_appoint_effect = {
+		TITLE = title:k_shannan
+		PERSON = $PERSON$
+	}
+}
+
+# 京湖待补时交给新任帅臣（不看作用域，oe_sy_siege.0030 专用：scope:oe_sy_command_vacant、scope:oe_sy_new_commander 由该事件存下）
+oe_sy_fill_jinghu_effect = {
+	if = {
+		limit = {
+			exists = scope:oe_sy_command_vacant
+			exists = scope:oe_sy_new_commander
+		}
+		custom_tooltip = oe_sy_jinghu_given_tt
+		if = {
+			limit = {
+				title:c_yangzhou.holder ?= scope:oe_sy_new_commander
+				title:k_huainan.holder ?= {
+					oe_sy_appointable_trigger = yes
+					NOT = { this = scope:oe_sy_new_commander }
+				}
+			}
+			custom_tooltip = oe_sy_yangzhou_returned_tt
+		}
+		hidden_effect = {
+			oe_sy_give_jinghu_effect = { PERSON = scope:oe_sy_new_commander }
+		}
+	}
+}
+
+# 首相之议不行（人物作用域为作答的天子；首相本人作答时不记）
+oe_sy_minister_overruled_effect = {
+	if = {
+		limit = {
+			exists = scope:oe_sy_minister
+			NOT = { this = scope:oe_sy_minister }
+		}
+		scope:oe_sy_minister = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_minister_overruled_opinion
+			}
+		}
+	}
+}
+
+# 首相之议见用（人物作用域同上）
+oe_sy_minister_upheld_effect = {
+	if = {
+		limit = {
+			exists = scope:oe_sy_minister
+			NOT = { this = scope:oe_sy_minister }
+		}
+		scope:oe_sy_minister = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_minister_upheld_opinion
+			}
+		}
+	}
+}
+
+# 暂缓南征三年（不看作用域），累计一次
+oe_sy_plan_defer_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_stage_trigger = { STAGE = 1 }
+		}
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_defer_count }
+			}
+			set_global_variable = {
+				name = oe_sy_defer_count
+				value = 0
+			}
+		}
+		change_global_variable = {
+			name = oe_sy_defer_count
+			add = 1
+		}
+		oe_sy_drop_variable_effect = { VAR = oe_sy_plan_months }
+		set_global_variable = {
+			name = oe_sy_plan_asked
+			value = yes
+			years = 3
+		}
+	}
+}
+
+# 襄阳守将开门或突围（人物作用域为守将）。$MODE$ 为 surrender 或 breakout。作答时围城已了、此议已过，或本人已不守襄阳的不再生效
+oe_sy_defender_choice_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_stage_trigger = { STAGE = 2 }
+			has_global_variable = oe_sy_fancheng_pending
+			oe_sy_xiangyang_defender_trigger = yes
+		}
+		hidden_effect = { remove_global_variable = oe_sy_fancheng_pending }
+		oe_sy_xiangyang_falls_effect = { MODE = $MODE$ }
+	}
+	else = {
+		custom_tooltip = oe_sy_siege_stale_tt
+	}
+}
+
+# 白河口拔堡得手（不看作用域）：方略作罢，两年内不再议。作答时已经开围的，改为大减围困
+oe_sy_baihe_razed_effect = {
+	if = {
+		limit = { oe_sy_stage_trigger = { STAGE = 1 } }
+		oe_sy_drop_variable_effect = { VAR = oe_sy_plan_months }
+		oe_sy_drop_variable_effect = { VAR = oe_sy_plan_shift }
+		set_global_variable = {
+			name = oe_sy_plan_asked
+			value = yes
+			years = 2
+		}
+		set_global_variable = {
+			name = oe_sy_ev_baihe_razed
+			value = yes
+		}
+	}
+	else_if = {
+		limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+		oe_sy_change_encircle_effect = { VALUE = -20 }
+	}
+}
+
+##################################################
+# 事件池
+##################################################
+
+# 每月一次（不看作用域）。每件一局一次；出过事件的三个月内不抽，其余月份一成五，平均约十个月一件
+oe_sy_pool_monthly_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+			NOT = { has_global_variable = oe_sy_pool_quiet }
+		}
+		random = {
+			chance = 15
+			oe_sy_save_rulers_effect = yes
+			oe_sy_save_roles_effect = yes
+			random_list = {
+				# 宋廷：太学生上书
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_students }
+						global_var:oe_sy_dominance >= 35
+						current_date >= 1265.1.1
+					}
+					oe_sy_pool_mark_effect = { NAME = students }
+					oe_sy_ask_court_effect = { EVENT = oe_sy_pool.0100 }
+				}
+				# 宋廷：宫中传闻。旧说系于围城的第三年
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_rumour }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_stage_months >= 30
+						global_var:oe_sy_dominance >= 45
+						exists = scope:oe_sy_minister
+					}
+					oe_sy_pool_mark_effect = { NAME = rumour }
+					oe_sy_ask_court_effect = { EVENT = oe_sy_pool.0101 }
+				}
+				# 宋廷：关子与籴米。关子行于一二六四年十一月
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_money }
+						current_date >= 1264.11.14
+					}
+					oe_sy_pool_mark_effect = { NAME = money }
+					oe_sy_ask_court_effect = { EVENT = oe_sy_pool.0102 }
+				}
+				# 京湖：郢州请援
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_yingzhou }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_stage_months >= 6
+						title:c_yingzhou_2.holder ?= {
+							oe_sy_song_side_trigger = yes
+							NOT = { this = scope:oe_sy_song }
+							NOT = { scope:oe_sy_commander ?= this }
+						}
+					}
+					oe_sy_pool_mark_effect = { NAME = yingzhou }
+					oe_sy_ask_front_effect = { EVENT = oe_sy_pool.0200 }
+				}
+				# 京湖：城中乏薪。襄阳守将是玩家时问他本人
+				15 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_firewood }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_encircle >= 50
+						global_var:oe_sy_encircle < 95
+						exists = scope:oe_sy_defender
+					}
+					oe_sy_pool_mark_effect = { NAME = firewood }
+					if = {
+						limit = {
+							scope:oe_sy_defender = { is_ai = no }
+						}
+						scope:oe_sy_defender = { trigger_event = oe_sy_pool.0201 }
+					}
+					else = {
+						oe_sy_ask_front_effect = { EVENT = oe_sy_pool.0201 }
+					}
+				}
+				# 京湖：燕郡王金印
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_seal }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_stage_months >= 18
+						has_global_variable = oe_sy_liu_zheng_defected
+						character:oe1260_liu_zheng ?= {
+							is_alive = yes
+							is_imprisoned = no
+							oe_sy_yuan_side_trigger = yes
+						}
+					}
+					oe_sy_pool_mark_effect = { NAME = seal }
+					oe_sy_ask_front_effect = { EVENT = oe_sy_pool.0202 }
+				}
+				# 元廷：群臣谏南伐
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_remonstrance }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_stage_months >= 6
+						global_var:oe_sy_encircle < 95
+					}
+					oe_sy_pool_mark_effect = { NAME = remonstrance }
+					scope:oe_sy_yuan = { trigger_event = oe_sy_pool.0300 }
+				}
+				# 元廷：签军与造船
+				10 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_conscripts }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_stage_months >= 4
+						global_var:oe_sy_encircle < 95
+					}
+					oe_sy_pool_mark_effect = { NAME = conscripts }
+					scope:oe_sy_yuan = { trigger_event = oe_sy_pool.0301 }
+				}
+				# 元廷：炮匠应诏。须旭烈兀兀鲁思有主而未与大汗交战
+				15 = {
+					trigger = {
+						NOT = { has_global_variable = oe_sy_ev_pool_artisans }
+						oe_sy_stage_trigger = { STAGE = 2 }
+						global_var:oe_sy_stage_months >= 24
+						NOT = { has_global_variable = oe_sy_work_trebuchet }
+						NOT = { global_var:oe_sy_work_current ?= flag:trebuchet }
+						title:e_ilkhanate.holder ?= {
+							NOT = { this = scope:oe_sy_yuan }
+							NOT = { is_at_war_with = scope:oe_sy_yuan }
+						}
+					}
+					oe_sy_pool_mark_effect = { NAME = artisans }
+					scope:oe_sy_yuan = { trigger_event = oe_sy_pool.0302 }
+				}
+			}
+		}
+	}
+}
+
+# 粟运前线（不看作用域，oe_sy_pool.0102 专用）：围城中减围困，平时充京湖帅之军储
+oe_sy_front_grain_effect = {
+	if = {
+		limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+		oe_sy_change_encircle_effect = { VALUE = -5 }
+	}
+	else_if = {
+		limit = { exists = scope:oe_sy_commander }
+		scope:oe_sy_commander = {
+			add_gold = medium_gold_value
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_succoured_opinion
+			}
+		}
+	}
+	else = {
+		custom_tooltip = oe_sy_grain_stored_tt
+	}
+}
+
+# 郢州守臣对作答者的好感（人物作用域为作答者，oe_sy_pool.0200 专用）。作答者就是他本人的不记
+oe_sy_yingzhou_opinion_effect = {
+	if = {
+		limit = {
+			exists = scope:oe_sy_yingzhou_holder
+			NOT = { this = scope:oe_sy_yingzhou_holder }
+		}
+		save_scope_as = oe_sy_yingzhou_asked
+		scope:oe_sy_yingzhou_holder = {
+			add_opinion = {
+				target = scope:oe_sy_yingzhou_asked
+				modifier = $MODIFIER$
+			}
+		}
+	}
+}
+
+# 记下事件池里的一件已出，并静默三个月
+oe_sy_pool_mark_effect = {
+	set_global_variable = {
+		name = oe_sy_ev_pool_$NAME$
+		value = yes
+	}
+	oe_sy_pool_quiet_effect = yes
+}
