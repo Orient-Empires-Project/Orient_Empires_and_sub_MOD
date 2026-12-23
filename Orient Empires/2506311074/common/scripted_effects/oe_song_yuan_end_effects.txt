@@ -1,0 +1,936 @@
+﻿# [OE] 南宋线收尾：整军期与伐宋期的月结、归使纳币、沿江诸将去就、改元至元、建国号大元、大事通知
+# 对外接口：oe_sy_interval_monthly_effect、oe_sy_conquest_monthly_effect、oe_sy_era_monthly_effect、oe_sy_news_effect
+# 本文件自用的全局变量（全部只在 oe_sy_active 期间读写）：
+#   oe_sy_ev_blame、oe_sy_ev_envoy、oe_sy_ev_zhiyuan   谁任其咎、归使纳币、改元至元已议过
+#   oe_sy_edict_asked（一年）、oe_sy_edict_wait（一年）   伐宋诏已送达、元主暂缓一年；oe_sy_edict_waits 已暂缓的次数
+#   oe_sy_payment_offered   宋曾许岁币
+#   oe_sy_payment_done      三年岁币已立过约；oe_sy_payment_paid（一年）本年岁币已付
+#   oe_sy_envoy_returned    郝经已北归
+#   oe_sy_gaoting_open（一年）  皋亭山一事正待宋帝裁决
+#   oe_sy_holds_open（一年）    江防复振一事正待宋帝裁决
+#   oe_sy_no_war_months     伐宋阶段而两君没有交战的月数
+#   oe_sy_court_fled        宋廷已播迁一次
+# 收场时由 oe_sy_end_clear_variables_effect 清去；皋亭山、江防复振两项由 oe_sy_clear_story_variables_effect 清
+# 另读 oe_sy_song_lost_war：伐宋之战宋已战败，由 oe_sy_war.0002 写入
+# 人物标记：oe_sy_li_dismissed（李庭芝罢京湖，待起复）、oe_sy_house_released（已准解边任，不因招谕而降）、oe_sy_sworn（誓守，不再受招谕）、
+#   oe_sy_gaoting_asked、oe_sy_holds_asked（这位宋帝已被问过皋亭山、江防复振；逾期不答的，月结代为了结。都城收复或出奔之后，前一项撤去）
+
+##################################################
+# 第 3 阶段：整军
+##################################################
+
+# 每月一次（不看作用域）。同一月至多出一件事；两君若已在别处交战则暂停
+oe_sy_interval_monthly_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			has_global_variable = oe_sy_stage_months
+			oe_sy_stage_trigger = { STAGE = 3 }
+			oe_sy_rulers_trigger = yes
+			NOT = { oe_sy_at_war_trigger = yes }
+		}
+		oe_sy_save_rulers_effect = yes
+		oe_sy_li_tingzhi_recall_effect = yes
+		# 受币缓师期内：每年输币，不议兵事
+		if = {
+			limit = { has_global_variable = oe_sy_payment_truce }
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_sy_payment_paid }
+				}
+				oe_sy_payment_pay_effect = yes
+			}
+		}
+		# 满十年仍未南伐：北方无意于此，故事不能一直挂着
+		else_if = {
+			limit = { global_var:oe_sy_stage_months >= 120 }
+			oe_sy_finish_effect = { RESULT = north }
+			oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+			# 0901 在这种收场里不发给元主，另行知会，同第 1 阶段逾期（oe_sy_monthly_effect）
+			scope:oe_sy_yuan = {
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_sy_expired_msg
+					desc = oe_sy_expired_msg_desc
+					left_icon = scope:oe_sy_song
+				}
+			}
+		}
+		# 襄阳陷后次月：谁任其咎
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_blame }
+				global_var:oe_sy_stage_months >= 2
+			}
+			set_global_variable = {
+				name = oe_sy_ev_blame
+				value = yes
+			}
+			oe_sy_ask_court_effect = { EVENT = oe_sy_end.0010 }
+		}
+		# 第八月：归使纳币
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_envoy }
+				global_var:oe_sy_stage_months >= 8
+			}
+			set_global_variable = {
+				name = oe_sy_ev_envoy
+				value = yes
+			}
+			oe_sy_ask_court_effect = { EVENT = oe_sy_end.0020 }
+		}
+		# 第十八至二十四月：伐宋诏（史实自吕文焕降至下诏问罪约十六月，至伯颜出师约十九月）
+		else_if = {
+			limit = {
+				global_var:oe_sy_stage_months >= 18
+				NOT = { has_global_variable = oe_sy_edict_asked }
+				NOT = { has_global_variable = oe_sy_edict_wait }
+				# AI 大汗另有战事时先不议，至多拖到第三年
+				OR = {
+					scope:oe_sy_yuan = {
+						OR = {
+							is_ai = no
+							is_at_war = no
+						}
+					}
+					global_var:oe_sy_stage_months >= 36
+				}
+			}
+			if = {
+				limit = { global_var:oe_sy_stage_months >= 24 }
+				oe_sy_send_edict_event_effect = yes
+			}
+			else = {
+				random = {
+					chance = 20
+					oe_sy_send_edict_event_effect = yes
+				}
+			}
+		}
+	}
+}
+
+# 把伐宋诏送给元主（不看作用域，需要 scope:oe_sy_yuan）。一年之内不重复送，免得玩家久不作答时叠出几份
+oe_sy_send_edict_event_effect = {
+	set_global_variable = {
+		name = oe_sy_edict_asked
+		value = yes
+		years = 1
+	}
+	scope:oe_sy_yuan = { trigger_event = oe_sy_end.0030 }
+}
+
+# 李庭芝罢后起复，专守淮东（史实 1273 年四月罢，十一月两淮分阃：庭芝淮东，夏贵淮西）。不看作用域
+oe_sy_li_tingzhi_recall_effect = {
+	if = {
+		limit = {
+			global_var:oe_sy_stage_months >= 9
+			character:oe1260_li_tingzhi ?= { has_character_flag = oe_sy_li_dismissed }
+		}
+		character:oe1260_li_tingzhi = {
+			remove_character_flag = oe_sy_li_dismissed
+			if = {
+				limit = {
+					is_alive = yes
+					oe_sy_song_side_trigger = yes
+				}
+				oe_sy_reconcile_effect = yes
+				save_scope_as = oe_sy_li
+			}
+		}
+		if = {
+			limit = { exists = scope:oe_sy_li }
+			# 罢居无地的，授以扬州；现任为玩家、天子本人或已不属宋时不动
+			if = {
+				limit = {
+					scope:oe_sy_li = {
+						is_ai = yes
+						is_landed = no
+						is_imprisoned = no
+					}
+					title:c_yangzhou.holder ?= {
+						is_ai = yes
+						oe_sy_song_side_trigger = yes
+						NOT = { this = scope:oe_sy_song }
+					}
+				}
+				oe_sy_appoint_effect = {
+					TITLE = title:c_yangzhou
+					PERSON = character:oe1260_li_tingzhi
+				}
+			}
+			if = {
+				limit = {
+					scope:oe_sy_li = { has_title = title:c_yangzhou }
+				}
+				oe_sy_li_recalled_message_effect = { DESC = oe_sy_li_recalled_msg_desc }
+			}
+			# 无人可代而仍领本任的，或扬州不便授他的
+			else = {
+				oe_sy_li_recalled_message_effect = { DESC = oe_sy_li_recalled_msg_desc_plain }
+			}
+		}
+	}
+}
+
+# 上一效果专用：知会宋方玩家，需要 scope:oe_sy_li
+oe_sy_li_recalled_message_effect = {
+	every_player = {
+		limit = { oe_sy_song_side_trigger = yes }
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_sy_li_recalled_msg
+			desc = $DESC$
+			left_icon = scope:oe_sy_li
+		}
+	}
+}
+
+# 罢李庭芝京湖之任，以汪立信代之（史实 1273 年四月）。不看作用域，需要 scope:oe_sy_song
+# 汪立信已死、为玩家或不属宋时，李庭芝只是离心，头衔不动。罢后别无州郡的，留在宋廷，以待起复
+oe_sy_dismiss_li_tingzhi_effect = {
+	if = {
+		limit = {
+			character:oe1260_li_tingzhi ?= {
+				is_alive = yes
+				is_ai = yes
+			}
+		}
+		if = {
+			limit = {
+				character:oe1260_wang_lixin ?= {
+					is_alive = yes
+					is_ai = yes
+					is_imprisoned = no
+					oe_sy_song_side_trigger = yes
+				}
+			}
+			# 授路时治所鄂州与鄂岳一道随授，见 oe_sy_appoint_effect；没有路的，逐级看道与州
+			if = {
+				limit = {
+					character:oe1260_li_tingzhi = { has_title = title:k_shannan }
+				}
+				oe_sy_appoint_effect = {
+					TITLE = title:k_shannan
+					PERSON = character:oe1260_wang_lixin
+				}
+			}
+			else_if = {
+				limit = {
+					character:oe1260_li_tingzhi = { has_title = title:d_eyue }
+				}
+				oe_sy_appoint_effect = {
+					TITLE = title:d_eyue
+					PERSON = character:oe1260_wang_lixin
+				}
+			}
+			else_if = {
+				limit = {
+					character:oe1260_li_tingzhi = { has_title = title:c_ezhou }
+				}
+				oe_sy_appoint_effect = {
+					TITLE = title:c_ezhou
+					PERSON = character:oe1260_wang_lixin
+				}
+			}
+		}
+		oe_sy_prologue_keep_at_court_effect = {
+			PERSON = character:oe1260_li_tingzhi
+			LIEGE = scope:oe_sy_song
+		}
+		character:oe1260_li_tingzhi = { add_character_flag = oe_sy_li_dismissed }
+	}
+}
+
+##################################################
+# 归使纳币
+##################################################
+
+# 送郝经北归（不看作用域，需要 scope:oe_sy_yuan）。无人可归时只清去“郝经被拘”
+oe_sy_return_envoy_effect = {
+	if = {
+		limit = {
+			character:han_13735 ?= {
+				is_alive = yes
+				is_ai = yes
+			}
+		}
+		character:han_13735 = {
+			if = {
+				limit = { is_imprisoned = yes }
+				release_from_prison = yes
+			}
+			# 已在元主廷中的（囚于他国时仍记在原主宫廷里）不必再移。宋亡之后旧帝已是元臣，故只看是否在元主本人廷中
+			save_scope_as = oe_sy_returning_envoy
+			if = {
+				limit = {
+					is_ruler = no
+					NOT = { is_courtier_of = scope:oe_sy_yuan }
+				}
+				scope:oe_sy_yuan = { add_courtier = scope:oe_sy_returning_envoy }
+			}
+		}
+	}
+	if = {
+		limit = { has_global_variable = oe_sy_envoy_held }
+		remove_global_variable = oe_sy_envoy_held
+	}
+	set_global_variable = {
+		name = oe_sy_envoy_returned
+		value = yes
+	}
+}
+
+# 受币缓师三年（不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan）
+# 年限据汪立信移书“许输岁币以缓师期，不二三年，边遽稍休，藩垣稍固”（宋史卷416）
+# 事件搁置期间元主已用决议开战、已在另一份事件里受币，或故事已收场的，作答不再生效。立约之后回报宋廷（oe_sy_end.0022）
+oe_sy_payment_begin_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_stage_trigger = { STAGE = 3 }
+			NOT = { oe_sy_at_war_trigger = yes }
+			NOT = { has_global_variable = oe_sy_payment_truce }
+		}
+		custom_tooltip = oe_sy_payment_truce_tt
+		custom_tooltip = oe_sy_payment_yearly_tt
+		custom_tooltip = oe_sy_payment_repair_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_payment_truce
+				value = yes
+				years = 3
+			}
+			set_global_variable = {
+				name = oe_sy_payment_done
+				value = yes
+			}
+			scope:oe_sy_song = {
+				add_truce_both_ways = {
+					character = scope:oe_sy_yuan
+					years = 3
+					override = yes
+					name = OE_SY_TRUCE_PAYMENT
+				}
+				add_character_modifier = {
+					modifier = oe_sy_border_repair_modifier
+					years = 3
+				}
+			}
+			oe_sy_payment_pay_effect = yes
+			save_scope_value_as = {
+				name = oe_sy_payment_accepted
+				value = yes
+			}
+			oe_sy_ask_court_effect = { EVENT = oe_sy_end.0022 }
+		}
+	}
+	else = {
+		custom_tooltip = oe_sy_siege_stale_tt
+	}
+}
+
+# 输一年岁币（不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan）。月结每 30 天一次，期限取 370 天，三年之内恰输三次
+oe_sy_payment_pay_effect = {
+	set_global_variable = {
+		name = oe_sy_payment_paid
+		value = yes
+		days = 370
+	}
+	scope:oe_sy_song = {
+		pay_short_term_gold = {
+			target = scope:oe_sy_yuan
+			gold = medium_gold_value
+		}
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_sy_payment_msg
+			desc = oe_sy_payment_msg_song
+			left_icon = scope:oe_sy_yuan
+		}
+	}
+	scope:oe_sy_yuan = {
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_sy_payment_msg
+			desc = oe_sy_payment_msg_yuan
+			left_icon = scope:oe_sy_song
+		}
+	}
+}
+
+# 岁币为常，南北各守其境（不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan）：故事以“纳币缓师”收场，另立十年停战
+# 作答时局面已变的不生效，同上
+oe_sy_payment_settle_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_stage_trigger = { STAGE = 3 }
+			NOT = { oe_sy_at_war_trigger = yes }
+		}
+		custom_tooltip = oe_sy_payment_settle_tt
+		custom_tooltip = oe_sy_payment_coexist_tt
+		hidden_effect = {
+			oe_sy_payment_pay_effect = yes
+			oe_sy_finish_effect = { RESULT = payment }
+			scope:oe_sy_song = {
+				add_truce_both_ways = {
+					character = scope:oe_sy_yuan
+					years = 10
+					override = yes
+					name = OE_SY_TRUCE_PAYMENT
+				}
+			}
+			oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+		}
+	}
+	else = {
+		custom_tooltip = oe_sy_siege_stale_tt
+	}
+}
+
+##################################################
+# 第 4 阶段：伐宋
+##################################################
+
+# 每月一次（不看作用域）
+oe_sy_conquest_monthly_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			has_global_variable = oe_sy_stage_months
+			oe_sy_stage_trigger = { STAGE = 4 }
+			oe_sy_rulers_trigger = yes
+			# 皋亭山、江防复振两事正待裁决时，不再另出事端；议罢兵而其间宋已战败的，不必再等
+			NOT = { has_global_variable = oe_sy_gaoting_open }
+			OR = {
+				NOT = { has_global_variable = oe_sy_holds_open }
+				has_global_variable = oe_sy_song_lost_war
+			}
+		}
+		oe_sy_save_rulers_effect = yes
+		# 都城不在北军手里（已收复，或战事已了），前次皋亭山之问即成过去：撤去标记，日后再陷时仍先问一次。宋已战败的不撤，下面据此结算
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_song_lost_war }
+				scope:oe_sy_song = {
+					has_character_flag = oe_sy_gaoting_asked
+					NOT = {
+						capital_county ?= {
+							county_controller.top_liege ?= scope:oe_sy_yuan
+						}
+					}
+				}
+			}
+			scope:oe_sy_song = { remove_character_flag = oe_sy_gaoting_asked }
+		}
+		# 宋已战败：这位天子尚未被问过的（如其间新君即位），发皋亭山；问过而逾期不答的，径行结算
+		if = {
+			limit = { has_global_variable = oe_sy_song_lost_war }
+			oe_sy_clear_global_effect = { NAME = oe_sy_holds_open }
+			if = {
+				limit = {
+					NOT = { oe_sy_at_war_trigger = yes }
+					scope:oe_sy_song = {
+						NOT = { has_character_flag = oe_sy_gaoting_asked }
+					}
+				}
+				scope:oe_sy_song = { trigger_event = oe_sy_end.0050 }
+			}
+			else = {
+				oe_sy_song_falls_effect = yes
+			}
+		}
+		# 战争以别的方式结束（作废等）：连续两月没有交战，按江防复振收场。隔一月再查，免得与战争结算的次日事件相撞
+		else_if = {
+			limit = {
+				NOT = { oe_sy_at_war_trigger = yes }
+			}
+			if = {
+				limit = { has_global_variable = oe_sy_no_war_months }
+				remove_global_variable = oe_sy_no_war_months
+				oe_sy_ask_river_holds_effect = yes
+			}
+			else = {
+				set_global_variable = {
+					name = oe_sy_no_war_months
+					value = 1
+				}
+			}
+		}
+		else = {
+			if = {
+				limit = { has_global_variable = oe_sy_no_war_months }
+				remove_global_variable = oe_sy_no_war_months
+			}
+			# 宋帝的都城在元方手里（播迁之后也算新都）：皋亭山。问过而逾一年不答、都城仍未收复的，径行结算，免得年限一直轮不到
+			if = {
+				limit = {
+					scope:oe_sy_song = {
+						capital_county ?= {
+							county_controller.top_liege ?= scope:oe_sy_yuan
+						}
+					}
+				}
+				if = {
+					limit = {
+						scope:oe_sy_song = { has_character_flag = oe_sy_gaoting_asked }
+					}
+					oe_sy_song_falls_effect = yes
+				}
+				else = {
+					scope:oe_sy_song = { trigger_event = oe_sy_end.0050 }
+				}
+			}
+			# 连战八年不决：北军战争分数不到五十，作江防复振论；北军仍占上风的，再待二年，满十年作宋方战败论
+			# 后一种不经 oe_sy_settle_story_war_effect，由宣战理由的 on_victory 次日发皋亭山
+			else_if = {
+				limit = {
+					global_var:oe_sy_stage_months >= 96
+					scope:oe_sy_yuan = {
+						NOT = {
+							any_character_war = {
+								using_cb = oe_sy_conquest_cb
+								attacker_war_score >= 50
+							}
+						}
+					}
+				}
+				oe_sy_ask_river_holds_effect = yes
+			}
+			else_if = {
+				limit = { global_var:oe_sy_stage_months >= 120 }
+				scope:oe_sy_yuan = {
+					every_character_war = {
+						limit = { using_cb = oe_sy_conquest_cb }
+						end_war = attacker
+					}
+				}
+			}
+			# 第三、六、九月：沿江诸将去就
+			else_if = {
+				limit = {
+					OR = {
+						global_var:oe_sy_stage_months = 3
+						global_var:oe_sy_stage_months = 6
+						global_var:oe_sy_stage_months = 9
+					}
+				}
+				oe_sy_river_commanders_effect = yes
+			}
+		}
+	}
+}
+
+# 以江防复振请宋帝裁决（不看作用域，需要 scope:oe_sy_song）。问过而逾一年不答的，径行结算
+oe_sy_ask_river_holds_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_song = { has_character_flag = oe_sy_holds_asked }
+		}
+		oe_sy_song_holds_effect = yes
+	}
+	else = {
+		scope:oe_sy_song = { trigger_event = oe_sy_end.0060 }
+	}
+}
+
+# 沿江诸将去就（不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan）
+# 名单：京湖、两淮、江东西、荆南、夔路的宋方有地将帅里，已离心的；襄阳守将降元之后，吕氏一门及旧部未获准解任的也在内
+#（史实吕文焕随军招谕，黄、蕲、江、安庆的亲旧相继开城）
+# 只有与元方所领或所占各州相邻的才会动摇，分三遍问，前面的人降了，后面相邻的才轮到，归附之地因此连成一片
+oe_sy_river_commanders_effect = {
+	scope:oe_sy_song = {
+		every_vassal_or_below = {
+			limit = {
+				is_landed = yes
+				highest_held_title_tier >= tier_county
+				NOT = { has_character_flag = oe_sy_sworn }
+				capital_county ?= {
+					OR = {
+						target_is_de_jure_liege_or_above = title:k_shannan
+						target_is_de_jure_liege_or_above = title:k_huainan
+						target_is_de_jure_liege_or_above = title:k_jiangdong
+						target_is_de_jure_liege_or_above = title:k_jiangxi
+						target_is_de_jure_liege_or_above = title:k_hunan
+						target_is_de_jure_liege_or_above = title:k_kuizhou
+					}
+				}
+				OR = {
+					oe_sy_estranged_trigger = yes
+					AND = {
+						has_global_variable = oe_sy_lv_wenhuan_surrendered
+						has_character_flag = oe_sy_jinghu_house
+						NOT = { has_character_flag = oe_sy_house_released }
+					}
+				}
+			}
+			add_to_list = oe_sy_waverers
+		}
+	}
+	oe_sy_waverers_pass_effect = yes
+	oe_sy_waverers_pass_effect = yes
+	oe_sy_waverers_pass_effect = yes
+	if = {
+		limit = { exists = scope:oe_sy_defector }
+		oe_sy_ask_court_effect = { EVENT = oe_sy_end.0040 }
+		scope:oe_sy_yuan = {
+			send_interface_message = {
+				type = event_generic_good_text
+				title = oe_sy_defectors_msg
+				desc = oe_sy_defectors_msg_desc
+				left_icon = scope:oe_sy_defector
+			}
+		}
+	}
+}
+
+# 问一遍名单 oe_sy_waverers 里与元方相邻而尚未问过的人。第一个降者存为 scope:oe_sy_defector，第二个存为 scope:oe_sy_defector_2
+oe_sy_waverers_pass_effect = {
+	every_in_list = {
+		list = oe_sy_waverers
+		limit = {
+			is_alive = yes
+			is_landed = yes
+			is_imprisoned = no
+			oe_sy_song_side_trigger = yes
+			NOT = { is_in_list = oe_sy_waverers_asked }
+			any_sub_realm_county = {
+				any_neighboring_county = {
+					OR = {
+						holder.top_liege ?= scope:oe_sy_yuan
+						county_controller.top_liege ?= scope:oe_sy_yuan
+					}
+				}
+			}
+		}
+		add_to_list = oe_sy_waverers_asked
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_sy_end.0041
+		}
+		else = {
+			random = {
+				chance = 30
+				modifier = {
+					add = 30
+					has_global_variable = oe_sy_lv_wenhuan_surrendered
+					oe_sy_estranged_trigger = yes
+				}
+				if = {
+					limit = { NOT = { exists = scope:oe_sy_defector } }
+					save_scope_as = oe_sy_defector
+				}
+				else_if = {
+					limit = { NOT = { exists = scope:oe_sy_defector_2 } }
+					save_scope_as = oe_sy_defector_2
+				}
+				oe_sy_commander_defects_effect = yes
+			}
+		}
+	}
+}
+
+# 并治吕氏之罪：吕氏一门及旧部里有地而与元境相接者，一人当场投元（不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan）
+# 先取爵位低的，免得一人带走整路；须与元境相接，免得宋境腹地留下一块飞地
+oe_sy_house_defector_effect = {
+	scope:oe_sy_song = {
+		ordered_vassal_or_below = {
+			limit = {
+				is_landed = yes
+				is_ai = yes
+				is_imprisoned = no
+				highest_held_title_tier >= tier_county
+				has_character_flag = oe_sy_jinghu_house
+				any_sub_realm_county = {
+					any_neighboring_county = { holder.top_liege ?= scope:oe_sy_yuan }
+				}
+			}
+			order_by = {
+				value = 0
+				subtract = highest_held_title_tier
+			}
+			save_scope_as = oe_sy_defector
+		}
+	}
+	# 名单里只有玩家时，由其自定去就
+	if = {
+		limit = { NOT = { exists = scope:oe_sy_defector } }
+		scope:oe_sy_song = {
+			random_vassal_or_below = {
+				limit = {
+					is_ai = no
+					is_landed = yes
+					is_imprisoned = no
+					has_character_flag = oe_sy_jinghu_house
+					any_sub_realm_county = {
+						any_neighboring_county = { holder.top_liege ?= scope:oe_sy_yuan }
+					}
+				}
+				trigger_event = oe_sy_end.0041
+			}
+		}
+	}
+	else = {
+		scope:oe_sy_defector = { oe_sy_commander_defects_effect = yes }
+		every_player = {
+			limit = {
+				OR = {
+					oe_sy_song_side_trigger = yes
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_sy_defectors_msg
+				desc = oe_sy_house_defector_msg_desc
+				left_icon = scope:oe_sy_defector
+			}
+		}
+	}
+}
+
+# 准吕氏一门及旧部自请解任（不看作用域）：去其离心，日后也不因招谕而降，所领州郡不动。人选同 oe_sy_jinghu_house（开局打在这六人身上，不随继承扩大）
+oe_sy_release_house_effect = {
+	oe_sy_release_house_member_effect = { PERSON = oe1260_lv_wende }
+	oe_sy_release_house_member_effect = { PERSON = oe1260_lv_wenhuan }
+	oe_sy_release_house_member_effect = { PERSON = oe1260_lv_wenfu }
+	oe_sy_release_house_member_effect = { PERSON = oe1260_lv_shikui }
+	oe_sy_release_house_member_effect = { PERSON = oe1260_su_liuyi }
+	oe_sy_release_house_member_effect = { PERSON = oe1260_fan_wenhu }
+}
+
+oe_sy_release_house_member_effect = {
+	if = {
+		limit = {
+			character:$PERSON$ ?= {
+				is_alive = yes
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		character:$PERSON$ = {
+			add_character_flag = oe_sy_house_released
+			if = {
+				limit = { has_character_flag = oe_sy_estranged }
+				oe_sy_reconcile_effect = yes
+			}
+		}
+	}
+}
+
+# 临安既陷，奉帝出奔，以 $COUNTY$ 为行在（人物作用域为宋帝，存为 scope:oe_sy_song）
+# 收地写法同旧分支 oe_sj_take_capital_effect；原主须另有别的州，不致失地
+oe_sy_court_flees_effect = {
+	if = {
+		limit = {
+			NOT = { $COUNTY$.holder ?= scope:oe_sy_song }
+		}
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_sy_flight_change
+			add_claim_on_loss = no
+		}
+		$COUNTY$ = {
+			change_title_holder = {
+				holder = scope:oe_sy_song
+				change = scope:oe_sy_flight_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_flight_change
+	}
+	if = {
+		limit = { $COUNTY$.holder ?= scope:oe_sy_song }
+		set_realm_capital = $COUNTY$
+		if = {
+			limit = { has_title = title:h_china }
+			title:h_china = { set_capital_county = $COUNTY$ }
+		}
+		domicile ?= { move_domicile = $COUNTY$.title_province }
+	}
+	set_global_variable = {
+		name = oe_sy_court_fled
+		value = yes
+	}
+	if = {
+		limit = { has_global_variable = oe_sy_gaoting_open }
+		remove_global_variable = oe_sy_gaoting_open
+	}
+	# 新都若再陷，仍先问一次
+	if = {
+		limit = { has_character_flag = oe_sy_gaoting_asked }
+		remove_character_flag = oe_sy_gaoting_asked
+	}
+	debug_log = "OE song-yuan: the Song court fled from the fallen capital"
+	debug_log_date = yes
+}
+
+# 收场时清本组变量，由 oe_sy_end_stories_effect 调用。史事已否发生的（oe_sy_ev_*、郝经已北归、已建国号）留着
+oe_sy_end_clear_variables_effect = {
+	oe_sy_clear_global_effect = { NAME = oe_sy_edict_asked }
+	oe_sy_clear_global_effect = { NAME = oe_sy_edict_wait }
+	oe_sy_clear_global_effect = { NAME = oe_sy_edict_waits }
+	oe_sy_clear_global_effect = { NAME = oe_sy_payment_offered }
+	oe_sy_clear_global_effect = { NAME = oe_sy_payment_done }
+	oe_sy_clear_global_effect = { NAME = oe_sy_payment_paid }
+	oe_sy_clear_global_effect = { NAME = oe_sy_no_war_months }
+	oe_sy_clear_global_effect = { NAME = oe_sy_court_fled }
+}
+
+##################################################
+# 改元至元、建国号大元
+##################################################
+
+# 每月一次（不看作用域）
+oe_sy_era_monthly_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_toluid_settled_trigger = yes
+		}
+		# 汗位既定，改元至元（元史卷5：至元元年八月丁巳，即 1264.9.7，在阿里不哥归降之后）。漠北游牧大汗不用汉式年号
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_zhiyuan }
+				title:e_mongol_empire.holder = {
+					has_nianhao_trigger = yes
+					NOT = { government_has_flag = government_is_nomadic }
+				}
+			}
+			set_global_variable = {
+				name = oe_sy_ev_zhiyuan
+				value = yes
+			}
+			title:e_mongol_empire.holder = {
+				if = {
+					limit = { is_ai = yes }
+					oe_sy_era_zhiyuan_effect = yes
+				}
+				else = {
+					trigger_event = oe_sy_end.0071
+				}
+			}
+		}
+		# AI 元主于 1271 年十一月以后建国号（元史卷7：至元八年十一月乙亥，即 1271.12.18）。玩家用决议
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_yuan_named }
+				current_date >= 1271.12.1
+				title:e_mongol_empire.holder = {
+					is_ai = yes
+					NOT = { has_title = title:h_china }
+					NOT = { government_has_flag = government_is_nomadic }
+					capital_county ?= {
+						OR = {
+							this = title:c_lxj_huanzhou
+							target_is_de_jure_liege_or_above = title:h_china
+							target_is_de_jure_liege_or_above = title:e_andong
+						}
+					}
+				}
+			}
+			title:e_mongol_empire.holder = { oe_sy_found_yuan_effect = yes }
+		}
+	}
+}
+
+# 改元至元（人物作用域为大蒙古国之主）。写法同 oe_start_1260_nianhao_mongol_effect
+oe_sy_era_zhiyuan_effect = {
+	custom_tooltip = oe_sy_era_zhiyuan_tt
+	hidden_effect = {
+		# 自拟的年号优先于 nianhao_title 显示，改元时去掉
+		if = {
+			limit = { has_variable = custom_nianhao_new }
+			remove_variable = custom_nianhao_new
+		}
+		set_variable = {
+			name = nianhao_title
+			value = flag:oe_nianhao_zhiyuan
+		}
+		set_variable = {
+			name = nianhao_date
+			value = 1
+		}
+	}
+	add_character_modifier = {
+		modifier = oe_sy_era_amnesty_modifier
+		years = 3
+	}
+}
+
+# 建国号大元（人物作用域为大蒙古国之主）：只改国名，不改年号、政体，不另授头衔
+oe_sy_found_yuan_effect = {
+	custom_tooltip = oe_sy_found_yuan_tt
+	hidden_effect = {
+		title:e_mongol_empire = { set_title_name = oe_sy_n_yuan }
+		set_global_variable = {
+			name = oe_sy_yuan_named
+			value = yes
+		}
+	}
+	add_prestige = major_prestige_gain
+	add_legitimacy = medium_legitimacy_gain
+	every_vassal = {
+		limit = {
+			highest_held_title_tier >= tier_county
+			culture = { has_cultural_pillar = heritage_chinese }
+		}
+		custom = oe_sy_han_vassals
+		add_opinion = {
+			target = title:e_mongol_empire.holder
+			modifier = oe_sy_yuan_named_opinion
+		}
+	}
+	hidden_effect = {
+		save_scope_as = oe_sy_yuan
+		oe_sy_news_effect = { EVENT = oe_sy_end.0902 }
+		debug_log = "OE song-yuan: the dynastic name Great Yuan was proclaimed"
+		debug_log_date = yes
+	}
+}
+
+##################################################
+# 大事通知
+##################################################
+
+# 把通知事件 $EVENT$ 发给与宋、元任一方在外交范围内的所有玩家（不看作用域）
+# 当事人另有正文事件的，由各通知事件自己的 trigger 排除。调用处已存 scope:oe_sy_song、scope:oe_sy_yuan 的照用（宋亡之后头衔已易主，不能重存）
+oe_sy_news_effect = {
+	if = {
+		limit = {
+			NOT = { exists = scope:oe_sy_song }
+			exists = title:h_china.holder
+		}
+		title:h_china.holder = { save_scope_as = oe_sy_song }
+	}
+	if = {
+		limit = {
+			NOT = { exists = scope:oe_sy_yuan }
+			exists = title:e_mongol_empire.holder
+		}
+		title:e_mongol_empire.holder = { save_scope_as = oe_sy_yuan }
+	}
+	every_player = {
+		limit = {
+			OR = {
+				AND = {
+					exists = scope:oe_sy_song
+					OR = {
+						this = scope:oe_sy_song
+						top_liege = scope:oe_sy_song
+						in_diplomatic_range = scope:oe_sy_song
+					}
+				}
+				AND = {
+					exists = scope:oe_sy_yuan
+					OR = {
+						this = scope:oe_sy_yuan
+						top_liege = scope:oe_sy_yuan
+						in_diplomatic_range = scope:oe_sy_yuan
+					}
+				}
+			}
+		}
+		trigger_event = $EVENT$
+	}
+}
