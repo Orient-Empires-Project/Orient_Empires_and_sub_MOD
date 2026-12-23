@@ -1,0 +1,313 @@
+﻿# [OE] 南宋故事的三种面板，只在 1260 开局出现，由全局变量 oe_sy_active 守门。显示在局势窗口，只有主人看得到
+#   oe_story_song_yuan_song      宋帝，主控：每 30 天调一次 oe_sy_monthly_effect，整条故事都由它推进
+#   oe_story_song_yuan_yuan      大蒙古国之主，襄樊开围以后（或曾搁置南伐时）才有，只供显示
+#   oe_story_song_yuan_official  玩家任首相、京湖帅、襄阳守将时才有，只供显示
+# 建立、改认主人、抄数值见 common/scripted_effects/oe_song_yuan_panel_effects.txt
+
+oe_story_song_yuan_song = {
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/story_icon_palace_politics.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/tgp_asia_throne_room.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_song_yuan_song_info"
+		basic_counter = {
+			variable_name = "oe_sy_panel_encircle"
+			min = 0
+			max = 100
+			label = "oe_sy_panel_encircle_label"
+			tooltip = "oe_sy_panel_encircle_tt"
+		}
+		basic_counter = {
+			variable_name = "oe_sy_panel_dominance"
+			min = 0
+			max = 100
+			label = "oe_sy_panel_dominance_label"
+			tooltip = "oe_sy_panel_dominance_tt"
+		}
+		character = {
+			variable_name = "oe_sy_panel_minister"
+			label = "oe_sy_panel_minister_label"
+		}
+		character = {
+			variable_name = "oe_sy_panel_commander"
+			label = "oe_sy_panel_commander_label"
+		}
+		character = {
+			variable_name = "oe_sy_panel_defender"
+			label = "oe_sy_panel_defender_label"
+		}
+		character_list = {
+			variable_name = "oe_sy_panel_estranged"
+			label = "oe_sy_panel_estranged_label"
+		}
+		decisions = {
+			oe_sy_send_relief_decision
+			oe_sy_send_grain_decision
+			oe_sy_send_volunteers_decision
+			oe_sy_change_command_decision
+			oe_sy_curb_minister_decision
+		}
+	}
+
+	# 这里只抄数值，不调 oe_sy_refresh_panels_effect：那边查不到面板会再建一个
+	on_setup = {
+		set_global_variable = {
+			name = oe_sy_song_story
+			value = this
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_rulers_trigger = yes
+			}
+			oe_sy_panel_song_sync_effect = yes
+			oe_sy_panel_officials_effect = yes
+		}
+		debug_log = "OE song-yuan: song story set up"
+		debug_log_date = yes
+	}
+
+	on_end = {
+		remove_global_variable = oe_sy_song_story
+		debug_log = "OE song-yuan: song story ended"
+		debug_log_date = yes
+	}
+
+	# 天子去世：头衔已经易手则认新君，尚未易手则认其继承人。
+	# 都没有时暂交大汗保管，故事不断，下次每月结算自会认回或收场
+	on_owner_death = {
+		if = {
+			limit = {
+				exists = title:h_china.holder
+				title:h_china.holder = { is_alive = yes }
+				story_owner = {
+					NOT = { this = title:h_china.holder }
+				}
+			}
+			make_story_owner = title:h_china.holder
+		}
+		else_if = {
+			limit = { exists = title:h_china.current_heir }
+			make_story_owner = title:h_china.current_heir
+		}
+		else_if = {
+			limit = { exists = story_owner.primary_heir }
+			make_story_owner = story_owner.primary_heir
+		}
+		else_if = {
+			limit = { exists = title:e_mongol_empire.holder }
+			make_story_owner = title:e_mongol_empire.holder
+		}
+		else = {
+			end_story = yes
+		}
+	}
+
+	# 每月结算
+	effect_group = {
+		days = 30
+
+		first_valid = {
+			triggered_effect = {
+				trigger = {
+					NOT = { has_global_variable = oe_sy_active }
+				}
+				effect = {
+					end_story = yes
+				}
+			}
+			triggered_effect = {
+				trigger = { always = yes }
+				effect = {
+					oe_sy_monthly_effect = yes
+				}
+			}
+		}
+	}
+}
+
+oe_story_song_yuan_yuan = {
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/bow_steppe.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/mpo_camp_steppe.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_song_yuan_yuan_info"
+		basic_counter = {
+			variable_name = "oe_sy_panel_encircle"
+			min = 0
+			max = 100
+			label = "oe_sy_panel_encircle_label"
+			tooltip = "oe_sy_panel_encircle_tt"
+		}
+		character = {
+			variable_name = "oe_sy_panel_defender"
+			label = "oe_sy_panel_defender_label"
+		}
+		character_list = {
+			variable_name = "oe_sy_panel_estranged"
+			label = "oe_sy_panel_estranged_yuan_label"
+		}
+		decisions = {
+			oe_sy_reopen_plan_decision
+			oe_sy_build_lumen_decision
+			oe_sy_build_wanshan_decision
+			oe_sy_build_navy_decision
+			oe_sy_request_trebuchet_decision
+			oe_sy_assault_decision
+			oe_sy_early_conquest_decision
+			oe_sy_found_yuan_decision
+		}
+	}
+
+	on_setup = {
+		set_global_variable = {
+			name = oe_sy_yuan_story
+			value = this
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_rulers_trigger = yes
+			}
+			oe_sy_panel_yuan_sync_effect = yes
+		}
+		debug_log = "OE song-yuan: yuan story set up"
+		debug_log_date = yes
+	}
+
+	on_end = {
+		remove_global_variable = oe_sy_yuan_story
+		debug_log = "OE song-yuan: yuan story ended"
+		debug_log_date = yes
+	}
+
+	# 大汗去世：同上。找不到继承人就结束，汗位有主之后由刷新效果重建
+	on_owner_death = {
+		if = {
+			limit = {
+				exists = title:e_mongol_empire.holder
+				title:e_mongol_empire.holder = { is_alive = yes }
+				story_owner = {
+					NOT = { this = title:e_mongol_empire.holder }
+				}
+			}
+			make_story_owner = title:e_mongol_empire.holder
+		}
+		else_if = {
+			limit = { exists = title:e_mongol_empire.current_heir }
+			make_story_owner = title:e_mongol_empire.current_heir
+		}
+		else_if = {
+			limit = { exists = story_owner.primary_heir }
+			make_story_owner = story_owner.primary_heir
+		}
+		else = {
+			end_story = yes
+		}
+	}
+
+	# 平时由宋帝面板的每月结算刷新，这里只防收场后遗留
+	effect_group = {
+		days = 30
+
+		trigger = {
+			NOT = { has_global_variable = oe_sy_active }
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				end_story = yes
+			}
+		}
+	}
+}
+
+oe_story_song_yuan_official = {
+	visible = yes
+	icon = {
+		reference = "gfx/interface/icons/story_cycles/story_icon_conqueror.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/tgp_camp_asia.dds"
+	}
+	visualization = {
+		custom_string_key = "oe_story_song_yuan_official_info"
+		basic_counter = {
+			variable_name = "oe_sy_panel_encircle"
+			min = 0
+			max = 100
+			label = "oe_sy_panel_encircle_label"
+			tooltip = "oe_sy_panel_encircle_tt"
+		}
+		basic_counter = {
+			variable_name = "oe_sy_panel_dominance"
+			min = 0
+			max = 100
+			label = "oe_sy_panel_dominance_label"
+			tooltip = "oe_sy_panel_dominance_tt"
+		}
+		character = {
+			variable_name = "oe_sy_panel_minister"
+			label = "oe_sy_panel_minister_label"
+		}
+		character = {
+			variable_name = "oe_sy_panel_commander"
+			label = "oe_sy_panel_commander_label"
+		}
+		character = {
+			variable_name = "oe_sy_panel_defender"
+			label = "oe_sy_panel_defender_label"
+		}
+		decisions = {
+			oe_sy_send_relief_decision
+			oe_sy_send_grain_decision
+			oe_sy_send_volunteers_decision
+			oe_sy_change_command_decision
+			oe_sy_wax_letter_decision
+			oe_sy_impeach_minister_decision
+		}
+	}
+
+	on_setup = {
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_rulers_trigger = yes
+			}
+			oe_sy_panel_official_sync_effect = yes
+		}
+	}
+
+	# 继承人若也在其位，下次每月结算时另建
+	on_owner_death = {
+		end_story = yes
+	}
+
+	# 平时由宋帝面板的每月结算刷新，这里只清收场后遗留、以及玩家已改扮他人的
+	effect_group = {
+		days = 30
+
+		trigger = {
+			OR = {
+				NOT = { has_global_variable = oe_sy_active }
+				story_owner = { is_ai = yes }
+			}
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				end_story = yes
+			}
+		}
+	}
+}

@@ -1,0 +1,340 @@
+﻿# [OE] 南宋故事：三种面板的建立、改认主人、结束与数值抄写（故事本体在 common/story_cycles/oe_story_song_yuan.txt）
+# 局势窗口只读故事自己的变量，故全局数值每次刷新都抄一份到各故事上。
+# 故事本身存在全局变量 oe_sy_song_story、oe_sy_yuan_story 里，由各故事的 on_setup 写入、on_end 撤去
+
+# 不看作用域。每月由 oe_sy_monthly_effect 调用，天下、大蒙古国头衔易主当日也调用
+# 建缺的面板，主人换了就改认，多余的结束，再抄一遍数值
+oe_sy_refresh_panels_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+		}
+
+		# 宋帝面板（主控）
+		if = {
+			limit = { exists = global_var:oe_sy_song_story }
+			global_var:oe_sy_song_story = {
+				if = {
+					limit = {
+						story_owner = {
+							NOT = { this = title:h_china.holder }
+						}
+					}
+					make_story_owner = title:h_china.holder
+				}
+				oe_sy_panel_song_sync_effect = yes
+			}
+		}
+		else = {
+			title:h_china.holder = {
+				if = {
+					limit = {
+						NOT = {
+							any_owned_story = { story_type = oe_story_song_yuan_song }
+						}
+					}
+					create_story = oe_story_song_yuan_song
+				}
+			}
+		}
+
+		# 记下曾经开围：无功而退之后，不得以“重议南伐”跳过修备之期
+		if = {
+			limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+			set_global_variable = {
+				name = oe_sy_panel_siege_fought
+				value = yes
+			}
+		}
+
+		# 大汗面板：襄樊开围以后；此前方略已定，或曾搁置南伐的，也列出
+		if = {
+			limit = {
+				OR = {
+					NOT = { oe_sy_stage_trigger = { STAGE = 1 } }
+					has_global_variable = oe_sy_plan_months
+					AND = {
+						has_global_variable = oe_sy_defer_count
+						global_var:oe_sy_defer_count >= 1
+						NOT = { has_global_variable = oe_sy_panel_siege_fought }
+						NOT = { has_global_variable = oe_sy_ev_baihe_razed }
+					}
+				}
+			}
+			if = {
+				limit = { exists = global_var:oe_sy_yuan_story }
+				global_var:oe_sy_yuan_story = {
+					if = {
+						limit = {
+							story_owner = {
+								NOT = { this = title:e_mongol_empire.holder }
+							}
+						}
+						make_story_owner = title:e_mongol_empire.holder
+					}
+					oe_sy_panel_yuan_sync_effect = yes
+				}
+			}
+			else = {
+				title:e_mongol_empire.holder = {
+					if = {
+						limit = {
+							NOT = {
+								any_owned_story = { story_type = oe_story_song_yuan_yuan }
+							}
+						}
+						create_story = oe_story_song_yuan_yuan
+					}
+				}
+			}
+		}
+		else_if = {
+			limit = { exists = global_var:oe_sy_yuan_story }
+			global_var:oe_sy_yuan_story = { end_story = yes }
+		}
+
+		# 首相、京湖帅、襄阳守将的面板
+		oe_sy_panel_officials_effect = yes
+	}
+}
+
+# 不看作用域。故事收场时由 oe_sy_finish_effect 调用；连带清去面板与收尾两组自用的变量
+# 主控放在最后：收场多半由它的每月结算引出
+oe_sy_end_stories_effect = {
+	every_player = {
+		limit = {
+			any_owned_story = { story_type = oe_story_song_yuan_official }
+		}
+		every_owned_story = {
+			limit = { story_type = oe_story_song_yuan_official }
+			end_story = yes
+		}
+	}
+	if = {
+		limit = { exists = global_var:oe_sy_yuan_story }
+		global_var:oe_sy_yuan_story = { end_story = yes }
+	}
+	if = {
+		limit = { has_global_variable = oe_sy_panel_siege_fought }
+		remove_global_variable = oe_sy_panel_siege_fought
+	}
+	if = {
+		limit = { has_global_variable = oe_sy_panel_grain_cooldown }
+		remove_global_variable = oe_sy_panel_grain_cooldown
+	}
+	oe_sy_end_clear_variables_effect = yes
+	if = {
+		limit = { exists = global_var:oe_sy_song_story }
+		global_var:oe_sy_song_story = { end_story = yes }
+	}
+}
+
+# 不看作用域。只给玩家：任首相、京湖帅、襄阳守将而没有面板的建一个，已有的抄数值，去职的结束
+oe_sy_panel_officials_effect = {
+	every_player = {
+		limit = {
+			NOT = { this = title:h_china.holder }
+			OR = {
+				oe_sy_chief_minister_trigger = yes
+				oe_sy_jinghu_commander_trigger = yes
+				oe_sy_xiangyang_defender_trigger = yes
+			}
+		}
+		if = {
+			limit = {
+				any_owned_story = { story_type = oe_story_song_yuan_official }
+			}
+			random_owned_story = {
+				limit = { story_type = oe_story_song_yuan_official }
+				oe_sy_panel_official_sync_effect = yes
+			}
+		}
+		else = {
+			create_story = oe_story_song_yuan_official
+		}
+	}
+	every_player = {
+		limit = {
+			any_owned_story = { story_type = oe_story_song_yuan_official }
+			OR = {
+				this = title:h_china.holder
+				NOR = {
+					oe_sy_chief_minister_trigger = yes
+					oe_sy_jinghu_commander_trigger = yes
+					oe_sy_xiangyang_defender_trigger = yes
+				}
+			}
+		}
+		every_owned_story = {
+			limit = { story_type = oe_story_song_yuan_official }
+			end_story = yes
+		}
+	}
+}
+
+# ---- 以下均为故事作用域 ----
+
+oe_sy_panel_song_sync_effect = {
+	oe_sy_panel_siege_sync_effect = yes
+	oe_sy_panel_court_sync_effect = yes
+	oe_sy_panel_estranged_sync_effect = yes
+}
+
+oe_sy_panel_yuan_sync_effect = {
+	oe_sy_panel_siege_sync_effect = yes
+	# 襄阳陷落以后，才列出宋方可以招谕的将帅
+	if = {
+		limit = {
+			OR = {
+				oe_sy_stage_trigger = { STAGE = 3 }
+				oe_sy_stage_trigger = { STAGE = 4 }
+			}
+		}
+		oe_sy_panel_estranged_sync_effect = yes
+	}
+	else = {
+		clear_variable_list = oe_sy_panel_estranged
+	}
+}
+
+oe_sy_panel_official_sync_effect = {
+	oe_sy_panel_siege_sync_effect = yes
+	oe_sy_panel_court_sync_effect = yes
+}
+
+# 围困、入阶段月数、襄阳守将：只在襄樊阶段列出，其余阶段撤去，界面上随之隐藏
+oe_sy_panel_siege_sync_effect = {
+	if = {
+		limit = {
+			oe_sy_stage_trigger = { STAGE = 2 }
+			has_global_variable = oe_sy_encircle
+		}
+		set_variable = {
+			name = oe_sy_panel_encircle
+			value = {
+				value = global_var:oe_sy_encircle
+				round = yes
+			}
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sy_panel_encircle }
+		remove_variable = oe_sy_panel_encircle
+	}
+
+	if = {
+		limit = { has_global_variable = oe_sy_stage_months }
+		set_variable = {
+			name = oe_sy_panel_months
+			value = global_var:oe_sy_stage_months
+		}
+	}
+	else = {
+		set_variable = {
+			name = oe_sy_panel_months
+			value = 0
+		}
+	}
+
+	if = {
+		limit = {
+			oe_sy_stage_trigger = { STAGE = 2 }
+			exists = title:c_xiangyang.holder
+			story_owner = {
+				NOT = { this = title:c_xiangyang.holder }
+			}
+			title:c_xiangyang.holder = { oe_sy_xiangyang_defender_trigger = yes }
+		}
+		set_variable = {
+			name = oe_sy_panel_defender
+			value = title:c_xiangyang.holder
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sy_panel_defender }
+		remove_variable = oe_sy_panel_defender
+	}
+}
+
+# 师臣专权、首相、京湖帅
+oe_sy_panel_court_sync_effect = {
+	if = {
+		limit = { has_global_variable = oe_sy_dominance }
+		set_variable = {
+			name = oe_sy_panel_dominance
+			value = {
+				value = global_var:oe_sy_dominance
+				round = yes
+			}
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sy_panel_dominance }
+		remove_variable = oe_sy_panel_dominance
+	}
+
+	if = {
+		limit = {
+			exists = title:e_minister_chancellor.holder
+			story_owner = {
+				NOT = { this = title:e_minister_chancellor.holder }
+			}
+			title:e_minister_chancellor.holder = { oe_sy_chief_minister_trigger = yes }
+		}
+		set_variable = {
+			name = oe_sy_panel_minister
+			value = title:e_minister_chancellor.holder
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sy_panel_minister }
+		remove_variable = oe_sy_panel_minister
+	}
+
+	if = {
+		limit = {
+			exists = title:k_shannan.holder
+			story_owner = {
+				NOT = { this = title:k_shannan.holder }
+			}
+			title:k_shannan.holder = { oe_sy_jinghu_commander_trigger = yes }
+		}
+		set_variable = {
+			name = oe_sy_panel_commander
+			value = title:k_shannan.holder
+		}
+	}
+	else_if = {
+		limit = { has_variable = oe_sy_panel_commander }
+		remove_variable = oe_sy_panel_commander
+	}
+}
+
+# 离心诸将：宋帝治下有地而离心的将帅，至多列十八人
+oe_sy_panel_estranged_sync_effect = {
+	save_scope_as = oe_sy_panel_story
+	clear_variable_list = oe_sy_panel_estranged
+	if = {
+		limit = { exists = title:h_china.holder }
+		title:h_china.holder = {
+			ordered_vassal_or_below = {
+				limit = {
+					is_landed = yes
+					highest_held_title_tier >= tier_county
+					oe_sy_estranged_trigger = yes
+				}
+				order_by = highest_held_title_tier
+				max = 18
+				check_range_bounds = no
+				save_scope_as = oe_sy_panel_listed
+				scope:oe_sy_panel_story = {
+					add_to_variable_list = {
+						name = oe_sy_panel_estranged
+						target = scope:oe_sy_panel_listed
+					}
+				}
+			}
+		}
+	}
+}
