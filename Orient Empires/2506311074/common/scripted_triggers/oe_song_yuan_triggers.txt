@@ -1,0 +1,312 @@
+﻿# [OE] 南宋故事（1260 开局）的判定：双方是否在位、阶段、身份、停战与封禁。总览见 oe_song_yuan_core_effects.txt 文件头
+# 全部由全局变量 oe_sy_active 或 1260 开局守门，其他剧本不会触及
+
+# ---- 双方君主（不看作用域）----
+
+# 故事双方都在：天子为赵氏，大蒙古国之主为独立的孛儿只斤氏，且不是同一人
+oe_sy_rulers_trigger = {
+	exists = title:h_china.holder
+	exists = title:e_mongol_empire.holder
+	NOT = { title:h_china.holder = title:e_mongol_empire.holder }
+	title:h_china.holder = {
+		dynasty ?= dynasty:zhuojun_zhao_dyn
+	}
+	title:e_mongol_empire.holder = {
+		is_independent_ruler = yes
+		dynasty ?= dynasty:11100
+	}
+}
+
+# 上一条不成立：天下无主或易姓、大蒙古国无主或易姓、一方称臣，故事无从继续
+oe_sy_broken_trigger = {
+	NOT = { oe_sy_rulers_trigger = yes }
+}
+
+# 故事阶段：1 罢兵 2 襄樊 3 整军 4 伐宋
+oe_sy_stage_trigger = {
+	has_global_variable = oe_sy_stage
+	global_var:oe_sy_stage = $STAGE$
+}
+
+# 两位君主互为一场战争的双方
+oe_sy_at_war_trigger = {
+	oe_sy_rulers_trigger = yes
+	title:h_china.holder = { is_at_war_with = title:e_mongol_empire.holder }
+}
+
+# ---- 身份（人物作用域）----
+
+# 宋帝
+oe_sy_is_song_ruler_trigger = {
+	has_title = title:h_china
+}
+
+# 大蒙古国之主
+oe_sy_is_yuan_ruler_trigger = {
+	has_title = title:e_mongol_empire
+}
+
+# 宋方：天子本人，或最高领主是天子。无地者看所在宫廷之主
+oe_sy_song_side_trigger = {
+	OR = {
+		has_title = title:h_china
+		top_liege ?= { has_title = title:h_china }
+		court_owner ?= {
+			top_liege ?= { has_title = title:h_china }
+		}
+	}
+}
+
+# 元方：同上
+oe_sy_yuan_side_trigger = {
+	OR = {
+		has_title = title:e_mongol_empire
+		top_liege ?= { has_title = title:e_mongol_empire }
+		court_owner ?= {
+			top_liege ?= { has_title = title:e_mongol_empire }
+		}
+	}
+}
+
+# 被 $SIDE$（song 或 yuan）一方囚禁
+oe_sy_captive_trigger = {
+	is_imprisoned = yes
+	imprisoner ?= { oe_sy_$SIDE$_side_trigger = yes }
+}
+
+# 首相：右丞相，开局为贾似道
+oe_sy_chief_minister_trigger = {
+	has_title = title:e_minister_chancellor
+	NOT = { has_title = title:h_china }
+	oe_sy_song_side_trigger = yes
+}
+
+# 京湖帅：京西湖北安抚制置使，治鄂州，开局为吕文德
+oe_sy_jinghu_commander_trigger = {
+	has_title = title:k_shannan
+	NOT = { has_title = title:h_china }
+	oe_sy_song_side_trigger = yes
+}
+
+# 襄阳守将：开局为程大元，咸淳三年（1267）冬改吕文焕
+oe_sy_xiangyang_defender_trigger = {
+	has_title = title:c_xiangyang
+	NOT = { has_title = title:h_china }
+	oe_sy_song_side_trigger = yes
+}
+
+# 离心：诸将已记名离心，或对天子好感不高于 -40
+oe_sy_estranged_trigger = {
+	OR = {
+		has_character_flag = oe_sy_estranged
+		AND = {
+			exists = title:h_china.holder
+			NOT = { has_title = title:h_china }
+			opinion = {
+				target = title:h_china.holder
+				value <= -40
+			}
+		}
+	}
+}
+
+# 可以受任的人选：在世、成年、未被囚，在宋方或流落江湖
+oe_sy_appointable_trigger = {
+	is_alive = yes
+	is_adult = yes
+	is_imprisoned = no
+	NOT = { has_title = title:h_china }
+	OR = {
+		oe_sy_song_side_trigger = yes
+		is_pool_character = yes
+	}
+}
+
+# ---- 襄阳（不看作用域）----
+
+# 襄、郢、均、房、随各州之中，宋方所领的境内此刻有北军
+# 唐、邓两州法理也在京西南路，开局即属元方，驻在本境的不算围城。为北军所占而尚未移交的，持有人仍是宋臣，照算
+oe_sy_yuan_army_at_xiangyang_trigger = {
+	title:d_xiangdeng = {
+		any_de_jure_county = {
+			holder ?= { oe_sy_song_side_trigger = yes }
+			any_county_province = {
+				any_army_in_location = {
+					army_owner ?= { oe_sy_yuan_side_trigger = yes }
+				}
+			}
+		}
+	}
+}
+
+# 襄阳一州境内此刻有北军。四面急攻的条件与折兵（oe_sy_siege_attrition_effect）同此范围
+oe_sy_yuan_army_in_xiangyang_county_trigger = {
+	title:c_xiangyang = {
+		any_county_province = {
+			any_army_in_location = {
+				army_owner ?= { oe_sy_yuan_side_trigger = yes }
+			}
+		}
+	}
+}
+
+# 襄阳一带有北军在围，供围困月增用。元方为 AI 时从宽：战争仍在进行，且一年之内曾有北军到过
+# oe_sy_recently_invested 由 oe_sy_monthly_effect 与 oe_sy_set_stage_effect 写入，一年到期
+oe_sy_xiangyang_invested_trigger = {
+	OR = {
+		oe_sy_yuan_army_at_xiangyang_trigger = yes
+		AND = {
+			has_global_variable = oe_sy_recently_invested
+			oe_sy_at_war_trigger = yes
+			title:e_mongol_empire.holder = { is_ai = yes }
+		}
+	}
+}
+
+# 伐宋途中宋军已收复襄阳：此刻为宋军所据，或战争结束时曾为宋军所据（占领随战争撤去，由 oe_sy_war_ended_check_effect 先行记下）
+# 襄阳之主是玩家降将的不算：江防复振时不强令改隶，见 oe_sy_recover_defected_counties_effect
+oe_sy_xiangyang_retaken_trigger = {
+	title:c_xiangyang.holder ?= {
+		oe_sy_yuan_side_trigger = yes
+		OR = {
+			is_ai = yes
+			has_title = title:e_mongol_empire
+		}
+	}
+	OR = {
+		has_global_variable = oe_sy_xiangyang_retaken
+		title:c_xiangyang = {
+			county_controller ?= { oe_sy_song_side_trigger = yes }
+		}
+	}
+}
+
+# 可以议取襄阳：1267 年 12 月以后（史实刘整至元四年十一月入朝献策，元史卷6）；汗位已定，或两汗并立而未交战；襄阳仍在宋；两国未交战，不在纳币缓师期内
+oe_sy_ready_for_siege_trigger = {
+	current_date >= 1267.12.1
+	oe_sy_rulers_trigger = yes
+	OR = {
+		oe_toluid_settled_trigger = yes
+		AND = {
+			has_global_variable = oe_toluid_dispute
+			NAND = {
+				oe_toluid_two_khans_trigger = yes
+				title:e_mongol_empire.holder = { is_at_war_with = title:e_mongolia.holder }
+			}
+		}
+	}
+	title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+	NOT = { oe_sy_at_war_trigger = yes }
+	NOT = { has_global_variable = oe_sy_payment_truce }
+}
+
+# ---- 宣战理由与停战 ----
+
+# 故事进行中，或收场后南北并立的头二十年，且攻守分属宋、元两方：一战即可亡国的四条宣战理由不可用
+# （mongol_realm_invasion_war、claim_the_mandate_cb 见 oe_override_song_yuan_cbs.txt，mandate_war 见 oe_struggle_wars.txt，unite_war 见 oe_unite_War.txt）
+# 用法：oe_sy_blocked_war_trigger = { ATTACKER = scope:attacker DEFENDER = scope:defender }
+oe_sy_blocked_war_trigger = {
+	OR = {
+		has_global_variable = oe_sy_active
+		AND = {
+			has_global_variable = oe_sy_coexist
+			has_global_variable = oe_sy_coexist_peace
+		}
+	}
+	exists = $ATTACKER$
+	exists = $DEFENDER$
+	OR = {
+		AND = {
+			$ATTACKER$ = { oe_sy_song_side_trigger = yes }
+			$DEFENDER$ = { oe_sy_yuan_side_trigger = yes }
+		}
+		AND = {
+			$ATTACKER$ = { oe_sy_yuan_side_trigger = yes }
+			$DEFENDER$ = { oe_sy_song_side_trigger = yes }
+		}
+	}
+}
+
+# 上一条的提示写法，放在四条宣战理由的 allowed_against_character_display_regardless 里，用 scope:attacker 与 scope:defender
+# 写法同原版 tgp_japan_offensive_wars_ban_trigger。包 trigger_if，其他剧本与故事之外不列出这一条
+oe_sy_great_war_allowed_trigger = {
+	trigger_if = {
+		limit = { has_global_variable = oe_sy_active }
+		custom_tooltip = {
+			text = oe_sy_blocked_war_tt
+			NOT = {
+				oe_sy_blocked_war_trigger = {
+					ATTACKER = scope:attacker
+					DEFENDER = scope:defender
+				}
+			}
+		}
+	}
+	trigger_else_if = {
+		limit = {
+			has_global_variable = oe_sy_coexist
+			has_global_variable = oe_sy_coexist_peace
+		}
+		custom_tooltip = {
+			text = oe_sy_blocked_war_peace_tt
+			NOT = {
+				oe_sy_blocked_war_trigger = {
+					ATTACKER = scope:attacker
+					DEFENDER = scope:defender
+				}
+			}
+		}
+	}
+}
+
+# 人物作用域：有地，且辖境与 $ENEMY$ 一国接壤
+oe_sy_frontier_ruler_trigger = {
+	is_landed = yes
+	any_sub_realm_county = {
+		any_neighboring_county = {
+			holder ?= { top_liege = $ENEMY$ }
+		}
+	}
+}
+
+# ---- 会战（作用域：会战的得胜一方）----
+
+# 襄樊阶段，宋、元两方在京湖各州会战，败方损折甚重；一年之内只计一次
+oe_sy_battle_in_jinghu_trigger = {
+	has_global_variable = oe_sy_active
+	oe_sy_stage_trigger = { STAGE = 2 }
+	NOT = { has_global_variable = oe_sy_battle_cooldown }
+	exists = side_primary_participant
+	exists = enemy_side.side_primary_participant
+	combat.location.county ?= { target_is_de_jure_liege_or_above = title:k_shannan }
+	num_enemies_killed >= oe_sy_battle_min_killed_value
+	percent_enemies_killed >= oe_sy_battle_min_percent_value
+	OR = {
+		AND = {
+			side_primary_participant = { oe_sy_song_side_trigger = yes }
+			enemy_side.side_primary_participant = { oe_sy_yuan_side_trigger = yes }
+		}
+		AND = {
+			side_primary_participant = { oe_sy_yuan_side_trigger = yes }
+			enemy_side.side_primary_participant = { oe_sy_song_side_trigger = yes }
+		}
+	}
+}
+
+# ---- 收场之后（不看作用域）----
+
+# 南北并立已不成立：天下无主或已非赵氏，或天子占到天下法理五成以上，天命压制可以撤去
+oe_sy_coexist_over_trigger = {
+	OR = {
+		NOT = { exists = title:h_china.holder }
+		title:h_china.holder ?= {
+			NOT = { dynasty ?= dynasty:zhuojun_zhao_dyn }
+		}
+		title:h_china = {
+			any_de_jure_county = {
+				percent >= oe_sy_coexist_recovered_value
+				holder.top_liege ?= title:h_china.holder
+			}
+		}
+	}
+}
