@@ -1,0 +1,1729 @@
+﻿# [OE] 南宋故事：襄樊、伐宋两战的开与结，襄阳城防与易手，将帅归元，宋亡与江防复振的结算
+# 对外接口：oe_sy_open_siege_effect、oe_sy_update_xiangyang_fort_effect、oe_sy_close_siege_effect、oe_sy_xiangyang_falls_effect、
+#   oe_sy_launch_conquest_effect、oe_sy_song_falls_effect、oe_sy_song_holds_effect、oe_sy_commander_defects_effect、oe_sy_on_county_occupied_effect
+# 本文件自用的全局变量（都有期限，或在收场时清去）：
+#   oe_sy_war_settled（五日）   这场战争由故事自己了结，次日事件不再结算
+#   oe_sy_war_resumed（六十日） 战争作废后已重开过一次，再作废便不重开
+#   oe_sy_xiangyang_retaken     伐宋之战结束时襄阳正为宋军所据，江防复振时据此归宋
+#   oe_sy_song_lost_war         伐宋之战宋方已败，只待奉表（由 oe_sy_war.0002 写，月结见 oe_sy_conquest_monthly_effect）
+# 全局列表 oe_sy_defected_counties：伐宋期间随守将归元的州，江防复振时据此收回
+# 宋亡结算的次序不能颠倒，见 oe_sy_song_falls_effect
+
+##################################################
+# 战争通用
+##################################################
+
+# 宣战理由作用域。一场专用战争有了结果，次日由元主名下的隐藏事件 $EVENT$ 统一结算；由故事自己了结的不再发
+oe_sy_war_ended_check_effect = {
+	hidden_effect = {
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				NOT = { has_global_variable = oe_sy_war_settled }
+				exists = title:e_mongol_empire.holder
+			}
+			# 宋军此刻若占着襄阳，先记下：战争一了，占领即撤
+			if = {
+				limit = {
+					oe_sy_stage_trigger = { STAGE = 4 }
+					title:c_xiangyang = {
+						county_controller ?= { oe_sy_song_side_trigger = yes }
+					}
+				}
+				set_global_variable = {
+					name = oe_sy_xiangyang_retaken
+					value = yes
+				}
+			}
+			title:e_mongol_empire.holder = {
+				trigger_event = {
+					id = $EVENT$
+					days = 1
+				}
+			}
+		}
+	}
+}
+
+# 不看作用域。了结一种专用战争：$CB$ 为宣战理由，$RESULT$ 为 attacker、defender、invalidated。没有这种战争时不做事
+# 两条理由都不许白和，罢兵一律用 invalidated（引擎不许以白和结束不许白和的战争）
+oe_sy_settle_story_war_effect = {
+	title:e_mongol_empire.holder ?= {
+		oe_sy_settle_wars_of_effect = { CB = $CB$ RESULT = $RESULT$ }
+	}
+	title:h_china.holder ?= {
+		oe_sy_settle_wars_of_effect = { CB = $CB$ RESULT = $RESULT$ }
+	}
+}
+
+# 人物作用域。写法同原版 00_mongol_invasion_effects.txt：在 every_character_war 里直接 end_war
+oe_sy_settle_wars_of_effect = {
+	every_character_war = {
+		limit = { using_cb = $CB$ }
+		# 先立此变量：战争结束时的 on_victory 等随即执行，要靠它识别
+		set_global_variable = {
+			name = oe_sy_war_settled
+			value = yes
+			days = 5
+		}
+		end_war = $RESULT$
+	}
+}
+
+# 清去一个存下的作用域，没有存过的不动
+oe_sy_forget_scope_effect = {
+	if = {
+		limit = { exists = scope:$SCOPE$ }
+		clear_saved_scope = $SCOPE$
+	}
+}
+
+# 人物作用域。所领男爵领若已在别人的州里，一并交给该州之主（引擎只在征服时自动处置）
+oe_sy_hand_over_baronies_effect = {
+	save_scope_as = oe_sy_barony_former
+	if = {
+		limit = {
+			any_held_title = {
+				tier = tier_barony
+				is_leased_out = no
+				exists = de_jure_liege.holder
+				NOT = { de_jure_liege.holder = scope:oe_sy_barony_former }
+			}
+		}
+		create_title_and_vassal_change = {
+			type = granted
+			save_scope_as = oe_sy_barony_change
+			add_claim_on_loss = no
+		}
+		every_held_title = {
+			limit = {
+				tier = tier_barony
+				is_leased_out = no
+				exists = de_jure_liege.holder
+				NOT = { de_jure_liege.holder = scope:oe_sy_barony_former }
+			}
+			de_jure_liege.holder = { save_scope_as = oe_sy_barony_lord }
+			change_title_holder = {
+				holder = scope:oe_sy_barony_lord
+				change = scope:oe_sy_barony_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_barony_change
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan。开战前的清理：撤停战（否则按背约论处），解同盟，
+# 两位君主若已在别的战争里相敌先了结（不然 start_war 报错），两国 AI 边将之间的小仗并入国战
+oe_sy_prepare_war_effect = {
+	oe_sy_truce_clear_effect = yes
+	scope:oe_sy_yuan = {
+		if = {
+			limit = { is_allied_to = scope:oe_sy_song }
+			break_alliance = scope:oe_sy_song
+		}
+		every_character_war = {
+			limit = {
+				OR = {
+					AND = {
+						is_attacker = scope:oe_sy_yuan
+						is_defender = scope:oe_sy_song
+					}
+					AND = {
+						is_attacker = scope:oe_sy_song
+						is_defender = scope:oe_sy_yuan
+					}
+				}
+			}
+			add_to_list = oe_sy_former_wars
+		}
+	}
+	scope:oe_sy_song = {
+		every_vassal_or_below = {
+			limit = { is_at_war = yes }
+			every_character_war = {
+				limit = {
+					OR = {
+						AND = {
+							primary_attacker = { top_liege = scope:oe_sy_yuan }
+							primary_defender = { top_liege = scope:oe_sy_song }
+						}
+						AND = {
+							primary_attacker = { top_liege = scope:oe_sy_song }
+							primary_defender = { top_liege = scope:oe_sy_yuan }
+						}
+					}
+					NOT = { is_in_list = oe_sy_former_wars }
+					NOT = {
+						any_war_participant = { is_ai = no }
+					}
+				}
+				add_to_list = oe_sy_former_wars
+			}
+		}
+	}
+	every_in_list = {
+		list = oe_sy_former_wars
+		if = {
+			limit = {
+				primary_attacker = {
+					OR = {
+						top_liege = scope:oe_sy_yuan
+						top_liege = scope:oe_sy_song
+					}
+				}
+				primary_defender = {
+					OR = {
+						top_liege = scope:oe_sy_yuan
+						top_liege = scope:oe_sy_song
+					}
+				}
+			}
+			end_war = invalidated
+		}
+		# 两位君主只是随人参战的，由不主其事的一方退出
+		else_if = {
+			limit = {
+				NOR = {
+					primary_attacker = scope:oe_sy_yuan
+					primary_defender = scope:oe_sy_yuan
+				}
+			}
+			remove_participant = scope:oe_sy_yuan
+		}
+		else = {
+			remove_participant = scope:oe_sy_song
+		}
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_new_war。持 $TITLE$ 的将帅随本国君主 $RULER$ 参战，$JOIN$ 为 add_attacker 或 add_defender
+# 写法同原版 ep3_governor_yearly.8050（节度助君主守御）。已与 $ENEMY$ 一方另有战事的不加，免得两人同时在两场战争里相敌
+oe_sy_join_war_effect = {
+	$TITLE$.holder ?= {
+		if = {
+			limit = {
+				is_landed = yes
+				is_imprisoned = no
+				NOT = { this = $RULER$ }
+				top_liege = $RULER$
+				NOT = {
+					any_war_enemy = { top_liege = $ENEMY$ }
+				}
+			}
+			save_scope_as = oe_sy_war_joiner
+			scope:oe_sy_new_war = {
+				if = {
+					limit = {
+						NOT = { is_participant = scope:oe_sy_war_joiner }
+					}
+					$JOIN$ = scope:oe_sy_war_joiner
+				}
+			}
+		}
+	}
+}
+
+# 人物作用域，需要 scope:oe_sy_yuan。结束本人与元方的战事：主战的作废，随人参战的退出
+oe_sy_leave_yuan_wars_effect = {
+	save_scope_as = oe_sy_leaving
+	every_character_war = {
+		limit = {
+			OR = {
+				AND = {
+					is_attacker = scope:oe_sy_leaving
+					any_war_defender = { top_liege = scope:oe_sy_yuan }
+				}
+				AND = {
+					is_defender = scope:oe_sy_leaving
+					any_war_attacker = { top_liege = scope:oe_sy_yuan }
+				}
+			}
+		}
+		if = {
+			limit = {
+				OR = {
+					primary_attacker = scope:oe_sy_leaving
+					primary_defender = scope:oe_sy_leaving
+				}
+			}
+			end_war = invalidated
+		}
+		else = {
+			remove_participant = scope:oe_sy_leaving
+		}
+	}
+}
+
+##################################################
+# 襄樊之战
+##################################################
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan。只管开战与参战，不动阶段与围困；开成则存下 scope:oe_sy_new_war
+oe_sy_start_siege_war_effect = {
+	oe_sy_prepare_war_effect = yes
+	scope:oe_sy_yuan = {
+		start_war = {
+			cb = oe_sy_xiangyang_cb
+			target = scope:oe_sy_song
+			target_title = title:c_xiangyang
+		}
+		random_character_war = {
+			limit = {
+				using_cb = oe_sy_xiangyang_cb
+				primary_attacker = scope:oe_sy_yuan
+				primary_defender = scope:oe_sy_song
+			}
+			save_scope_as = oe_sy_new_war
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sy_new_war }
+		# 宋：京湖帅、京西、襄阳守将；元：河南经略使（史实史天泽、刘整、阿术诸军皆自河南南下）
+		oe_sy_join_war_effect = { TITLE = title:k_shannan RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:d_xiangdeng RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:c_xiangyang RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:k_henan RULER = scope:oe_sy_yuan ENEMY = scope:oe_sy_song JOIN = add_attacker }
+		debug_log = "OE song-yuan: Xiangyang war declared"
+		debug_log_date = yes
+	}
+	else = {
+		debug_log = "OE song-yuan: Xiangyang war could not be declared"
+		debug_log_date = yes
+	}
+}
+
+# 不看作用域。开围：元攻宋，争襄阳；围困置初值，进入第 2 阶段，襄阳得城防。开战不成则一切照旧，留待下次再议
+oe_sy_open_siege_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+			title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+			title:e_mongol_empire.holder = {
+				NOT = {
+					any_character_war = {
+						OR = {
+							using_cb = oe_sy_xiangyang_cb
+							using_cb = oe_sy_conquest_cb
+						}
+					}
+				}
+			}
+		}
+		custom_tooltip = oe_sy_open_siege_tt
+		hidden_effect = {
+			oe_sy_save_rulers_effect = yes
+			oe_sy_forget_scope_effect = { SCOPE = oe_sy_new_war }
+			oe_sy_start_siege_war_effect = yes
+			if = {
+				limit = { exists = scope:oe_sy_new_war }
+				set_global_variable = {
+					name = oe_sy_encircle
+					value = {
+						value = oe_sy_encircle_start_value
+						# 蜀中之役牵住了一路元军
+						if = {
+							limit = { has_global_variable = oe_sy_sichuan_diverted }
+							subtract = 5
+						}
+					}
+				}
+				oe_sy_set_stage_effect = { STAGE = 2 }
+				oe_sy_update_xiangyang_fort_effect = yes
+				title:b_xiangyang.title_province = { refill_garrison = yes }
+			}
+		}
+	}
+}
+
+# 不看作用域。了结襄樊之战，撤去城防。$RESULT$：attacker 元胜、defender 宋胜、invalidated 罢兵。只管战争，不改阶段，不移交襄阳
+oe_sy_close_siege_effect = {
+	oe_sy_settle_story_war_effect = { CB = oe_sy_xiangyang_cb RESULT = $RESULT$ }
+	oe_sy_clear_xiangyang_fort_effect = yes
+}
+
+##################################################
+# 襄阳城防
+##################################################
+
+# 不看作用域。按围困分档换襄阳城防；围困到 90，或已不在襄樊阶段、襄阳已不属宋，则撤去
+oe_sy_update_xiangyang_fort_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			has_global_variable = oe_sy_encircle
+			oe_sy_stage_trigger = { STAGE = 2 }
+			title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+			global_var:oe_sy_encircle < 90
+		}
+		if = {
+			limit = { global_var:oe_sy_encircle < 40 }
+			oe_sy_set_xiangyang_fort_effect = { MODIFIER = oe_sy_xiangyang_fort_high_modifier }
+		}
+		else_if = {
+			limit = { global_var:oe_sy_encircle < 70 }
+			oe_sy_set_xiangyang_fort_effect = { MODIFIER = oe_sy_xiangyang_fort_mid_modifier }
+		}
+		else = {
+			oe_sy_set_xiangyang_fort_effect = { MODIFIER = oe_sy_xiangyang_fort_low_modifier }
+		}
+	}
+	else = {
+		oe_sy_clear_xiangyang_fort_effect = yes
+	}
+}
+
+# 换成 $MODIFIER$ 一档；已是这一档的不动
+oe_sy_set_xiangyang_fort_effect = {
+	if = {
+		limit = {
+			title:b_xiangyang.title_province = {
+				NOT = { has_province_modifier = $MODIFIER$ }
+			}
+		}
+		oe_sy_clear_xiangyang_fort_effect = yes
+		title:b_xiangyang.title_province = { add_province_modifier = $MODIFIER$ }
+	}
+}
+
+oe_sy_clear_xiangyang_fort_effect = {
+	title:b_xiangyang.title_province = {
+		if = {
+			limit = { has_province_modifier = oe_sy_xiangyang_fort_high_modifier }
+			remove_province_modifier = oe_sy_xiangyang_fort_high_modifier
+		}
+		if = {
+			limit = { has_province_modifier = oe_sy_xiangyang_fort_mid_modifier }
+			remove_province_modifier = oe_sy_xiangyang_fort_mid_modifier
+		}
+		if = {
+			limit = { has_province_modifier = oe_sy_xiangyang_fort_low_modifier }
+			remove_province_modifier = oe_sy_xiangyang_fort_low_modifier
+		}
+	}
+}
+
+##################################################
+# 襄阳易手
+##################################################
+
+# 不看作用域。襄阳归元，只此一州，均、房、郢、随仍属宋（史实郢州由张世杰守到 1275 年）
+# $MODE$：surrender 守将举城降元；storm 城破；breakout 守将突围，或朝廷弃守
+# 其间存下 scope:oe_sy_fallen_defender，供通知事件引用
+oe_sy_xiangyang_falls_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+			title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+			# 已在伐宋途中的不再退回整军
+			NOT = { oe_sy_stage_trigger = { STAGE = 4 } }
+		}
+		oe_sy_save_rulers_effect = yes
+		title:c_xiangyang.holder = { save_scope_as = oe_sy_fallen_defender }
+		save_scope_value_as = {
+			name = oe_sy_fall_mode
+			value = flag:$MODE$
+		}
+		custom_tooltip = oe_sy_xiangyang_falls_tt
+		# 守将就是天子，或是京湖帅这一级的，只失襄阳一州，人不随城降、陷
+		if = {
+			limit = {
+				NOT = { scope:oe_sy_fall_mode = flag:breakout }
+				scope:oe_sy_fallen_defender = {
+					OR = {
+						this = scope:oe_sy_song
+						highest_held_title_tier >= tier_kingdom
+					}
+				}
+			}
+			custom_tooltip = oe_sy_xiangyang_falls_ceded_tt
+		}
+		else_if = {
+			limit = { scope:oe_sy_fall_mode = flag:surrender }
+			custom_tooltip = oe_sy_xiangyang_falls_surrender_tt
+		}
+		else_if = {
+			limit = { scope:oe_sy_fall_mode = flag:storm }
+			custom_tooltip = oe_sy_xiangyang_falls_storm_tt
+		}
+		else = {
+			custom_tooltip = oe_sy_xiangyang_falls_breakout_tt
+		}
+		custom_tooltip = oe_sy_xiangyang_falls_war_tt
+		hidden_effect = {
+			# 先了结战争，再移交
+			oe_sy_close_siege_effect = { RESULT = attacker }
+			if = {
+				limit = { scope:oe_sy_fall_mode = flag:surrender }
+				oe_sy_xiangyang_surrender_effect = yes
+			}
+			else_if = {
+				limit = { scope:oe_sy_fall_mode = flag:storm }
+				oe_sy_xiangyang_storm_effect = yes
+			}
+			else = {
+				oe_sy_xiangyang_breakout_effect = yes
+			}
+			# 六年之围，一朝而失
+			scope:oe_sy_song = { add_legitimacy = medium_legitimacy_loss }
+			scope:oe_sy_yuan = { add_legitimacy = medium_legitimacy_gain }
+			oe_sy_set_stage_effect = { STAGE = 3 }
+			oe_sy_news_effect = { EVENT = oe_sy_end.0900 }
+			debug_log = "OE song-yuan: Xiangyang fell"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 襄阳一州归元主直领。不看作用域，需要 scope:oe_sy_yuan
+oe_sy_xiangyang_to_yuan_effect = {
+	create_title_and_vassal_change = {
+		type = conquest
+		save_scope_as = oe_sy_xiangyang_change
+		add_claim_on_loss = no
+	}
+	title:c_xiangyang = {
+		change_title_holder = {
+			holder = scope:oe_sy_yuan
+			change = scope:oe_sy_xiangyang_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_xiangyang_change
+}
+
+# 守将降元，仍守襄阳（史实吕文焕降后授襄汉大都督）。所领别的州、道与属将留给宋方原上级
+# 守将就是天子，或是京湖帅这一级的，不随城归元，只交出襄阳，也就无人可用以招谕旧部
+oe_sy_xiangyang_surrender_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_fallen_defender = {
+				NOT = { this = scope:oe_sy_song }
+				highest_held_title_tier < tier_kingdom
+				exists = liege
+			}
+		}
+		scope:oe_sy_fallen_defender = {
+			liege = { save_scope_as = oe_sy_defender_liege }
+			oe_sy_vacate_ministries_effect = yes
+			every_held_title = {
+				limit = {
+					tier >= tier_county
+					is_landless_type_title = no
+					is_noble_family_title = no
+					NOT = { this = title:c_xiangyang }
+				}
+				add_to_list = oe_sy_left_titles
+			}
+			every_vassal = {
+				limit = { primary_title.tier > tier_barony }
+				add_to_list = oe_sy_left_vassals
+			}
+		}
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_sy_left_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_sy_left_titles
+			change_title_holder = {
+				holder = scope:oe_sy_defender_liege
+				change = scope:oe_sy_left_change
+			}
+		}
+		every_in_list = {
+			list = oe_sy_left_vassals
+			change_liege = {
+				liege = scope:oe_sy_defender_liege
+				change = scope:oe_sy_left_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_left_change
+		scope:oe_sy_fallen_defender = {
+			oe_sy_hand_over_baronies_effect = yes
+			oe_sy_leave_yuan_wars_effect = yes
+			oe_sy_swear_to_yuan_effect = yes
+		}
+		set_global_variable = {
+			name = oe_sy_lv_wenhuan_surrendered
+			value = yes
+		}
+	}
+	else = {
+		oe_sy_xiangyang_to_yuan_effect = yes
+	}
+}
+
+# 城破。AI 守将七成死于城，三成被执；玩家守将被执，家业由世族头衔保住，不致就此无人可扮演
+oe_sy_xiangyang_storm_effect = {
+	scope:oe_sy_fallen_defender = {
+		if = {
+			limit = {
+				NOT = { this = scope:oe_sy_song }
+				highest_held_title_tier < tier_kingdom
+			}
+			oe_sy_keep_player_house_effect = { EXCEPT = title:c_xiangyang GIVER = scope:oe_sy_song }
+			oe_sy_xiangyang_to_yuan_effect = yes
+			if = {
+				limit = { is_ai = yes }
+				random_list = {
+					70 = {
+						death = { death_reason = death_siege }
+					}
+					30 = { oe_sy_capture_defender_effect = yes }
+				}
+			}
+			else = { oe_sy_capture_defender_effect = yes }
+		}
+		else = {
+			oe_sy_xiangyang_to_yuan_effect = yes
+		}
+	}
+}
+
+# 需要 scope:oe_sy_yuan、scope:oe_sy_fallen_defender。城破之际原版 siege.0001 可能已将守将俘去，引擎不许把狱中之人再囚一次
+oe_sy_capture_defender_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_fallen_defender = { is_imprisoned = no }
+		}
+		scope:oe_sy_yuan = {
+			imprison = {
+				target = scope:oe_sy_fallen_defender
+				type = house_arrest
+			}
+		}
+	}
+}
+
+# 突围。别无州郡的守将改守郢州；郢州不可得，则归朝待命
+oe_sy_xiangyang_breakout_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_fallen_defender = {
+				NOT = {
+					any_held_title = {
+						tier >= tier_county
+						is_landless_type_title = no
+						is_noble_family_title = no
+						NOT = { this = title:c_xiangyang }
+					}
+				}
+			}
+			title:c_yingzhou_2.holder ?= {
+				is_ai = yes
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		oe_sy_appoint_effect = {
+			TITLE = title:c_yingzhou_2
+			PERSON = scope:oe_sy_fallen_defender
+		}
+	}
+	scope:oe_sy_fallen_defender = {
+		oe_sy_keep_player_house_effect = { EXCEPT = title:c_xiangyang GIVER = scope:oe_sy_song }
+	}
+	oe_sy_xiangyang_to_yuan_effect = yes
+	if = {
+		limit = {
+			scope:oe_sy_fallen_defender = {
+				is_alive = yes
+				is_ruler = no
+				NOT = { is_courtier_of = scope:oe_sy_song }
+			}
+		}
+		scope:oe_sy_song = { add_courtier = scope:oe_sy_fallen_defender }
+	}
+}
+
+# 人物作用域。只管玩家：除 $EXCEPT$ 之外别无土地、也没有世族头衔的，先给世族头衔，失地之后仍可继续扮演
+# $GIVER$ 为给头衔的君主
+oe_sy_keep_player_house_effect = {
+	if = {
+		limit = {
+			is_ai = no
+			NOT = {
+				any_held_title = {
+					tier >= tier_county
+					is_landless_type_title = no
+					is_noble_family_title = no
+					NOT = { this = $EXCEPT$ }
+				}
+			}
+			NOT = {
+				any_held_title = { is_noble_family_title = yes }
+			}
+		}
+		create_noble_family_effect = { GOVERNMENT_GIVER = $GIVER$ }
+	}
+}
+
+# 人物作用域。撤去所带宰执头衔：宰执是帝国级，只能隶于天子
+oe_sy_vacate_ministries_effect = {
+	if = {
+		limit = { tgp_has_minister_title = yes }
+		destroy_held_ministry_titles_effect = yes
+	}
+}
+
+##################################################
+# 将帅归元
+##################################################
+
+# 人物作用域，需要 scope:oe_sy_yuan。连同所领州郡、属将整体改隶元主（写法同旧分支郭药师一段）
+oe_sy_swear_to_yuan_effect = {
+	save_scope_as = oe_sy_sworn_general
+	create_title_and_vassal_change = {
+		type = swear_fealty
+		save_scope_as = oe_sy_swear_change
+		add_claim_on_loss = no
+	}
+	change_liege = {
+		liege = scope:oe_sy_yuan
+		change = scope:oe_sy_swear_change
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_swear_change
+	# 围城时已被俘的（原版 siege.0001），既归元便放出，不然领着原地而人还在狱中，也不能随军
+	if = {
+		limit = { is_imprisoned = yes }
+		release_from_prison = yes
+	}
+	if = {
+		limit = { has_character_flag = oe_sy_estranged }
+		remove_character_flag = oe_sy_estranged
+	}
+	add_character_flag = oe_sy_defected
+	scope:oe_sy_yuan = {
+		add_opinion = {
+			target = scope:oe_sy_sworn_general
+			modifier = grateful_opinion
+			opinion = 30
+		}
+	}
+	add_opinion = {
+		target = scope:oe_sy_yuan
+		modifier = grateful_opinion
+		opinion = 40
+	}
+	scope:oe_sy_song = {
+		add_opinion = {
+			target = scope:oe_sy_sworn_general
+			modifier = betrayal_opinion
+			opinion = -60
+		}
+	}
+}
+
+# 人物作用域：宋方有地将帅。举所领归元。先了结他与元方的战事（主战的作废，随朝廷参战的退出），再改隶，
+# 不然改隶之后成了同一君主之下的两造，战争不会自行结束
+oe_sy_commander_defects_effect = {
+	if = {
+		limit = {
+			is_alive = yes
+			is_landed = yes
+			oe_sy_rulers_trigger = yes
+			oe_sy_song_side_trigger = yes
+			NOT = { has_title = title:h_china }
+		}
+		oe_sy_save_rulers_effect = yes
+		save_scope_as = oe_sy_defecting
+		custom_tooltip = oe_sy_commander_defects_tt
+		hidden_effect = {
+			oe_sy_vacate_ministries_effect = yes
+			every_vassal_or_below = {
+				limit = { is_at_war = yes }
+				oe_sy_leave_yuan_wars_effect = yes
+			}
+			scope:oe_sy_defecting = {
+				oe_sy_leave_yuan_wars_effect = yes
+				# 伐宋期间归附的州记下来，江防复振时收回
+				if = {
+					limit = {
+						has_global_variable = oe_sy_active
+						oe_sy_stage_trigger = { STAGE = 4 }
+					}
+					every_sub_realm_county = {
+						limit = {
+							NOT = {
+								is_target_in_global_variable_list = {
+									name = oe_sy_defected_counties
+									target = this
+								}
+							}
+						}
+						add_to_global_variable_list = {
+							name = oe_sy_defected_counties
+							target = this
+						}
+					}
+				}
+				oe_sy_swear_to_yuan_effect = yes
+			}
+			# 宋军若正驻在归附之地，顷刻身处敌境：补足军粮，以便退出
+			scope:oe_sy_song = {
+				every_army = {
+					limit = {
+						location.county.holder ?= { top_liege = scope:oe_sy_yuan }
+					}
+					refill_supply = yes
+				}
+			}
+			debug_log = "OE song-yuan: a Song commander went over to the Yuan"
+			debug_log_date = yes
+		}
+	}
+}
+
+##################################################
+# 伐宋
+##################################################
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan。只管开战与参战；开成则存下 scope:oe_sy_new_war
+oe_sy_start_conquest_war_effect = {
+	oe_sy_prepare_war_effect = yes
+	scope:oe_sy_yuan = {
+		start_war = {
+			cb = oe_sy_conquest_cb
+			target = scope:oe_sy_song
+		}
+		random_character_war = {
+			limit = {
+				using_cb = oe_sy_conquest_cb
+				primary_attacker = scope:oe_sy_yuan
+				primary_defender = scope:oe_sy_song
+			}
+			save_scope_as = oe_sy_new_war
+		}
+	}
+	if = {
+		limit = { exists = scope:oe_sy_new_war }
+		# 宋：京湖、两淮、江东、江西、夔路；元：河南经略使与襄阳降将（史实吕文焕随伯颜南下，沿江招谕）
+		oe_sy_join_war_effect = { TITLE = title:k_shannan RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:k_huainan RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:k_jiangdong RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:k_jiangxi RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:k_kuizhou RULER = scope:oe_sy_song ENEMY = scope:oe_sy_yuan JOIN = add_defender }
+		oe_sy_join_war_effect = { TITLE = title:k_henan RULER = scope:oe_sy_yuan ENEMY = scope:oe_sy_song JOIN = add_attacker }
+		oe_sy_join_war_effect = { TITLE = title:c_xiangyang RULER = scope:oe_sy_yuan ENEMY = scope:oe_sy_song JOIN = add_attacker }
+		debug_log = "OE song-yuan: conquest war declared"
+		debug_log_date = yes
+	}
+	else = {
+		debug_log = "OE song-yuan: conquest war could not be declared"
+		debug_log_date = yes
+	}
+}
+
+# 不看作用域。大举伐宋，进入第 4 阶段。襄樊之战若仍未了结（玩家提前伐宋），并入此战
+# 拘使为辞的正统之利在 oe_sy_end.0030 与决议 oe_sy_early_conquest_decision，世侯未罢兵权的后果在 oe_sy_chronicle_conquest_effect，这里不重复给
+# 受币缓师期内不能开战，同决议 oe_sy_early_conquest_decision
+oe_sy_launch_conquest_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+			NOT = { has_global_variable = oe_sy_payment_truce }
+			title:e_mongol_empire.holder = {
+				NOT = {
+					any_character_war = { using_cb = oe_sy_conquest_cb }
+				}
+			}
+		}
+		oe_sy_save_rulers_effect = yes
+		custom_tooltip = oe_sy_launch_conquest_tt
+		custom_tooltip = oe_sy_launch_conquest_modifier_tt
+		custom_tooltip = oe_sy_launch_conquest_stakes_tt
+		hidden_effect = {
+			oe_sy_close_siege_effect = { RESULT = invalidated }
+			oe_sy_forget_scope_effect = { SCOPE = oe_sy_new_war }
+			oe_sy_start_conquest_war_effect = yes
+			if = {
+				limit = { exists = scope:oe_sy_new_war }
+				oe_sy_set_stage_effect = { STAGE = 4 }
+				oe_sy_clear_defected_counties_effect = yes
+				oe_sy_conquest_modifiers_effect = yes
+			}
+		}
+	}
+}
+
+# 需要 scope:oe_sy_yuan。伐宋期间元主的修正；其间换了大汗、战争重开的也走这里。年限同伐宋之战的上限（十年），收场时撤去
+oe_sy_conquest_modifiers_effect = {
+	scope:oe_sy_yuan = {
+		if = {
+			limit = {
+				NOT = { has_character_modifier = oe_sy_conquest_campaign_modifier }
+			}
+			add_character_modifier = {
+				modifier = oe_sy_conquest_campaign_modifier
+				years = 10
+			}
+		}
+		# 水军、回回炮的修正在襄樊阶段已给；其间换了大汗的，这里补上
+		if = {
+			limit = {
+				has_global_variable = oe_sy_work_navy
+				NOT = { has_character_modifier = oe_sy_yuan_navy_modifier }
+			}
+			add_character_modifier = {
+				modifier = oe_sy_yuan_navy_modifier
+				years = 10
+			}
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_sy_work_trebuchet
+				NOT = { has_character_modifier = oe_sy_yuan_trebuchet_modifier }
+			}
+			add_character_modifier = {
+				modifier = oe_sy_yuan_trebuchet_modifier
+				years = 10
+			}
+		}
+	}
+}
+
+oe_sy_clear_defected_counties_effect = {
+	if = {
+		limit = { has_global_variable_list = oe_sy_defected_counties }
+		clear_global_variable_list = oe_sy_defected_counties
+	}
+}
+
+# 不看作用域。专用战争作废而双方仍在（如君主在世传位，战争未随头衔走），重开一次；六十日内再作废便不重开，
+# 由 oe_sy_siege_orphaned_effect、oe_sy_conquest_monthly_effect 按罢兵收拾。阶段、围困、月数都不动
+oe_sy_resume_war_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+			NOT = { has_global_variable = oe_sy_war_resumed }
+			NOT = { oe_sy_at_war_trigger = yes }
+		}
+		oe_sy_save_rulers_effect = yes
+		oe_sy_forget_scope_effect = { SCOPE = oe_sy_new_war }
+		set_global_variable = {
+			name = oe_sy_war_resumed
+			value = yes
+			days = 60
+		}
+		# 北庭得位的新汗无意南图，襄阳之围不再续
+		if = {
+			limit = {
+				oe_sy_stage_trigger = { STAGE = 2 }
+				NOT = { has_global_variable = oe_toluid_north_won }
+				title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+			}
+			oe_sy_start_siege_war_effect = yes
+			oe_sy_update_xiangyang_fort_effect = yes
+		}
+		else_if = {
+			limit = { oe_sy_stage_trigger = { STAGE = 4 } }
+			oe_sy_start_conquest_war_effect = yes
+			if = {
+				limit = { exists = scope:oe_sy_new_war }
+				oe_sy_conquest_modifiers_effect = yes
+				# 占领已随前一场战争撤去，襄阳是否收复从头算起
+				oe_sy_clear_global_effect = { NAME = oe_sy_xiangyang_retaken }
+			}
+		}
+	}
+}
+
+##################################################
+# 宋亡
+##################################################
+
+# 不看作用域。宋亡元兴。次序是引擎硬约束，不能颠倒：
+#   零 记下宋方直属封臣、朝贡国与玩家
+#   一 结束宋元之间全部战争
+#   二 撤宰执头衔（帝国级，天下易主后无处可隶）
+#   三 两淮、夔路守臣未离心的，三成不奉诏而独立；郝经若仍被拘，放还元廷
+#   四 元主补满正统；天下头衔的首府先定在大都或元主现都，免得他一得天下就被引擎迁到临安
+#   五 天下头衔、旧帝余地、全部封臣与旧帝本人，在同一批里归元（写法同 mandate_war 的 on_victory）：
+#      头衔移交不带封臣，分两批则封臣会先独立一次。易主之后原版自动进入“新朝征服”
+#   六 再补正统（跌到最低档会立即转乱世），记 oe_sy_yuan_realm，AI 因此不会把大蒙古国头衔送人
+#   七 先移交后转天朝制：若先转，本 MOD 的改朝换代效果会囚禁旧帝宗室廷臣。转制后设首辅、补宰执
+#   八 国名：天下为大元，大蒙古国复原号
+#   九、十 清点漏网的封臣与朝贡国
+# 不调用 tgp_claim_mandate_of_heaven_effect：它会让 AI 销毁大蒙古国头衔
+oe_sy_song_falls_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+		}
+		oe_sy_save_rulers_effect = yes
+		scope:oe_sy_song = { save_scope_as = oe_sy_fallen_emperor }
+		scope:oe_sy_yuan = { save_scope_as = oe_sy_conqueror }
+		custom_tooltip = oe_sy_song_falls_mandate_tt
+		custom_tooltip = oe_sy_song_falls_provinces_tt
+		custom_tooltip = oe_sy_song_falls_defiance_tt
+		custom_tooltip = oe_sy_song_falls_emperor_tt
+		hidden_effect = {
+			debug_log = "OE song-yuan: fall of Song begins"
+			debug_log_date = yes
+			oe_sy_fall_record_effect = yes
+			oe_sy_fall_end_wars_effect = yes
+			oe_sy_fall_ministers_effect = yes
+			oe_sy_fall_defiance_effect = yes
+			# 郝经仍被拘的，至此放还元廷（史实 1275 年）。须在移交之前：旧帝一入元，囚于其家的也算元方，便不再移回
+			if = {
+				limit = { has_global_variable = oe_sy_envoy_held }
+				oe_sy_return_envoy_effect = yes
+			}
+			oe_sy_fall_transfer_effect = yes
+			oe_sy_fall_government_effect = yes
+			oe_sy_fall_names_effect = yes
+			oe_sy_fall_strays_effect = yes
+			oe_sy_fall_tributaries_effect = yes
+			oe_sy_clear_defected_counties_effect = yes
+
+			oe_sy_finish_effect = { RESULT = fallen }
+
+			# 收场效果会按头衔重存双方；此后的事件仍须认得旧帝
+			scope:oe_sy_fallen_emperor = { save_scope_as = oe_sy_song }
+			scope:oe_sy_conqueror = { save_scope_as = oe_sy_yuan }
+			oe_sy_news_effect = { EVENT = oe_sy_end.0903 }
+
+			# 国名、称号标记等次日再核一遍，第五日又一遍
+			scope:oe_sy_conqueror = {
+				trigger_event = {
+					id = oe_sy_war.0005
+					days = 1
+				}
+				trigger_event = {
+					id = oe_sy_war.0005
+					days = 5
+				}
+				# 玩家：宋主入朝。史实二月出降，五月至上都
+				if = {
+					limit = { is_ai = no }
+					trigger_event = {
+						id = oe_sy_war.0010
+						days = 90
+					}
+				}
+			}
+			# 玩家旧帝：北行。史实三月启程
+			scope:oe_sy_fallen_emperor = {
+				if = {
+					limit = { is_ai = no }
+					trigger_event = {
+						id = oe_sy_war.0011
+						days = 35
+					}
+				}
+			}
+			# 由宋归元的玩家守臣：诏谕州郡
+			every_in_list = {
+				list = oe_sy_fall_players
+				limit = {
+					is_alive = yes
+					is_landed = yes
+					top_liege = scope:oe_sy_conqueror
+				}
+				trigger_event = {
+					id = oe_sy_war.0012
+					days = 3
+				}
+			}
+			debug_log = "OE song-yuan: fall of Song settled"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 零
+oe_sy_fall_record_effect = {
+	scope:oe_sy_fallen_emperor = {
+		capital_county ?= { save_scope_as = oe_sy_fallen_capital }
+		every_vassal = {
+			limit = { primary_title.tier > tier_barony }
+			add_to_list = oe_sy_fall_vassals
+		}
+		every_tributary = { add_to_list = oe_sy_fall_tributaries_list }
+	}
+	every_player = {
+		limit = {
+			NOT = { this = scope:oe_sy_fallen_emperor }
+			is_ruler = yes
+			top_liege = scope:oe_sy_fallen_emperor
+		}
+		add_to_list = oe_sy_fall_players
+	}
+	# 旧帝留一州：优先安吉州（湖州），其次任一非都城之州，实在没有才留都城
+	if = {
+		limit = {
+			scope:oe_sy_fallen_emperor = { has_title = title:c_huzhou }
+			NOT = { scope:oe_sy_fallen_capital ?= title:c_huzhou }
+		}
+		title:c_huzhou = { save_scope_as = oe_sy_kept_county }
+	}
+	else = {
+		scope:oe_sy_fallen_emperor = {
+			random_held_title = {
+				limit = {
+					tier = tier_county
+					is_landless_type_title = no
+					is_noble_family_title = no
+					NOT = { scope:oe_sy_fallen_capital ?= this }
+				}
+				save_scope_as = oe_sy_kept_county
+			}
+		}
+	}
+	if = {
+		limit = {
+			NOT = { exists = scope:oe_sy_kept_county }
+			exists = scope:oe_sy_fallen_capital
+		}
+		scope:oe_sy_fallen_capital = { save_scope_as = oe_sy_kept_county }
+	}
+}
+
+# 一
+oe_sy_fall_end_wars_effect = {
+	oe_sy_settle_story_war_effect = { CB = oe_sy_conquest_cb RESULT = attacker }
+	oe_sy_close_siege_effect = { RESULT = invalidated }
+	scope:oe_sy_fallen_emperor = {
+		every_vassal_or_below = {
+			limit = { is_at_war = yes }
+			oe_sy_leave_yuan_wars_effect = yes
+		}
+	}
+	scope:oe_sy_fallen_emperor = { oe_sy_leave_yuan_wars_effect = yes }
+	debug_log = "OE song-yuan: fall step 1, wars ended"
+}
+
+# 二。宰执多无地，任其职的玩家先给世族头衔，不致随头衔一同出局
+oe_sy_fall_ministers_effect = {
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_chancellor }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_censor }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_grand_marshal }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_of_personnel }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_of_revenue }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_of_rites }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_of_war }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_of_justice }
+	oe_sy_fall_minister_effect = { OFFICE = title:e_minister_of_works }
+	debug_log = "OE song-yuan: fall step 2, ministries vacated"
+}
+
+oe_sy_fall_minister_effect = {
+	$OFFICE$.holder ?= {
+		oe_sy_keep_player_house_effect = { EXCEPT = $OFFICE$ GIVER = scope:oe_sy_fallen_emperor }
+		oe_sy_vacate_ministries_effect = yes
+	}
+}
+
+# 三。史实李庭芝守扬州，拒谢太后手诏，曰“奉诏守城，未闻有诏谕降也”（宋史卷421）；四川诸城守到 1278、1279 年
+oe_sy_fall_defiance_effect = {
+	oe_sy_fall_defiance_check_effect = { TITLE = title:k_huainan }
+	oe_sy_fall_defiance_check_effect = { TITLE = title:k_kuizhou }
+	create_title_and_vassal_change = {
+		type = independency
+		save_scope_as = oe_sy_defiance_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_sy_fall_defiant
+		oe_sy_become_defiant_effect = { CHANGE = scope:oe_sy_defiance_change }
+		# 故事期间的边境停战至此作罢：史实李庭芝同年七八月间即败死，不应再有一两年的宽限
+		scope:oe_sy_conqueror = { cancel_truce_both_ways = prev }
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_defiance_change
+	debug_log = "OE song-yuan: fall step 3, defiant governors set apart"
+}
+
+oe_sy_fall_defiance_check_effect = {
+	$TITLE$.holder ?= {
+		if = {
+			limit = {
+				is_ai = yes
+				is_landed = yes
+				is_imprisoned = no
+				NOT = { this = scope:oe_sy_fallen_emperor }
+				liege ?= scope:oe_sy_fallen_emperor
+				NOT = { oe_sy_estranged_trigger = yes }
+				administrative_tier_allows_independence = yes
+			}
+			random = {
+				chance = 30
+				add_to_list = oe_sy_fall_defiant
+			}
+		}
+	}
+}
+
+# 人物作用域。不奉诏，据所领自守，仍用宋的正朔，故不另立国号（该标记挡住选国号事件）
+oe_sy_become_defiant_effect = {
+	add_character_flag = {
+		flag = received_chinese_hegemonic_ascension_event
+		days = 5
+	}
+	add_character_modifier = {
+		modifier = oe_sy_defiant_modifier
+		years = 10
+	}
+	becomes_independent = { change = $CHANGE$ }
+}
+
+# 人物作用域（玩家守臣，oe_sy_war.0012）。归附已成，仍可闭城不奉诏，自为一方
+oe_sy_player_defies_effect = {
+	custom_tooltip = oe_sy_player_defies_tt
+	hidden_effect = {
+		create_title_and_vassal_change = {
+			type = independency
+			save_scope_as = oe_sy_player_defiance_change
+			add_claim_on_loss = no
+		}
+		oe_sy_become_defiant_effect = { CHANGE = scope:oe_sy_player_defiance_change }
+		resolve_title_and_vassal_change = scope:oe_sy_player_defiance_change
+	}
+}
+
+# 四、五、六
+oe_sy_fall_transfer_effect = {
+	scope:oe_sy_conqueror = {
+		add_legitimacy = mandate_legitimacy_max
+		capital_county ?= { save_scope_as = oe_sy_conqueror_capital }
+		# 挡住升格时的选国号事件；国名由 oe_sy_fall_names_effect 定
+		add_character_flag = {
+			flag = received_chinese_hegemonic_ascension_event
+			days = 5
+		}
+		set_variable = {
+			name = oe_guohao_recent
+			value = 99
+			days = 5
+		}
+	}
+	# 天下头衔的首府：AI 定于大都（c_youzhou，史实 1272 年改中都为大都）；玩家的现都在天下之内则用现都
+	if = {
+		limit = {
+			scope:oe_sy_conqueror = { is_ai = no }
+			scope:oe_sy_conqueror_capital ?= { target_is_de_jure_liege_or_above = title:h_china }
+		}
+		title:h_china = { set_capital_county = scope:oe_sy_conqueror_capital }
+	}
+	else_if = {
+		limit = {
+			scope:oe_sy_conqueror = { has_title = title:c_youzhou }
+		}
+		title:h_china = { set_capital_county = title:c_youzhou }
+	}
+	else_if = {
+		limit = {
+			scope:oe_sy_conqueror_capital ?= { target_is_de_jure_liege_or_above = title:h_china }
+		}
+		title:h_china = { set_capital_county = scope:oe_sy_conqueror_capital }
+	}
+
+	# 朝贡先断：封臣不能受朝贡
+	every_in_list = {
+		list = oe_sy_fall_tributaries_list
+		limit = { is_tributary_of = scope:oe_sy_fallen_emperor }
+		end_tributary = yes
+	}
+
+	scope:oe_sy_fallen_emperor = {
+		every_held_title = {
+			limit = {
+				tier >= tier_county
+				is_landless_type_title = no
+				is_noble_family_title = no
+				NOT = { this = title:h_china }
+				NOT = { scope:oe_sy_kept_county ?= this }
+			}
+			add_to_list = oe_sy_fall_titles
+		}
+	}
+	create_title_and_vassal_change = {
+		type = conquest
+		save_scope_as = oe_sy_fall_change
+		add_claim_on_loss = no
+	}
+	title:h_china = {
+		change_title_holder = {
+			holder = scope:oe_sy_conqueror
+			change = scope:oe_sy_fall_change
+		}
+	}
+	every_in_list = {
+		list = oe_sy_fall_titles
+		change_title_holder = {
+			holder = scope:oe_sy_conqueror
+			change = scope:oe_sy_fall_change
+		}
+	}
+	every_in_list = {
+		list = oe_sy_fall_vassals
+		limit = {
+			is_alive = yes
+			is_ruler = yes
+			NOT = { is_in_list = oe_sy_fall_defiant }
+		}
+		change_liege = {
+			liege = scope:oe_sy_conqueror
+			change = scope:oe_sy_fall_change
+		}
+	}
+	scope:oe_sy_fallen_emperor = {
+		change_liege = {
+			liege = scope:oe_sy_conqueror
+			change = scope:oe_sy_fall_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_fall_change
+
+	# 出降即释。此前若曾被俘，作者排定的退位事件（abdication.0001，最迟一千日）凭此标记不再生效，免得夺去所留之州
+	scope:oe_sy_fallen_emperor = {
+		if = {
+			limit = { is_imprisoned = yes }
+			release_from_prison = yes
+		}
+		add_character_flag = {
+			flag = oe_sy_fallen_emperor_flag
+			days = 1100
+		}
+	}
+
+	set_global_variable = {
+		name = oe_sy_yuan_realm
+		value = yes
+	}
+	scope:oe_sy_conqueror = {
+		add_legitimacy = mandate_legitimacy_max
+		# 都城：AI 迁大都；玩家的都城若因升格被引擎移动过，移回原处
+		if = {
+			limit = {
+				is_ai = yes
+				has_title = title:c_youzhou
+			}
+			if = {
+				limit = {
+					NOT = { capital_county ?= title:c_youzhou }
+				}
+				set_realm_capital = title:c_youzhou
+			}
+			domicile ?= { move_domicile = title:c_youzhou.title_province }
+		}
+		else_if = {
+			limit = {
+				exists = scope:oe_sy_conqueror_capital
+				scope:oe_sy_conqueror_capital.holder ?= this
+				NOT = { capital_county ?= scope:oe_sy_conqueror_capital }
+			}
+			set_realm_capital = scope:oe_sy_conqueror_capital
+		}
+		# 伯颜入临安，封府库，收图籍（元史卷127）
+		add_treasury = {
+			value = gold
+			min = 1000
+			max = 5000
+		}
+		change_influence = monumental_influence_gain
+		dynasty ?= { add_dynasty_prestige = major_dynasty_prestige_value }
+	}
+	# 史载入城秋毫无犯，市不易肆：新附各州不因易主失控
+	every_in_list = {
+		list = oe_sy_fall_titles
+		limit = { tier = tier_county }
+		change_county_control = 100
+	}
+	debug_log = "OE song-yuan: fall step 4-6, mandate and vassals transferred"
+}
+
+# 七。转天朝制，设首辅、补宰执（照 tgp_claim_mandate_of_heaven_effect 的对应段落）
+# 元朝中书省、御史台、枢密院、六部俱全，与天朝制的九宰执相合；不转则尚书省、六部空置，首辅会落到谍报官头上
+oe_sy_fall_government_effect = {
+	scope:oe_sy_conqueror = {
+		if = {
+			limit = {
+				has_title = title:h_china
+				NOT = { has_government = celestial_government }
+			}
+			if = {
+				limit = { government_has_flag = government_is_nomadic }
+				nomad_domicile_refund_effect = yes
+			}
+			tgp_domicile_conversion_when_changing_government_type = {
+				NEW_DOMICILE_TYPE = east_asian_estate
+				NEW_GOVERNMENT_TYPE = celestial_government
+			}
+			change_government = celestial_government
+		}
+		# 大汗名下沿用草原行政制的 AI 官员随之改制；军镇、世侯封建、游牧诸王与吐蕃僧俗领主不动
+		every_vassal_or_below = {
+			limit = {
+				is_ai = yes
+				highest_held_title_tier >= tier_county
+				government_has_flag = government_is_steppe_admin
+				capital_province ?= {
+					OR = {
+						has_holding_type = castle_holding
+						has_holding_type = city_holding
+						has_holding_type = temple_citadel_holding
+					}
+				}
+			}
+			# 上一人留下的标记会让下一人重领国库，先清掉
+			oe_sy_forget_scope_effect = { SCOPE = new_treasury }
+			oe_sy_forget_scope_effect = { SCOPE = new_admin }
+			change_to_administrative_effect = yes
+		}
+		oe_sy_forget_scope_effect = { SCOPE = new_treasury }
+		oe_sy_forget_scope_effect = { SCOPE = new_admin }
+		change_to_administrative_effect = yes
+		if = {
+			limit = {
+				government_has_flag = government_is_celestial
+				NOR = {
+					has_realm_law = grand_chancellor_law
+					has_realm_law = grand_marshal_law
+					has_realm_law = grand_censor_law
+				}
+			}
+			add_realm_law_skip_effects = grand_chancellor_law
+		}
+		save_scope_as = councillor_liege
+		# 安童至元二年拜中书右丞相，伯颜以中书左丞相总兵平宋，后同知枢密院事（元史卷126、卷127）；人不在则由下一步补选
+		oe_sy_fall_name_minister_effect = {
+			PERSON = character:oe1260_mg_antong
+			OFFICE = e_minister_chancellor
+			POSITION = councillor_chancellor
+		}
+		oe_sy_fall_name_minister_effect = {
+			PERSON = character:oe1260_mg_boyan
+			OFFICE = e_minister_grand_marshal
+			POSITION = minister_grand_marshal
+		}
+		fill_the_ministry_effect = yes
+		# 首辅由中书长官担任；移交当时因尚无中书长官，原版可能已让谍报官充任
+		if = {
+			limit = {
+				has_realm_law = grand_chancellor_law
+				exists = cp:councillor_chancellor
+				NOT = { diarch ?= cp:councillor_chancellor }
+			}
+			if = {
+				limit = {
+					has_active_diarchy = yes
+					NOT = { has_diarchy_type = grand_secretariat }
+				}
+				end_diarchy = yes
+			}
+			if = {
+				limit = { has_active_diarchy = no }
+				try_start_diarchy = grand_secretariat
+			}
+			set_diarch = cp:councillor_chancellor
+		}
+	}
+	debug_log = "OE song-yuan: fall step 7, celestial government and ministry set up"
+}
+
+# 需要 scope:councillor_liege。$PERSON$ 在元廷而可任宰执的，授以 $OFFICE$
+oe_sy_fall_name_minister_effect = {
+	$PERSON$ ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				is_ai = yes
+				OR = {
+					is_courtier_of = scope:councillor_liege
+					is_vassal_of = scope:councillor_liege
+				}
+				tgp_can_be_a_minister_trigger = { COURT_OWNER = scope:councillor_liege }
+				tgp_is_any_minister = no
+			}
+			got_minister_position_effect = { MINISTER_TITLE = $OFFICE$ MINISTER_POSITION = $POSITION$ }
+		}
+	}
+}
+
+# 八。升格时本 MOD 会把旧主头衔的国名搬到天下、并复原旧头衔，这里一并改正。次日、第五日由 oe_sy_war.0005 再核；
+# 此后元朝换代，AI 嗣君也由该事件次日补回（见 oe_sy_yuan_realm_on_title_gain）。只管国名，不动颜色
+oe_sy_fall_names_effect = {
+	title:h_china = { set_title_name = oe_sy_n_yuan }
+	title:e_mongol_empire = { set_title_name = oe_1260_n_mongol_empire }
+	debug_log = "OE song-yuan: fall step 8, realm names set"
+}
+
+# 九、十。旧帝名下剩余的封臣、或因故脱出而独立的旧臣，全部归元；不奉诏者除外
+oe_sy_fall_strays_effect = {
+	scope:oe_sy_fallen_emperor = {
+		every_vassal = {
+			limit = { primary_title.tier > tier_barony }
+			add_to_list = oe_sy_fall_strays
+		}
+		if = {
+			limit = {
+				is_ruler = yes
+				is_independent_ruler = yes
+			}
+			add_to_list = oe_sy_fall_strays
+		}
+	}
+	every_in_list = {
+		list = oe_sy_fall_vassals
+		limit = {
+			is_alive = yes
+			is_ruler = yes
+			is_independent_ruler = yes
+			NOT = { is_in_list = oe_sy_fall_defiant }
+		}
+		add_to_list = oe_sy_fall_strays
+	}
+	create_title_and_vassal_change = {
+		type = swear_fealty
+		save_scope_as = oe_sy_strays_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_sy_fall_strays
+		change_liege = {
+			liege = scope:oe_sy_conqueror
+			change = scope:oe_sy_strays_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_strays_change
+	debug_log = "OE song-yuan: fall step 9-10, leftover vassals collected"
+}
+
+# 向宋朝贡的诸国改奉元主（史实罗氏鬼国、八番诸蛮于 1278 至 1280 年间内附；大越自 1262 年起入贡）。玩家自便
+# 契约组照 tgp_claim_mandate_of_heaven_effect，须宗主已是天朝制的天子
+oe_sy_fall_tributaries_effect = {
+	every_in_list = {
+		list = oe_sy_fall_tributaries_list
+		limit = {
+			is_alive = yes
+			is_ai = yes
+			is_landed = yes
+			is_independent_ruler = yes
+			is_tributary = no
+			NOT = { is_at_war_with = scope:oe_sy_conqueror }
+			scope:oe_sy_conqueror = {
+				highest_held_title_tier = tier_hegemony
+				government_has_flag = government_is_celestial
+			}
+		}
+		start_tributary = {
+			contract_group = tributary_celestial
+			suzerain = scope:oe_sy_conqueror
+		}
+	}
+}
+
+##################################################
+# 江防复振
+##################################################
+
+# 不看作用域。伐宋不成，北军引还：两淮、江南仍归宋，战时归附的州收回；襄阳仍属元，宋军已收复的则归宋。南北并立
+# 被俘的君主由 oe_sy_finish_effect 放还
+oe_sy_song_holds_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+		}
+		oe_sy_save_rulers_effect = yes
+		custom_tooltip = oe_sy_song_holds_war_tt
+		custom_tooltip = oe_sy_coexist_terms_tt
+		if = {
+			limit = {
+				OR = {
+					scope:oe_sy_song = { oe_sy_captive_trigger = { SIDE = yuan } }
+					scope:oe_sy_yuan = { oe_sy_captive_trigger = { SIDE = song } }
+				}
+			}
+			custom_tooltip = oe_sy_song_holds_captives_tt
+		}
+		# 战争结束之前先看定襄阳在谁手里
+		if = {
+			limit = { oe_sy_xiangyang_retaken_trigger = yes }
+			save_scope_value_as = {
+				name = oe_sy_xiangyang_retaken
+				value = yes
+			}
+			custom_tooltip = oe_sy_song_holds_xiangyang_tt
+		}
+		else = {
+			oe_sy_forget_scope_effect = { SCOPE = oe_sy_xiangyang_retaken }
+			custom_tooltip = oe_sy_song_holds_lands_tt
+		}
+		hidden_effect = {
+			oe_sy_settle_story_war_effect = { CB = oe_sy_conquest_cb RESULT = defender }
+			oe_sy_close_siege_effect = { RESULT = invalidated }
+			oe_sy_recover_defected_counties_effect = yes
+		}
+		scope:oe_sy_song = {
+			if = {
+				limit = { is_valid_for_legitimacy_change = yes }
+				add_legitimacy = major_legitimacy_gain
+			}
+			add_character_modifier = {
+				modifier = oe_sy_river_restored_modifier
+				years = 10
+			}
+		}
+		hidden_effect = {
+			scope:oe_sy_yuan = {
+				if = {
+					limit = { has_character_modifier = oe_sy_conquest_campaign_modifier }
+					remove_character_modifier = oe_sy_conquest_campaign_modifier
+				}
+			}
+			oe_sy_finish_effect = { RESULT = restored }
+			oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+			debug_log = "OE song-yuan: the river line held"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan。收回伐宋期间随守将归元的州
+# 直隶元主、治所就在归附之地的守将连人带地复归；其余逐州收回，由天子另授。降元的玩家自便，不强令改隶
+oe_sy_recover_defected_counties_effect = {
+	every_in_global_list = {
+		variable = oe_sy_defected_counties
+		limit = {
+			holder ?= {
+				is_ai = yes
+				top_liege = scope:oe_sy_yuan
+				NOT = { this = scope:oe_sy_yuan }
+			}
+		}
+		holder = {
+			if = {
+				limit = {
+					liege = scope:oe_sy_yuan
+					capital_county ?= {
+						is_target_in_global_variable_list = {
+							name = oe_sy_defected_counties
+							target = this
+						}
+					}
+				}
+				add_to_list = oe_sy_returning_generals
+			}
+		}
+	}
+	create_title_and_vassal_change = {
+		type = swear_fealty
+		save_scope_as = oe_sy_return_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_sy_returning_generals
+		change_liege = {
+			liege = scope:oe_sy_song
+			change = scope:oe_sy_return_change
+		}
+		if = {
+			limit = { has_character_flag = oe_sy_defected }
+			remove_character_flag = oe_sy_defected
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_return_change
+
+	every_in_global_list = {
+		variable = oe_sy_defected_counties
+		limit = {
+			NOT = { this = title:c_xiangyang }
+			holder ?= {
+				OR = {
+					is_ai = yes
+					this = scope:oe_sy_yuan
+				}
+				top_liege = scope:oe_sy_yuan
+			}
+			OR = {
+				holder = scope:oe_sy_yuan
+				NOT = { holder.capital_county ?= this }
+			}
+		}
+		add_to_list = oe_sy_returning_counties
+	}
+	# 宋军已收复襄阳的，襄阳一并归宋（由 oe_sy_song_holds_effect 在战争结束之前判定）
+	if = {
+		limit = {
+			exists = scope:oe_sy_xiangyang_retaken
+			title:c_xiangyang.holder ?= { top_liege = scope:oe_sy_yuan }
+		}
+		title:c_xiangyang = { add_to_list = oe_sy_returning_counties }
+	}
+	create_title_and_vassal_change = {
+		type = returned
+		save_scope_as = oe_sy_return_county_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_sy_returning_counties
+		holder = { add_to_list = oe_sy_returning_formers }
+		change_title_holder = {
+			holder = scope:oe_sy_song
+			change = scope:oe_sy_return_county_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_return_county_change
+	every_in_list = {
+		list = oe_sy_returning_formers
+		oe_sy_hand_over_baronies_effect = yes
+	}
+	oe_sy_clear_defected_counties_effect = yes
+}
+
+##################################################
+# 占领
+##################################################
+
+# 作用域：占领者（on_county_occupied，由 A1 的钩子调用）。需要 scope:county、scope:war
+# 襄阳被实际攻下：次日按城破或出降结算，提前认账。宋都被占：次日请宋帝裁断（皋亭山，oe_sy_end.0050）
+# 隔一天再结算，不在攻城结算当中了结战争
+oe_sy_on_county_occupied_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			oe_sy_rulers_trigger = yes
+			exists = scope:county
+			exists = scope:war
+			top_liege = title:e_mongol_empire.holder
+		}
+		if = {
+			limit = {
+				oe_sy_stage_trigger = { STAGE = 2 }
+				scope:county = title:c_xiangyang
+				scope:war = { using_cb = oe_sy_xiangyang_cb }
+				scope:county.holder ?= { oe_sy_song_side_trigger = yes }
+			}
+			title:e_mongol_empire.holder = {
+				trigger_event = {
+					id = oe_sy_war.0001
+					days = 1
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				oe_sy_stage_trigger = { STAGE = 4 }
+				scope:war = { using_cb = oe_sy_conquest_cb }
+				title:h_china.holder.capital_county ?= scope:county
+			}
+			# 都城既陷，先前搁置未答的江防复振作罢，不然皋亭山发不出来；日后若再议，须重新问他
+			oe_sy_clear_global_effect = { NAME = oe_sy_holds_open }
+			title:h_china.holder = {
+				if = {
+					limit = { has_character_flag = oe_sy_holds_asked }
+					remove_character_flag = oe_sy_holds_asked
+				}
+				trigger_event = {
+					id = oe_sy_end.0050
+					days = 1
+				}
+			}
+		}
+	}
+}

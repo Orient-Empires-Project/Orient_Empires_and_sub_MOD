@@ -1,0 +1,405 @@
+﻿namespace = oe_sy_war
+
+# [OE] 南宋故事：襄樊、伐宋两战的次日结算（隐藏），与宋亡之后的正文事件（只给玩家）
+# 0001 襄阳被占；0002 元胜；0003 宋胜；0004 战争作废；0005 国名复核。这五件都发给元主，由 oe_song_yuan_war_effects.txt 与宣战理由排定
+# 0010 宋主入朝（元主）；0011 北行（旧帝）；0012 诏谕郡县（由宋归元的守臣）
+# 依据：元史卷9、卷114、卷127，宋史卷47、卷421
+
+##################################################
+# 次日结算
+##################################################
+
+# 襄阳被占次日。AI 守将出降、城破各半（史实出降）；玩家守将未曾应招，作城破论
+oe_sy_war.0001 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_stage_trigger = { STAGE = 2 }
+		oe_sy_rulers_trigger = yes
+		title:c_xiangyang = {
+			holder ?= { oe_sy_song_side_trigger = yes }
+			county_controller ?= { oe_sy_yuan_side_trigger = yes }
+		}
+	}
+
+	immediate = {
+		if = {
+			limit = {
+				title:c_xiangyang.holder = {
+					is_ai = yes
+					NOT = { has_title = title:h_china }
+					highest_held_title_tier < tier_kingdom
+				}
+			}
+			random_list = {
+				50 = { oe_sy_xiangyang_falls_effect = { MODE = surrender } }
+				50 = { oe_sy_xiangyang_falls_effect = { MODE = storm } }
+			}
+		}
+		else = {
+			oe_sy_xiangyang_falls_effect = { MODE = storm }
+		}
+	}
+}
+
+# 元胜次日。襄樊：多半是宋廷自请罢战，作弃守论，守将引兵退出。伐宋：由宋帝奉表（oe_sy_end.0050）；
+# 先记下战败，宋帝久不作答的，月结径按宋亡结算，不致翻成江防复振
+oe_sy_war.0002 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_rulers_trigger = yes
+	}
+
+	immediate = {
+		if = {
+			limit = {
+				oe_sy_stage_trigger = { STAGE = 2 }
+				title:c_xiangyang.holder ?= { oe_sy_song_side_trigger = yes }
+			}
+			oe_sy_xiangyang_falls_effect = { MODE = breakout }
+		}
+		else_if = {
+			limit = { oe_sy_stage_trigger = { STAGE = 4 } }
+			set_global_variable = {
+				name = oe_sy_song_lost_war
+				value = yes
+			}
+			# 江防复振若正搁置未答，已无从谈起；不撤则皋亭山发不出来
+			oe_sy_clear_global_effect = { NAME = oe_sy_holds_open }
+			title:h_china.holder = { trigger_event = oe_sy_end.0050 }
+		}
+	}
+}
+
+# 宋胜次日。襄樊解围（oe_sy_siege.0060），或江防复振（oe_sy_end.0060）
+oe_sy_war.0003 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_rulers_trigger = yes
+	}
+
+	immediate = {
+		if = {
+			limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+			title:h_china.holder = { trigger_event = oe_sy_siege.0060 }
+		}
+		else_if = {
+			limit = { oe_sy_stage_trigger = { STAGE = 4 } }
+			# 战争结束时宋军已据襄阳的，随事件带去，供正文分别
+			if = {
+				limit = { oe_sy_xiangyang_retaken_trigger = yes }
+				save_scope_value_as = {
+					name = oe_sy_xiangyang_retaken
+					value = yes
+				}
+			}
+			# 都城曾陷而皋亭山搁置未答的，既已战胜，前议作罢
+			oe_sy_clear_global_effect = { NAME = oe_sy_gaoting_open }
+			title:h_china.holder = { trigger_event = oe_sy_end.0060 }
+		}
+	}
+}
+
+# 战争作废次日：双方仍在而未交战，重开一次
+oe_sy_war.0004 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_rulers_trigger = yes
+		NOT = { oe_sy_at_war_trigger = yes }
+	}
+
+	immediate = {
+		oe_sy_resume_war_effect = yes
+	}
+}
+
+# 天下归元之后复核国名：升格挂点与选国号事件可能在当日之后才改名；此后 AI 元主换代，次日也复核一次
+oe_sy_war.0005 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_yuan_realm
+		has_title = title:h_china
+		has_title = title:e_mongol_empire
+	}
+
+	immediate = {
+		oe_sy_fall_names_effect = yes
+	}
+}
+
+##################################################
+# 宋主入朝（玩家元主）
+##################################################
+
+# 元史卷9：至元十三年五月，伯颜以宋主㬎至上都，授开府仪同三司、检校大司徒，封瀛国公
+# 元史卷114：是时大宴，众皆欢甚，唯皇后察必不乐；世祖以宋府库故物聚置殿庭，召后视之，后遍视即去，一无所取
+oe_sy_war.0010 = {
+	type = character_event
+	title = oe_sy_war.0010.t
+	desc = {
+		desc = oe_sy_war.0010.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_chabi }
+				desc = oe_sy_war.0010.desc_chabi
+			}
+			desc = oe_sy_war.0010.desc_treasures
+		}
+		desc = oe_sy_war.0010.desc_end
+	}
+	theme = realm
+	override_background = { reference = tgp_asia_throne_room }
+
+	left_portrait = {
+		character = root
+		animation = throne_room_ruler
+	}
+	right_portrait = {
+		character = scope:oe_sy_fallen_emperor
+		animation = throne_room_kneel_1
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_chabi
+		trigger = { exists = scope:oe_sy_chabi }
+	}
+
+	trigger = {
+		is_ai = no
+		has_title = title:h_china
+		scope:oe_sy_fallen_emperor ?= {
+			is_alive = yes
+			top_liege = root
+		}
+	}
+
+	immediate = {
+		if = {
+			limit = {
+				character:217267 ?= {
+					is_alive = yes
+					is_spouse_of = root
+				}
+			}
+			character:217267 = { save_scope_as = oe_sy_chabi }
+		}
+	}
+
+	# ★ 封瀛国公，优给廪饩
+	option = {
+		name = oe_sy_war.0010.a
+		custom_tooltip = oe_sy_war.0010.a_tt
+		add_legitimacy = medium_legitimacy_gain
+		scope:oe_sy_fallen_emperor = {
+			add_opinion = {
+				target = root
+				modifier = grateful_opinion
+				opinion = 30
+			}
+		}
+		every_vassal = {
+			limit = {
+				highest_held_title_tier >= tier_county
+				NOT = { this = scope:oe_sy_fallen_emperor }
+				culture = { has_cultural_pillar = heritage_chinese }
+			}
+			custom = oe_sy_war_han_vassals
+			add_opinion = {
+				target = root
+				modifier = grateful_opinion
+				opinion = 10
+			}
+		}
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 以宋府库之物颁赐宗亲诸将，另发国库犒军
+	option = {
+		name = oe_sy_war.0010.b
+		custom_tooltip = oe_sy_war.0010.a_tt
+		remove_treasury_or_gold = minor_treasury_or_gold_value
+		add_prestige = medium_prestige_gain
+		every_vassal = {
+			limit = {
+				highest_held_title_tier >= tier_county
+				culture = { has_cultural_pillar = heritage_mongolic }
+			}
+			custom = oe_sy_war_mongol_vassals
+			add_opinion = {
+				target = root
+				modifier = grateful_opinion
+				opinion = 20
+			}
+		}
+		ai_chance = {
+			base = 25
+		}
+	}
+}
+
+##################################################
+# 北行（玩家旧帝）
+##################################################
+
+# 元史卷9：三月丁丑，孟祺宣诏至“免系颈牵羊”，太后全氏泣谓宋主曰：“荷天子圣慈活汝，当望阙拜谢。”子母即日肩舆出宫，唯谢太后以疾留
+oe_sy_war.0011 = {
+	type = character_event
+	title = oe_sy_war.0011.t
+	desc = {
+		desc = oe_sy_war.0011.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = { is_adult = no }
+				desc = oe_sy_war.0011.desc_minor
+			}
+			desc = oe_sy_war.0011.desc_adult
+		}
+		desc = oe_sy_war.0011.desc_end
+	}
+	theme = realm
+	override_background = { reference = tgp_chinese_city }
+
+	left_portrait = {
+		character = root
+		animation = sadness
+	}
+
+	trigger = {
+		is_ai = no
+		scope:oe_sy_conqueror ?= {
+			is_alive = yes
+			this = root.top_liege
+		}
+		NOT = { this = scope:oe_sy_conqueror }
+	}
+
+	# ★ 望阙拜谢，即日登程
+	option = {
+		name = oe_sy_war.0011.a
+		custom_tooltip = oe_sy_war.0011.a_tt
+		scope:oe_sy_conqueror = {
+			add_opinion = {
+				target = root
+				modifier = grateful_opinion
+				opinion = 30
+			}
+		}
+		add_prestige = medium_prestige_loss
+		ai_chance = {
+			base = 80
+		}
+	}
+
+	# 称疾缓行，先谒诸陵（推演）
+	option = {
+		name = oe_sy_war.0011.b
+		custom_tooltip = oe_sy_war.0011.a_tt
+		scope:oe_sy_conqueror = {
+			add_opinion = {
+				target = root
+				modifier = disappointed_opinion
+				opinion = -15
+			}
+		}
+		add_piety = medium_piety_gain
+		dynasty ?= { add_dynasty_prestige = minor_dynasty_prestige_value }
+		ai_chance = {
+			base = 20
+		}
+	}
+}
+
+##################################################
+# 诏谕郡县（由宋归元的玩家守臣）
+##################################################
+
+# 宋史卷47：二月辛丑，率百官拜表祥曦殿，诏谕郡县使降。卷421：李庭芝登城曰：“奉诏守城，未闻有诏谕降也。”
+oe_sy_war.0012 = {
+	type = character_event
+	title = oe_sy_war.0012.t
+	desc = {
+		desc = oe_sy_war.0012.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					capital_county ?= {
+						OR = {
+							target_is_de_jure_liege_or_above = title:k_huainan
+							target_is_de_jure_liege_or_above = title:k_kuizhou
+						}
+					}
+				}
+				desc = oe_sy_war.0012.desc_front
+			}
+			desc = oe_sy_war.0012.desc_rear
+		}
+	}
+	theme = realm
+	override_background = { reference = tgp_study_asia }
+
+	left_portrait = {
+		character = root
+		animation = reading
+	}
+
+	trigger = {
+		is_ai = no
+		is_landed = yes
+		scope:oe_sy_conqueror ?= {
+			is_alive = yes
+			this = root.top_liege
+		}
+		NOT = { this = scope:oe_sy_conqueror }
+	}
+
+	# ★ 奉诏
+	option = {
+		name = oe_sy_war.0012.a
+		custom_tooltip = oe_sy_war.0012.a_tt
+		scope:oe_sy_conqueror = {
+			add_opinion = {
+				target = root
+				modifier = grateful_opinion
+				opinion = 20
+			}
+		}
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 不奉诏，闭城自守
+	option = {
+		name = oe_sy_war.0012.b
+		trigger = {
+			liege = scope:oe_sy_conqueror
+			administrative_tier_allows_independence = yes
+		}
+		oe_sy_player_defies_effect = yes
+		scope:oe_sy_conqueror = {
+			add_opinion = {
+				target = root
+				modifier = betrayal_opinion
+				opinion = -40
+			}
+		}
+		add_prestige = major_prestige_gain
+		ai_chance = {
+			base = 25
+		}
+	}
+}

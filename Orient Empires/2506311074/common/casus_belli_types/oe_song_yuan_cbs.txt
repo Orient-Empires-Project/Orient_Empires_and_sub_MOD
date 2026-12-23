@@ -1,0 +1,276 @@
+﻿# [OE] 南宋故事专用的两条宣战理由，只由脚本发起，不能主动宣战（写法同 oe_toluid_war_cb、oe_recover_lost_lands_cb）
+#   oe_sy_xiangyang_cb  争襄阳：元攻宋，目标襄阳一州。战争分数封顶，双方都打不到 100，胜负由围困（oe_sy_encircle）与事件决定
+#   oe_sy_conquest_cb   伐宋：元攻宋，不指定目标头衔，沿江守将中途归附也不会使战争作废。分数到 100 可以决胜
+# 两条都不随时日涨分、不许白和，君主死后由继承人接手。
+# 移交领土一概不写在这里：分出胜负后次日由 oe_sy_war.0002 至 0004 统一结算，由故事自己结束的（oe_sy_war_settled 存在）不再重复
+
+oe_sy_xiangyang_cb = {
+	icon = invasion
+	group = event
+	ai = no
+
+	allowed_for_character = {
+	}
+	allowed_against_character = {
+		scope:attacker.top_liege != scope:defender.top_liege
+	}
+	valid_to_start = {
+		always = no
+	}
+
+	target_titles = all
+	target_title_tier = county
+	use_de_jure_wargoal_only = yes
+	allow_hostages = no
+
+	should_invalidate = {
+		OR = {
+			NOT = { has_global_variable = oe_sy_active }
+			scope:attacker = {
+				OR = {
+					is_independent_ruler = no
+					NOT = { has_title = title:e_mongol_empire }
+				}
+			}
+			scope:defender = {
+				OR = {
+					is_independent_ruler = no
+					NOT = { has_title = title:h_china }
+				}
+			}
+		}
+	}
+
+	on_invalidated_desc = oe_sy_xiangyang_war_invalidated_message
+
+	on_invalidated = {
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0004 }
+	}
+
+	on_declaration = {
+		on_declared_war = yes
+	}
+
+	on_victory_desc = {
+		desc = oe_sy_xiangyang_war_victory_desc
+	}
+
+	on_victory = {
+		on_victory_aggressive_war_effect = yes
+
+		scope:attacker = {
+			accolade_attacker_war_end_glory_gain_high_effect = yes
+			add_prestige_experience = medium_prestige_value
+		}
+
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:attacker
+			FAME_BASE = medium_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0002 }
+	}
+
+	on_white_peace_desc = {
+		desc = oe_sy_xiangyang_war_invalidated_message
+	}
+
+	on_white_peace = {
+		on_white_peace_effect = yes
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0004 }
+	}
+
+	on_defeat_desc = {
+		desc = oe_sy_xiangyang_war_defeat_desc
+	}
+
+	on_defeat = {
+		on_defeat_aggressive_war_effect = yes
+
+		scope:defender = {
+			accolade_defender_war_end_glory_gain_high_effect = yes
+			add_prestige_experience = medium_prestige_value
+		}
+		scope:attacker = {
+			add_prestige = medium_prestige_loss
+		}
+
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:defender
+			FAME_BASE = medium_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0003 }
+	}
+
+	transfer_behavior = invalidate
+	white_peace_possible = no
+
+	on_primary_attacker_death = inherit
+	on_primary_defender_death = inherit
+	check_attacker_inheritance_validity = no
+	check_defender_inheritance_validity = no
+
+	attacker_allies_inherit = yes
+	defender_allies_inherit = yes
+
+	war_name = "OE_SY_XIANGYANG_WAR_NAME"
+	war_name_base = "OE_SY_WAR_NAME_BASE"
+	cb_name = "OE_SY_XIANGYANG_CB_NAME"
+
+	# 占领分、会战分两项合计：攻方至多 80，守方至多 90；都城、俘虏都不计分，占满也不自动获胜
+	attacker_ticking_warscore = 0
+	defender_ticking_warscore = 0
+	max_attacker_score_from_occupation = 40
+	max_attacker_score_from_battles = 40
+	max_defender_score_from_occupation = 40
+	max_defender_score_from_battles = 50
+	full_occupation_by_attacker_gives_victory = no
+	full_occupation_by_defender_gives_victory = no
+	landless_attacker_needs_armies = no
+	attacker_capital_gives_war_score = no
+	defender_capital_gives_war_score = no
+	imprisonment_by_attacker_give_war_score = no
+	imprisonment_by_defender_give_war_score = no
+}
+
+oe_sy_conquest_cb = {
+	icon = invasion
+	group = event
+	ai = no
+
+	allowed_for_character = {
+	}
+	allowed_against_character = {
+		scope:attacker.top_liege != scope:defender.top_liege
+	}
+	valid_to_start = {
+		always = no
+	}
+
+	target_titles = none
+	allow_hostages = no
+
+	should_invalidate = {
+		OR = {
+			NOT = { has_global_variable = oe_sy_active }
+			scope:attacker = {
+				OR = {
+					is_independent_ruler = no
+					NOT = { has_title = title:e_mongol_empire }
+				}
+			}
+			scope:defender = {
+				OR = {
+					is_independent_ruler = no
+					NOT = { has_title = title:h_china }
+				}
+			}
+		}
+	}
+
+	on_invalidated_desc = oe_sy_conquest_war_invalidated_message
+
+	on_invalidated = {
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0004 }
+	}
+
+	on_declaration = {
+		on_declared_war = yes
+	}
+
+	on_victory_desc = {
+		desc = oe_sy_conquest_war_victory_desc
+	}
+
+	on_victory = {
+		on_victory_aggressive_war_effect = yes
+
+		scope:attacker = {
+			accolade_attacker_war_end_glory_gain_high_effect = yes
+			add_prestige_experience = major_prestige_value
+		}
+
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:attacker
+			FAME_BASE = major_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0002 }
+	}
+
+	on_white_peace_desc = {
+		desc = oe_sy_conquest_war_invalidated_message
+	}
+
+	on_white_peace = {
+		on_white_peace_effect = yes
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0004 }
+	}
+
+	on_defeat_desc = {
+		desc = oe_sy_conquest_war_defeat_desc
+	}
+
+	on_defeat = {
+		on_defeat_aggressive_war_effect = yes
+
+		scope:defender = {
+			accolade_defender_war_end_glory_gain_high_effect = yes
+			add_prestige_experience = major_prestige_value
+		}
+		scope:attacker = {
+			add_prestige = major_prestige_loss
+		}
+
+		modify_allies_of_participants_fame_values = {
+			WINNER = scope:defender
+			FAME_BASE = major_prestige_value
+			IS_RELIGIOUS_WAR = no
+			WINNER_ALLY_FAME_SCALE = 1
+			LOSER_ALLY_FAME_SCALE = 1
+		}
+
+		oe_sy_war_ended_check_effect = { EVENT = oe_sy_war.0003 }
+	}
+
+	transfer_behavior = invalidate
+	white_peace_possible = no
+
+	on_primary_attacker_death = inherit
+	on_primary_defender_death = inherit
+	check_attacker_inheritance_validity = no
+	check_defender_inheritance_validity = no
+
+	attacker_allies_inherit = yes
+	defender_allies_inherit = yes
+
+	war_name = "OE_SY_CONQUEST_WAR_NAME"
+	war_name_base = "OE_SY_WAR_NAME_BASE"
+	cb_name = "OE_SY_CONQUEST_CB_NAME"
+
+	# 不随时日涨分。引擎对每个被占的男爵领另加 4% 占领分（00_defines.txt 的 OCCUPATION_SCORE_PER_BARONY_SCALE，乘倍率之前），
+	# 宋境极广，倍率须压低，否则占四五个州即满分。估算：会战分满时，攻方还须占十二三个州，全靠占地则须二十五州上下；守方须收复约十处
+	# 都城仍计分：临安一失，次日另有皋亭山一事（oe_sy_end.0050）
+	attacker_ticking_warscore = 0
+	defender_ticking_warscore = 0
+	ticking_war_score_targets_entire_realm = yes
+	attacker_score_from_occupation_scale = 30
+	defender_score_from_occupation_scale = 60
+	max_attacker_score_from_occupation = 100
+	max_defender_score_from_occupation = 100
+	max_attacker_score_from_battles = 50
+	max_defender_score_from_battles = 75
+	landless_attacker_needs_armies = no
+	imprisonment_by_attacker_give_war_score = no
+	imprisonment_by_defender_give_war_score = no
+}
