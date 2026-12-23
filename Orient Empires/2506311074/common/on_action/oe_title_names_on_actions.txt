@@ -1,0 +1,154 @@
+﻿# 历代头衔地名（history/titles/oe_title_names.txt）的配套
+#   一、升格：原版 on_rank_up 会把旧主头衔的自定义名搬给新主头衔，旧头衔复位。伯爵领、公国的名字现在随年代变化
+#       （陈留、镇海、山南东……），搬过去就成了上一级头衔的名字，在王国上还会被当成国号、不再弹选国号事件。
+#       隔一天核对：公国恢复自己的历史名；王国若只有地名，照常弹选号；旧头衔恢复历史名。
+#   二、恢复历史名：原版在独立天朝君主取得头衔（含继位）、独立君主称臣时会复位头衔名，地图上就露出别的朝代的地名。
+#       隔一天按变量 oe_history_name 恢复；国号、部族名不恢复。
+
+on_rank_up = {
+	on_actions = {
+		oe_title_names_rank_up
+	}
+}
+
+oe_title_names_rank_up = {
+	trigger = {
+		is_independent_ruler = yes
+		# 前一项管天朝制的伯爵、公爵，后一项管军镇制等用中华命名的国王、皇帝
+		OR = {
+			government_has_flag = government_is_celestial
+			tgp_use_chinese_naming_trigger = yes
+		}
+		exists = scope:title
+		primary_title ?= { tier >= tier_duchy }
+	}
+	effect = {
+		trigger_event = {
+			on_action = oe_title_names_rank_up_check
+			days = 1
+		}
+	}
+}
+
+oe_title_names_rank_up_check = {
+	trigger = {
+		is_alive = yes
+		exists = primary_title
+	}
+	effect = {
+		# 从伯爵领、公国搬上来的地名：换回头衔自己的历史名
+		if = {
+			limit = {
+				primary_title = {
+					tier <= tier_kingdom
+					OR = {
+						oe_title_history_county_name_trigger = yes
+						AND = {
+							tier = tier_duchy
+							oe_admin_region_name_trigger = yes
+						}
+					}
+				}
+			}
+			primary_title = {
+				reset_title_name = yes
+				oe_title_history_name_restore_effect = yes
+			}
+		}
+		# 公国没有名字可搬、停在默认名的，也恢复历史名
+		if = {
+			limit = { primary_title = { tier = tier_duchy } }
+			primary_title = { oe_title_history_name_restore_effect = yes }
+		}
+		# 新国王只有地名、没有国号：照常弹选号（复位地名、去重、玩家与 AI 分流都在统一入口里）
+		if = {
+			limit = {
+				is_independent_ruler = yes
+				tgp_use_chinese_naming_trigger = yes
+				tgp_chinese_naming_tier_trigger = yes
+				primary_title = {
+					tier = tier_kingdom
+					oe_admin_region_name_trigger = yes
+				}
+			}
+			oe_guohao_fire_event_effect = yes
+		}
+		# 名字被搬走的旧头衔恢复历史名
+		if = {
+			limit = {
+				exists = scope:title
+				NOT = { scope:title = root.primary_title }
+			}
+			scope:title = { oe_title_history_name_restore_effect = yes }
+		}
+	}
+}
+
+on_title_gain = {
+	on_actions = {
+		oe_title_names_on_gain
+	}
+}
+
+oe_title_names_on_gain = {
+	trigger = {
+		is_independent_ruler = yes
+		government_has_flag = government_is_celestial
+		scope:title ?= {
+			exists = var:oe_history_name
+			NOT = { var:oe_history_name = flag:oe_default }
+		}
+	}
+	effect = {
+		trigger_event = {
+			on_action = oe_title_names_restore_gained
+			days = 1
+		}
+	}
+}
+
+oe_title_names_restore_gained = {
+	trigger = {
+		is_alive = yes
+		exists = scope:title
+		# 王国以上的主头衔由选国号处理
+		NAND = {
+			scope:title = { tier >= tier_kingdom }
+			scope:title = root.primary_title
+		}
+	}
+	effect = {
+		scope:title = { oe_title_history_name_restore_effect = yes }
+	}
+}
+
+on_vassal_change = {
+	on_actions = {
+		oe_title_names_on_vassalized
+	}
+}
+
+# root 为隶属变动的封臣；原先独立（old_liege 是自己）而现在有了领主
+oe_title_names_on_vassalized = {
+	trigger = {
+		scope:old_liege ?= root
+		is_independent_ruler = no
+		primary_title ?= { exists = var:oe_history_name }
+	}
+	effect = {
+		trigger_event = {
+			on_action = oe_title_names_restore_primary
+			days = 1
+		}
+	}
+}
+
+oe_title_names_restore_primary = {
+	trigger = {
+		is_alive = yes
+		exists = primary_title
+	}
+	effect = {
+		primary_title = { oe_title_history_name_restore_effect = yes }
+	}
+}
