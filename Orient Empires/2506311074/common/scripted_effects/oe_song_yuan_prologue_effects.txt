@@ -1,0 +1,1232 @@
+﻿# [OE] 南宋故事：开场（1260 至 1267 年）与生卒任官。月结由 oe_song_yuan_core_effects.txt 调用，事件在 oe_song_yuan_prologue_events.txt
+# 对外接口：oe_sy_prologue_setup_effect、oe_sy_prologue_monthly_effect、oe_sy_chronicle_monthly_effect
+# 史实依据注明卷次；标“推演”的没有史料提议，文案只写后果
+# 写给别组读的全局变量：
+#   oe_sy_envoy_held / oe_sy_envoy_received   郝经被拘 / 已入见
+#   oe_sy_liu_zheng_defected                  刘整已降
+#   oe_sy_sichuan_diverted                    成都告捷，元军分兵（襄樊围困初值减 5）
+#   oe_sy_gao_da_holds                        高达守襄阳（围困月增打八折）
+#   oe_sy_han_lords_spared                    未罢世侯兵权（签军事件读取；伐宋开战时本文件给元主加汉军不足的修正）
+# 自用的全局变量：
+#   oe_sy_ev_open_*                           某事已出过
+#   oe_sy_li_tan_cold                         北使入见，李璮不来归
+#   oe_sy_luzhou_wait                         刘整降后半年内，暂不议收复泸州
+#   oe_sy_li_tan_risen / _wait                李璮已起兵 / 胜负未分的半年内
+#   oe_sy_li_tan_war                          李璮为玩家，起兵是真正的战争
+#   oe_sy_li_tan_hold                         李璮固守山东而不出济南
+#   oe_sy_li_tan_received / _funded           宋已受降 / 另输钱粮
+#   oe_sy_lords_pending / _wait               李璮之局已了，待议世侯 / 一月以后再议
+#   oe_sy_accession_seen / _wait              理宗之后已有新君 / 新君即位四十日内
+#   oe_sy_birth_wait                          三月内已有皇子降生
+#   oe_sy_prince_xian                         赵㬎其人，度宗去世时立为嗣君
+# 移交州郡的几处，凡 revoked、granted、appointment 一类都不带走男爵领，须另调 oe_sy_hand_over_baronies_effect（oe_song_yuan_war_effects.txt）
+
+##################################################
+# 故事建立
+##################################################
+
+# 不看作用域。只在故事建立时调用一次（1260.6.2，由 oe_sy_setup_effect）
+oe_sy_prologue_setup_effect = {
+	# 京湖帅一门及旧部：吕氏四人，与从吕文德援鄂的苏刘义、范文虎（宋史卷45、卷46）。以后不再添人
+	oe_sy_prologue_mark_house_effect = { PERSON = oe1260_lv_wende }
+	oe_sy_prologue_mark_house_effect = { PERSON = oe1260_lv_wenhuan }
+	oe_sy_prologue_mark_house_effect = { PERSON = oe1260_lv_wenfu }
+	oe_sy_prologue_mark_house_effect = { PERSON = oe1260_lv_shikui }
+	oe_sy_prologue_mark_house_effect = { PERSON = oe1260_su_liuyi }
+	oe_sy_prologue_mark_house_effect = { PERSON = oe1260_fan_wenhu }
+
+	# 去世之期自故事建立之日（1260.6.2）起算，游戏没有闰年。到时本人已是玩家的不照办，见事件里的条件
+	# 理宗 1264.11.16（宋史卷45）
+	oe_sy_prologue_schedule_effect = { PERSON = zhuojun_zhao_596 EVENT = oe_sy_prologue.0070 DAYS = 1627 }
+	# 度宗 1274.8.12（宋史卷46）
+	oe_sy_prologue_schedule_effect = { PERSON = zhuojun_zhao_604 EVENT = oe_sy_prologue.0071 DAYS = 5181 }
+	# 吕文德 1269.12.26（续资治通鉴卷179）
+	oe_sy_prologue_schedule_effect = { PERSON = oe1260_lv_wende EVENT = oe_sy_prologue.0073 DAYS = 3492 }
+}
+
+oe_sy_prologue_mark_house_effect = {
+	character:$PERSON$ ?= {
+		if = {
+			limit = { is_alive = yes }
+			add_character_flag = oe_sy_jinghu_house
+		}
+	}
+}
+
+oe_sy_prologue_schedule_effect = {
+	character:$PERSON$ ?= {
+		if = {
+			limit = { is_alive = yes }
+			trigger_event = {
+				id = $EVENT$
+				days = $DAYS$
+			}
+		}
+	}
+}
+
+##################################################
+# 第 1 阶段每月
+##################################################
+
+# 不看作用域。同一月至多发出一件，日期只是最早的时候
+oe_sy_prologue_monthly_effect = {
+	oe_sy_save_rulers_effect = yes
+	oe_sy_li_tan_war_check_effect = yes
+
+	# 理宗之后的新君：即位四十日后再议师臣去留
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_accession_seen }
+			NOT = { title:h_china.holder ?= character:zhuojun_zhao_596 }
+		}
+		set_global_variable = {
+			name = oe_sy_accession_seen
+			value = yes
+		}
+		set_global_variable = {
+			name = oe_sy_accession_wait
+			value = yes
+			days = 40
+		}
+	}
+
+	# 北使至边：郝经 1260.6.25 到边，理宗 8.30 过问（陵川集卷37、宋史卷45）
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_envoy }
+			current_date >= 1260.9.1
+			current_date < 1262.1.1
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_envoy
+			value = yes
+		}
+		oe_sy_ask_court_effect = { EVENT = oe_sy_prologue.0010 }
+	}
+	# 李璮起兵半年，胜负已分：史实 1262.8.6 济南破（元史卷5）
+	else_if = {
+		limit = {
+			has_global_variable = oe_sy_li_tan_risen
+			NOT = { has_global_variable = oe_sy_li_tan_war }
+			NOT = { has_global_variable = oe_sy_li_tan_wait }
+		}
+		oe_sy_li_tan_settle_effect = yes
+	}
+	# 收复泸州：史实 1262.2.7（宋史卷45）
+	else_if = {
+		limit = {
+			has_global_variable = oe_sy_liu_zheng_defected
+			NOT = { has_global_variable = oe_sy_ev_open_luzhou }
+			NOT = { has_global_variable = oe_sy_luzhou_wait }
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_luzhou
+			value = yes
+		}
+		oe_sy_luzhou_check_effect = yes
+	}
+	# 刘整疑惧：史实 1261 年夏（元史卷161、宋史卷45）
+	else_if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_liu }
+			current_date >= 1261.6.1
+			current_date < 1264.1.1
+			character:oe1260_liu_zheng ?= {
+				is_alive = yes
+				is_imprisoned = no
+				has_title = title:c_luzhou_2
+				oe_sy_song_side_trigger = yes
+				NOT = { this = scope:oe_sy_song }
+			}
+			character:oe1260_yu_xing ?= {
+				is_alive = yes
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_liu
+			value = yes
+		}
+		# 专权不低于开局之数的，申诉到不了御前，由首相处置（史实申诉不达）；北使入见一类的事使其降到此数以下，方由天子亲览
+		if = {
+			limit = {
+				global_var:oe_sy_dominance >= oe_sy_dominance_start_value
+				title:e_minister_chancellor.holder ?= { oe_sy_chief_minister_trigger = yes }
+			}
+			oe_sy_save_roles_effect = yes
+			title:e_minister_chancellor.holder = { trigger_event = oe_sy_prologue.0020 }
+		}
+		else = {
+			oe_sy_ask_court_effect = { EVENT = oe_sy_prologue.0020 }
+		}
+	}
+	# 李璮起兵：史实 1262.2.22（元史卷5、卷206）。北使既已入见，他不来归
+	else_if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_li_tan }
+			NOT = { has_global_variable = oe_sy_li_tan_cold }
+			current_date >= 1262.2.10
+			current_date < 1264.1.1
+			character:jurchen1474 ?= {
+				is_alive = yes
+				is_imprisoned = no
+				has_title = title:c_qingzhou
+				is_vassal_of = scope:oe_sy_yuan
+				NOT = { is_at_war_with = scope:oe_sy_yuan }
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_li_tan
+			value = yes
+		}
+		character:jurchen1474 = { trigger_event = oe_sy_prologue.0031 }
+	}
+	# 李璮之局既了，大汗处置世侯：史实 1262 年末起（元史卷5、卷155）
+	else_if = {
+		limit = {
+			has_global_variable = oe_sy_lords_pending
+			NOT = { has_global_variable = oe_sy_lords_wait }
+		}
+		remove_global_variable = oe_sy_lords_pending
+		scope:oe_sy_yuan = { trigger_event = oe_sy_prologue.0032 }
+	}
+	# 师臣去留：新君即位以后；理宗为玩家时，在 1264 年彗星求言时议（宋史卷45、卷46、卷474）
+	else_if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_minister }
+			title:e_minister_chancellor.holder ?= { oe_sy_chief_minister_trigger = yes }
+			OR = {
+				AND = {
+					has_global_variable = oe_sy_accession_seen
+					NOT = { has_global_variable = oe_sy_accession_wait }
+				}
+				AND = {
+					current_date >= 1264.8.1
+					scope:oe_sy_song = {
+						this = character:zhuojun_zhao_596
+						is_ai = no
+					}
+				}
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_minister
+			value = yes
+		}
+		oe_sy_save_roles_effect = yes
+		if = {
+			limit = {
+				scope:oe_sy_minister ?= { is_ai = no }
+			}
+			scope:oe_sy_minister = { trigger_event = oe_sy_prologue.0041 }
+		}
+		else = {
+			scope:oe_sy_song = { trigger_event = oe_sy_prologue.0040 }
+		}
+	}
+	# 蜀帅请图成都：史实 1265 年秋攻潼川，1266 年图汉州，皆败（元史卷149、卷166）
+	else_if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_chengdu }
+			current_date >= 1265.8.1
+			current_date < 1267.6.1
+			title:k_kuizhou.holder ?= {
+				is_alive = yes
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+				NOT = { this = scope:oe_sy_song }
+			}
+			title:c_chengdu.holder ?= { oe_sy_yuan_side_trigger = yes }
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_chengdu
+			value = yes
+		}
+		# 玩家自任蜀帅时由他定计，否则由朝廷裁决
+		if = {
+			limit = {
+				title:k_kuizhou.holder = { is_ai = no }
+			}
+			oe_sy_save_roles_effect = yes
+			title:k_kuizhou.holder = { trigger_event = oe_sy_prologue.0050 }
+		}
+		else = {
+			oe_sy_ask_court_effect = { EVENT = oe_sy_prologue.0050 }
+		}
+	}
+}
+
+##################################################
+# 刘整与泸州
+##################################################
+
+# 人物作用域：刘整。以所领降蒙古：叙州史俊、长宁易士英等部属不从，改隶天子（宋史卷47，两地至 1275 年始降）
+oe_sy_liu_defect_effect = {
+	if = {
+		limit = {
+			is_alive = yes
+			has_title = title:c_luzhou_2
+			oe_sy_song_side_trigger = yes
+		}
+		save_scope_as = oe_sy_liu
+		oe_sy_save_rulers_effect = yes
+		if = {
+			# 四州之内的男爵随州走，不在此列
+			limit = {
+				any_vassal = { highest_held_title_tier > tier_barony }
+			}
+			every_vassal = {
+				limit = { highest_held_title_tier > tier_barony }
+				add_to_list = oe_sy_liu_followers
+			}
+			create_title_and_vassal_change = {
+				type = swear_fealty
+				save_scope_as = oe_sy_liu_followers_change
+				add_claim_on_loss = no
+			}
+			every_in_list = {
+				list = oe_sy_liu_followers
+				change_liege = {
+					liege = scope:oe_sy_song
+					change = scope:oe_sy_liu_followers_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_sy_liu_followers_change
+		}
+		oe_sy_commander_defects_effect = yes
+		if = {
+			limit = { oe_sy_yuan_side_trigger = yes }
+			set_global_variable = {
+				name = oe_sy_liu_zheng_defected
+				value = yes
+			}
+			set_global_variable = {
+				name = oe_sy_luzhou_wait
+				value = yes
+				days = 165
+			}
+			scope:oe_sy_song = {
+				add_opinion = {
+					target = scope:oe_sy_liu
+					modifier = oe_sy_liu_defected_opinion
+				}
+			}
+			oe_sy_prologue_tell_effect = {
+				KEY = oe_sy_prologue_liu_defects
+				ICON = scope:oe_sy_liu
+				SKIP = scope:oe_sy_liu
+			}
+			debug_log = "OE song-yuan: Liu Zheng defected with Luzhou"
+			debug_log_date = yes
+		}
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_liu、scope:oe_sy_song。召刘整入朝：所领各州连同部属归天子，本人入为廷臣
+oe_sy_liu_recalled_effect = {
+	scope:oe_sy_liu = {
+		every_held_title = {
+			limit = {
+				tier >= tier_county
+				is_landless_type_title = no
+				is_noble_family_title = no
+			}
+			add_to_list = oe_sy_liu_titles
+		}
+	}
+	create_title_and_vassal_change = {
+		type = revoked
+		save_scope_as = oe_sy_liu_recall_change
+		add_claim_on_loss = no
+	}
+	every_in_list = {
+		list = oe_sy_liu_titles
+		change_title_holder_include_vassals = {
+			holder = scope:oe_sy_song
+			change = scope:oe_sy_liu_recall_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_sy_liu_recall_change
+	scope:oe_sy_liu = { oe_sy_hand_over_baronies_effect = yes }
+	oe_sy_prologue_keep_at_court_effect = {
+		PERSON = scope:oe_sy_liu
+		LIEGE = scope:oe_sy_song
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan。刘整降后半年，宋议收复泸州
+# 刘整或当地守臣是玩家时不由脚本夺地，听其自战；宋帝是玩家时问 0022，元主是玩家时问 0023，否则按史实由吕文德收复
+oe_sy_luzhou_check_effect = {
+	if = {
+		limit = {
+			NOT = {
+				character:oe1260_liu_zheng ?= {
+					is_alive = yes
+					is_ai = no
+				}
+			}
+			title:c_luzhou_2.holder ?= {
+				oe_sy_yuan_side_trigger = yes
+				OR = {
+					is_ai = yes
+					this = scope:oe_sy_yuan
+				}
+			}
+		}
+		oe_sy_save_roles_effect = yes
+		if = {
+			limit = { scope:oe_sy_song = { is_ai = no } }
+			scope:oe_sy_song = { trigger_event = oe_sy_prologue.0022 }
+		}
+		else_if = {
+			limit = { scope:oe_sy_yuan = { is_ai = no } }
+			scope:oe_sy_yuan = { trigger_event = oe_sy_prologue.0023 }
+		}
+		else = {
+			random = {
+				chance = 85
+				oe_sy_luzhou_recover_effect = yes
+			}
+		}
+	}
+}
+
+# 不看作用域。泸、昌、荣、顺四州中仍属元方的归还宋方，隶四川制置使；蜀帅不在则归天子
+# 失地的守臣留在元主廷中任用：刘整后行省于成都、潼川，1267 年献策先取襄阳（元史卷161）
+oe_sy_luzhou_recover_effect = {
+	oe_sy_save_rulers_effect = yes
+	if = {
+		limit = {
+			title:k_kuizhou.holder ?= {
+				is_alive = yes
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		title:k_kuizhou.holder = { save_scope_as = oe_sy_luzhou_taker }
+	}
+	else = {
+		scope:oe_sy_song = { save_scope_as = oe_sy_luzhou_taker }
+	}
+	create_title_and_vassal_change = {
+		type = conquest
+		save_scope_as = oe_sy_luzhou_change
+		add_claim_on_loss = no
+	}
+	oe_sy_luzhou_take_title_effect = { TITLE = title:c_luzhou_2 }
+	oe_sy_luzhou_take_title_effect = { TITLE = title:c_changzhou_1 }
+	oe_sy_luzhou_take_title_effect = { TITLE = title:c_rongzhou }
+	oe_sy_luzhou_take_title_effect = { TITLE = title:c_shunzhou }
+	oe_sy_luzhou_take_title_effect = { TITLE = title:d_wuxin }
+	resolve_title_and_vassal_change = scope:oe_sy_luzhou_change
+	every_in_list = {
+		list = oe_sy_luzhou_losers
+		save_scope_as = oe_sy_luzhou_loser
+		oe_sy_prologue_keep_at_court_effect = {
+			PERSON = scope:oe_sy_luzhou_loser
+			LIEGE = scope:oe_sy_yuan
+		}
+	}
+	oe_sy_prologue_tell_effect = {
+		KEY = oe_sy_prologue_luzhou_recovered
+		ICON = scope:oe_sy_luzhou_taker
+		SKIP = character:oe1260_liu_zheng
+	}
+	debug_log = "OE song-yuan: Luzhou recovered by the Song"
+	debug_log_date = yes
+}
+
+# 单个头衔，供上一条调用
+oe_sy_luzhou_take_title_effect = {
+	if = {
+		limit = {
+			$TITLE$.holder ?= {
+				oe_sy_yuan_side_trigger = yes
+				OR = {
+					is_ai = yes
+					this = scope:oe_sy_yuan
+				}
+			}
+		}
+		$TITLE$.holder = {
+			if = {
+				limit = {
+					NOT = { this = scope:oe_sy_yuan }
+					NOT = { is_in_list = oe_sy_luzhou_losers }
+				}
+				add_to_list = oe_sy_luzhou_losers
+			}
+		}
+		$TITLE$ = {
+			change_title_holder = {
+				holder = scope:oe_sy_luzhou_taker
+				change = scope:oe_sy_luzhou_change
+			}
+		}
+	}
+}
+
+##################################################
+# 李璮
+##################################################
+
+# 人物作用域：李璮。起兵。AI 不真的开战，半年后按宋方应援的多少结算；玩家则以独立为名与大汗开战
+# 脚本以独立战争起兵的先例：原版 tgp_mandala_scripted_effects.txt:2184
+oe_sy_li_tan_rise_effect = {
+	save_scope_as = oe_sy_li_tan
+	oe_sy_save_rulers_effect = yes
+	set_global_variable = {
+		name = oe_sy_li_tan_risen
+		value = yes
+	}
+	scope:oe_sy_yuan = {
+		add_character_modifier = {
+			modifier = oe_sy_li_tan_revolt_modifier
+			years = 1
+		}
+	}
+	if = {
+		limit = {
+			is_ai = no
+			is_vassal_of = scope:oe_sy_yuan
+			NOT = { is_at_war_with = scope:oe_sy_yuan }
+		}
+		set_global_variable = {
+			name = oe_sy_li_tan_war
+			value = yes
+		}
+		start_war = {
+			casus_belli = independence_war
+			target = scope:oe_sy_yuan
+		}
+	}
+	else = {
+		# 二月起兵，七月济南破，约五个半月（元史卷5）
+		set_global_variable = {
+			name = oe_sy_li_tan_wait
+			value = yes
+			days = 150
+		}
+	}
+	oe_sy_prologue_tell_effect = {
+		KEY = oe_sy_prologue_li_tan_rises
+		ICON = scope:oe_sy_li_tan
+		SKIP = scope:oe_sy_li_tan
+	}
+	# 同时以涟、海三城献宋
+	oe_sy_ask_court_effect = { EVENT = oe_sy_prologue.0030 }
+	debug_log = "OE song-yuan: Li Tan rebelled"
+	debug_log_date = yes
+}
+
+# 不看作用域，需要 scope:oe_sy_li_tan、scope:oe_sy_song。海州归宋，隶两淮制置使；其人不在则归天子
+# 涟水在地图上本属宋境，故只移交海州
+oe_sy_haizhou_to_song_effect = {
+	if = {
+		limit = { title:c_haizhou.holder ?= scope:oe_sy_li_tan }
+		if = {
+			limit = {
+				title:k_huainan.holder ?= {
+					is_alive = yes
+					oe_sy_song_side_trigger = yes
+				}
+			}
+			title:k_huainan.holder = { save_scope_as = oe_sy_haizhou_taker }
+		}
+		else = {
+			scope:oe_sy_song = { save_scope_as = oe_sy_haizhou_taker }
+		}
+		create_title_and_vassal_change = {
+			type = granted
+			save_scope_as = oe_sy_haizhou_change
+			add_claim_on_loss = no
+		}
+		title:c_haizhou = {
+			change_title_holder = {
+				holder = scope:oe_sy_haizhou_taker
+				change = scope:oe_sy_haizhou_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_haizhou_change
+		scope:oe_sy_li_tan = { oe_sy_hand_over_baronies_effect = yes }
+	}
+}
+
+# 不看作用域。李璮（AI）起兵半年后结算。宋拒之则必败；受降有一成可守，再输钱粮有三成，固守山东各加一成
+oe_sy_li_tan_settle_effect = {
+	remove_global_variable = oe_sy_li_tan_risen
+	oe_sy_save_rulers_effect = yes
+	if = {
+		limit = {
+			character:jurchen1474 ?= {
+				is_alive = yes
+				is_ai = yes
+				has_title = title:c_qingzhou
+				oe_sy_yuan_side_trigger = yes
+			}
+		}
+		character:jurchen1474 = { save_scope_as = oe_sy_li_tan }
+		random_list = {
+			90 = {
+				modifier = {
+					add = -20
+					has_global_variable = oe_sy_li_tan_funded
+				}
+				modifier = {
+					add = -10
+					has_global_variable = oe_sy_li_tan_hold
+				}
+				oe_sy_li_tan_falls_effect = yes
+			}
+			0 = {
+				modifier = {
+					add = 10
+					has_global_variable = oe_sy_li_tan_received
+				}
+				modifier = {
+					add = 20
+					has_global_variable = oe_sy_li_tan_funded
+				}
+				modifier = {
+					add = 10
+					has_global_variable = oe_sy_li_tan_received
+					has_global_variable = oe_sy_li_tan_hold
+				}
+				oe_sy_li_tan_survives_effect = yes
+			}
+		}
+		oe_sy_lords_schedule_effect = yes
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_li_tan、scope:oe_sy_yuan。李璮败死，所领归元主另授
+# 史实以董文炳为山东东路经略使（元史卷156）；其人不可用则由元主自领
+oe_sy_li_tan_falls_effect = {
+	scope:oe_sy_li_tan = {
+		every_held_title = {
+			limit = {
+				tier >= tier_county
+				is_landless_type_title = no
+				is_noble_family_title = no
+			}
+			add_to_list = oe_sy_li_tan_titles
+		}
+	}
+	if = {
+		limit = {
+			character:oe1260_dong_wenbing ?= {
+				is_alive = yes
+				is_ai = yes
+				is_landed = no
+				is_imprisoned = no
+				oe_sy_yuan_side_trigger = yes
+			}
+		}
+		character:oe1260_dong_wenbing = { save_scope_as = oe_sy_yidu_holder }
+		create_title_and_vassal_change = {
+			type = appointment
+			save_scope_as = oe_sy_yidu_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_sy_li_tan_titles
+			change_title_holder_include_vassals = {
+				holder = scope:oe_sy_yidu_holder
+				change = scope:oe_sy_yidu_change
+			}
+		}
+		scope:oe_sy_yidu_holder = {
+			change_liege = {
+				liege = scope:oe_sy_yuan
+				change = scope:oe_sy_yidu_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_yidu_change
+	}
+	else = {
+		scope:oe_sy_yuan = { save_scope_as = oe_sy_yidu_holder }
+		create_title_and_vassal_change = {
+			type = revoked
+			save_scope_as = oe_sy_yidu_change
+			add_claim_on_loss = no
+		}
+		every_in_list = {
+			list = oe_sy_li_tan_titles
+			change_title_holder_include_vassals = {
+				holder = scope:oe_sy_yuan
+				change = scope:oe_sy_yidu_change
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_yidu_change
+	}
+	scope:oe_sy_li_tan = { oe_sy_hand_over_baronies_effect = yes }
+	scope:oe_sy_yuan = { add_prestige = medium_prestige_gain }
+	oe_sy_prologue_tell_effect = {
+		KEY = oe_sy_prologue_li_tan_falls
+		ICON = scope:oe_sy_yuan
+		SKIP = scope:oe_sy_li_tan
+	}
+	scope:oe_sy_li_tan = {
+		death = {
+			death_reason = death_execution
+			killer = scope:oe_sy_yuan
+		}
+	}
+	debug_log = "OE song-yuan: Li Tan defeated and killed"
+	debug_log_date = yes
+}
+
+# 不看作用域，需要 scope:oe_sy_li_tan、scope:oe_sy_song。李璮守住山东，奉宋正朔（推演）
+oe_sy_li_tan_survives_effect = {
+	scope:oe_sy_li_tan = {
+		create_title_and_vassal_change = {
+			type = swear_fealty
+			save_scope_as = oe_sy_li_tan_change
+			add_claim_on_loss = no
+		}
+		change_liege = {
+			liege = scope:oe_sy_song
+			change = scope:oe_sy_li_tan_change
+		}
+		resolve_title_and_vassal_change = scope:oe_sy_li_tan_change
+	}
+	scope:oe_sy_song = { add_prestige = medium_prestige_gain }
+	scope:oe_sy_yuan = { add_prestige = medium_prestige_loss }
+	oe_sy_prologue_tell_effect = {
+		KEY = oe_sy_prologue_li_tan_survives
+		ICON = scope:oe_sy_li_tan
+		SKIP = scope:oe_sy_li_tan
+	}
+	debug_log = "OE song-yuan: Li Tan held out and joined the Song"
+	debug_log_date = yes
+}
+
+# 不看作用域。玩家李璮的独立战争既了（或本人已故），转入处置世侯
+oe_sy_li_tan_war_check_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_li_tan_war
+			NOT = {
+				character:jurchen1474 ?= {
+					is_alive = yes
+					is_at_war_with = scope:oe_sy_yuan
+				}
+			}
+		}
+		remove_global_variable = oe_sy_li_tan_war
+		if = {
+			limit = { has_global_variable = oe_sy_li_tan_risen }
+			remove_global_variable = oe_sy_li_tan_risen
+		}
+		oe_sy_lords_schedule_effect = yes
+	}
+}
+
+# 一月以后问大汗如何处置世侯
+oe_sy_lords_schedule_effect = {
+	set_global_variable = {
+		name = oe_sy_lords_pending
+		value = yes
+	}
+	set_global_variable = {
+		name = oe_sy_lords_wait
+		value = yes
+		days = 25
+	}
+}
+
+##################################################
+# 师臣去留
+##################################################
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_minister。罢首相之职，中书长官头衔由原版 fired_minister_position_effect 移交继任者
+# 天朝制不许 AI 天子改派宰执，fire_councillor 因此不生效，须用 always_fire_councillor（原版罢宰执亦用此）
+oe_sy_minister_retires_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_minister = {
+				is_alive = yes
+				is_councillor_of = scope:oe_sy_song
+			}
+		}
+		scope:oe_sy_song = { always_fire_councillor = scope:oe_sy_minister }
+	}
+	scope:oe_sy_song = {
+		add_character_modifier = {
+			modifier = oe_sy_revenue_short_modifier
+			years = 2
+		}
+	}
+}
+
+##################################################
+# 各阶段每月：生卒、皇子、任官
+##################################################
+
+# 不看作用域
+oe_sy_chronicle_monthly_effect = {
+	oe_sy_save_rulers_effect = yes
+	oe_sy_chronicle_deaths_effect = yes
+	oe_sy_chronicle_princes_effect = yes
+	oe_sy_chronicle_offices_effect = yes
+	oe_sy_chronicle_envoy_effect = yes
+	oe_sy_chronicle_conquest_effect = yes
+}
+
+# 去世的兜底：故事建立时排的事件没有发出的（如玩家到期后改换了人物），由月结补发
+# 不在月结当中直接杀死宋帝：他是主控故事的主人，隔一日再发
+oe_sy_chronicle_deaths_effect = {
+	if = {
+		limit = {
+			current_date >= 1264.11.20
+			scope:oe_sy_song = {
+				this = character:zhuojun_zhao_596
+				is_ai = yes
+			}
+		}
+		scope:oe_sy_song = {
+			trigger_event = {
+				id = oe_sy_prologue.0070
+				days = 1
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			current_date >= 1274.8.16
+			scope:oe_sy_song = {
+				this = character:zhuojun_zhao_604
+				is_ai = yes
+			}
+		}
+		scope:oe_sy_song = {
+			trigger_event = {
+				id = oe_sy_prologue.0071
+				days = 1
+			}
+		}
+	}
+	# 度宗为玩家：1274 年一场重病，不强制去世
+	else_if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_illness }
+			current_date >= 1274.7.1
+			current_date < 1276.1.1
+			scope:oe_sy_song = {
+				this = character:zhuojun_zhao_604
+				is_ai = no
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_illness
+			value = yes
+		}
+		oe_sy_save_roles_effect = yes
+		scope:oe_sy_song = { trigger_event = oe_sy_prologue.0072 }
+	}
+	if = {
+		limit = {
+			current_date >= 1269.12.30
+			character:oe1260_lv_wende ?= {
+				is_alive = yes
+				is_ai = yes
+			}
+		}
+		character:oe1260_lv_wende = {
+			trigger_event = {
+				id = oe_sy_prologue.0073
+				days = 1
+			}
+		}
+	}
+}
+
+# 度宗三子。此前早夭的四子不补。只在度宗在位而为 AI 时按年补生，三月内至多一人
+oe_sy_chronicle_princes_effect = {
+	# 立太子妃：景定二年十二月册全氏（宋史卷45、卷243），约当 1262 年初。已婚或为玩家时不动
+	if = {
+		limit = {
+			current_date >= 1262.1.1
+			current_date < 1265.1.1
+			scope:oe_sy_song = { is_ai = yes }
+			character:zhuojun_zhao_604 ?= {
+				is_alive = yes
+				is_ai = yes
+				is_married = no
+				is_betrothed = no
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+			character:oe1260_quan_shi ?= {
+				is_alive = yes
+				is_ai = yes
+				is_married = no
+				is_betrothed = no
+				is_concubine = no
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		character:zhuojun_zhao_604 = { marry = character:oe1260_quan_shi }
+	}
+	if = {
+		limit = {
+			current_date >= 1269.7.10
+			NOT = { has_global_variable = oe_sy_birth_wait }
+			scope:oe_sy_song = {
+				this = character:zhuojun_zhao_604
+				is_alive = yes
+				is_ai = yes
+			}
+		}
+		# 赵昰，1269.7.10 生，母杨淑妃（宋史卷46、卷47）
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_open_prince_shi }
+			}
+			set_global_variable = {
+				name = oe_sy_ev_open_prince_shi
+				value = yes
+			}
+			oe_sy_prince_born_effect = { NAME = Shi_6630 }
+		}
+		# 赵㬎，1271.11.2 生，母全皇后
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_open_prince_xian }
+				current_date >= 1271.11.2
+			}
+			set_global_variable = {
+				name = oe_sy_ev_open_prince_xian
+				value = yes
+			}
+			oe_sy_prince_born_effect = { NAME = Xian_3B0E }
+			scope:oe_sy_prince = {
+				if = {
+					limit = {
+						scope:oe_sy_song.primary_spouse ?= {
+							is_alive = yes
+							is_female = yes
+							is_adult = yes
+						}
+					}
+					set_mother = scope:oe_sy_song.primary_spouse
+				}
+			}
+			set_global_variable = {
+				name = oe_sy_prince_xian
+				value = scope:oe_sy_prince
+			}
+		}
+		# 赵昺，1272.2.12 生，母俞修容
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = oe_sy_ev_open_prince_bing }
+				current_date >= 1272.2.12
+			}
+			set_global_variable = {
+				name = oe_sy_ev_open_prince_bing
+				value = yes
+			}
+			oe_sy_prince_born_effect = { NAME = Bing_663A }
+		}
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_song。写法同原版 00_pregnancy_effects.txt 的 historical_pregnancy_effect（安德天皇）。生母不在开局人物之列的留空
+oe_sy_prince_born_effect = {
+	create_character = {
+		name = $NAME$
+		gender_female_chance = 0
+		random_traits = no
+		age = 0
+		dynasty_house = scope:oe_sy_song.house
+		employer = scope:oe_sy_song
+		father = scope:oe_sy_song
+		faith = scope:oe_sy_song.faith
+		rite = scope:oe_sy_song.rite
+		culture = scope:oe_sy_song.culture
+		save_scope_as = oe_sy_prince
+	}
+	set_global_variable = {
+		name = oe_sy_birth_wait
+		value = yes
+		days = 85
+	}
+	every_player = {
+		limit = { top_liege = scope:oe_sy_song }
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_sy_prologue_prince_born_msg
+			desc = oe_sy_prologue_prince_born_msg_desc
+			left_icon = scope:oe_sy_prince
+		}
+	}
+}
+
+# 任官。人已死、已被撤换或为玩家时跳过
+oe_sy_chronicle_offices_effect = {
+	# 李庭芝起复，知扬州，1260 年七月到任（宋史卷45、卷421）。只授一州，两淮制置之任仍由杜庶带着；
+	# 1270 年他移镇京湖时交还扬州，见 oe_sy_give_jinghu_effect
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_yangzhou }
+			current_date >= 1260.7.8
+			current_date < 1262.1.1
+			title:c_yangzhou.holder ?= {
+				is_ai = yes
+				oe_sy_song_side_trigger = yes
+				NOT = { this = scope:oe_sy_song }
+				NOT = { this = character:oe1260_li_tingzhi }
+			}
+			character:oe1260_li_tingzhi ?= {
+				is_alive = yes
+				is_ai = yes
+				is_landed = no
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_yangzhou
+			value = yes
+		}
+		title:c_yangzhou.holder = { save_scope_as = oe_sy_yangzhou_former }
+		character:oe1260_li_tingzhi = { save_scope_as = oe_sy_li_tingzhi }
+		oe_sy_appoint_effect = {
+			TITLE = title:c_yangzhou
+			PERSON = character:oe1260_li_tingzhi
+		}
+		oe_sy_prologue_keep_at_court_effect = {
+			PERSON = scope:oe_sy_yangzhou_former
+			LIEGE = scope:oe_sy_song
+		}
+		if = {
+			limit = { title:c_yangzhou.holder ?= scope:oe_sy_li_tingzhi }
+			every_player = {
+				limit = { top_liege = scope:oe_sy_song }
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_sy_prologue_yangzhou_msg
+					desc = oe_sy_prologue_yangzhou_msg_desc
+					left_icon = scope:oe_sy_li_tingzhi
+				}
+			}
+		}
+	}
+	# 张珏代马千守合州，1263.11.19（宋史卷45、卷451）
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_hezhou }
+			current_date >= 1263.11.10
+			current_date < 1265.1.1
+			title:c_suining.holder ?= {
+				this = character:oe1260_ma_qian
+				is_ai = yes
+				oe_sy_song_side_trigger = yes
+			}
+			character:oe1260_zhang_jue ?= {
+				is_alive = yes
+				is_ai = yes
+				is_imprisoned = no
+				oe_sy_song_side_trigger = yes
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_hezhou
+			value = yes
+		}
+		character:oe1260_ma_qian = { save_scope_as = oe_sy_ma_qian }
+		character:oe1260_zhang_jue = { save_scope_as = oe_sy_zhang_jue }
+		oe_sy_appoint_effect = {
+			TITLE = title:c_suining
+			PERSON = character:oe1260_zhang_jue
+		}
+		oe_sy_prologue_keep_at_court_effect = {
+			PERSON = scope:oe_sy_ma_qian
+			LIEGE = scope:oe_sy_song
+		}
+		if = {
+			limit = { title:c_suining.holder ?= scope:oe_sy_zhang_jue }
+			every_player = {
+				limit = { top_liege = scope:oe_sy_song }
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_sy_prologue_hezhou_msg
+					desc = oe_sy_prologue_hezhou_msg_desc
+					left_icon = scope:oe_sy_zhang_jue
+				}
+			}
+		}
+	}
+	# 伯颜自旭烈兀处奉使入奏，留事忽必烈，至元初（元史卷127）
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_boyan }
+			current_date >= 1264.9.1
+			current_date < 1272.1.1
+			scope:oe_sy_yuan = { this = character:217266 }
+			character:oe1260_mg_boyan ?= {
+				is_alive = yes
+				is_ai = yes
+				is_ruler = no
+				is_imprisoned = no
+				NOT = { is_courtier_of = scope:oe_sy_yuan }
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_boyan
+			value = yes
+		}
+		character:oe1260_mg_boyan = { save_scope_as = oe_sy_boyan }
+		scope:oe_sy_yuan = {
+			add_courtier = scope:oe_sy_boyan
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_sy_prologue_boyan_msg
+				desc = oe_sy_prologue_boyan_msg_desc
+				left_icon = scope:oe_sy_boyan
+			}
+		}
+	}
+	# 襄阳易守，1267.12.20 吕文焕知襄阳府（宋史卷46）。守臣本人是玩家时不议
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_xiangyang }
+			OR = {
+				AND = {
+					oe_sy_stage_trigger = { STAGE = 1 }
+					OR = {
+						current_date >= 1267.11.1
+						# 大汗方略已定，只待开围（oe_song_yuan_siege_effects.txt）
+						has_global_variable = oe_sy_plan_months
+					}
+				}
+				AND = {
+					oe_sy_stage_trigger = { STAGE = 2 }
+					global_var:oe_sy_stage_months < 6
+				}
+			}
+			title:c_xiangyang.holder ?= {
+				is_ai = yes
+				oe_sy_song_side_trigger = yes
+				NOR = {
+					this = character:oe1260_lv_wenhuan
+					this = character:oe1260_gao_da
+				}
+			}
+			OR = {
+				character:oe1260_lv_wenhuan ?= {
+					is_alive = yes
+					is_ai = yes
+					is_imprisoned = no
+					oe_sy_song_side_trigger = yes
+				}
+				character:oe1260_gao_da ?= {
+					is_alive = yes
+					is_ai = yes
+					is_imprisoned = no
+					oe_sy_song_side_trigger = yes
+				}
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_xiangyang
+			value = yes
+		}
+		oe_sy_ask_front_effect = { EVENT = oe_sy_prologue.0060 }
+	}
+	# 高达已不在襄阳（去世、他调）的，围困不再减缓
+	if = {
+		limit = {
+			has_global_variable = oe_sy_gao_da_holds
+			NOT = { title:c_xiangyang.holder ?= character:oe1260_gao_da }
+		}
+		remove_global_variable = oe_sy_gao_da_holds
+	}
+}
+
+# 郝经已脱宋人之手（赎还、逃归）而不经归使一议的，不再算“被拘”
+oe_sy_chronicle_envoy_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_envoy_held
+			character:han_13735 ?= {
+				is_alive = yes
+				is_imprisoned = no
+			}
+		}
+		remove_global_variable = oe_sy_envoy_held
+	}
+}
+
+# 收场时撤去郝经身上“AI 不赎、不放、不杀”的标记（0010 选项 a 所加），此后照原版处置，免得他老死狱中。由 oe_sy_siege_cleanup_effect 调用
+oe_sy_prologue_cleanup_effect = {
+	character:han_13735 ?= {
+		if = {
+			limit = { has_character_flag = being_prisonbroken_by_laamp }
+			remove_character_flag = being_prisonbroken_by_laamp
+		}
+	}
+}
+
+# 伐宋开战之月：未罢世侯兵权的，汉军征发不足（推演）。拘使为出师之名一节在 oe_sy_end.0030 与决议 oe_sy_early_conquest_decision
+oe_sy_chronicle_conquest_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_open_conquest }
+			oe_sy_stage_trigger = { STAGE = 4 }
+		}
+		set_global_variable = {
+			name = oe_sy_ev_open_conquest
+			value = yes
+		}
+		if = {
+			limit = { has_global_variable = oe_sy_han_lords_spared }
+			scope:oe_sy_yuan = {
+				add_character_modifier = {
+					modifier = oe_sy_han_troops_short_modifier
+					years = 5
+				}
+			}
+		}
+	}
+}
+
+##################################################
+# 共用
+##################################################
+
+# 不看作用域。失地而已非统治者的，收入 $LIEGE$ 廷中；玩家、已故与仍有头衔的不动
+oe_sy_prologue_keep_at_court_effect = {
+	if = {
+		limit = {
+			$PERSON$ = {
+				is_alive = yes
+				is_ai = yes
+				is_ruler = no
+				NOT = { is_courtier_of = $LIEGE$ }
+			}
+		}
+		$LIEGE$ = { add_courtier = $PERSON$ }
+	}
+}
+
+# 不看作用域，需要 scope:oe_sy_song、scope:oe_sy_yuan。知会宋元两方境内的玩家；$SKIP$ 为已有正文事件的本人
+oe_sy_prologue_tell_effect = {
+	every_player = {
+		limit = {
+			NOT = { $SKIP$ ?= this }
+			OR = {
+				top_liege = scope:oe_sy_song
+				top_liege = scope:oe_sy_yuan
+			}
+		}
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = $KEY$_msg
+			desc = $KEY$_msg_desc
+			left_icon = $ICON$
+		}
+	}
+}

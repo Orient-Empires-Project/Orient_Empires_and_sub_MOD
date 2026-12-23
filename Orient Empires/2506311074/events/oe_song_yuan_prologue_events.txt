@@ -1,0 +1,1597 @@
+﻿namespace = oe_sy_prologue
+
+# [OE] 南宋故事：开场（1260 至 1267 年）与生卒任官
+# 0010 北使至边；0020 刘整疑惧；0021 刘整去就；0022 宋议收复泸州；0023 大汗得报泸州被围
+# 0030 李璮纳款；0031 李璮起兵；0032 大汗处置世侯；0040 师臣去留（天子）；0041 师臣去留（首相）
+# 0050 蜀帅请图成都；0060 襄阳易守
+# 0070 理宗去世；0071 度宗去世；0072 度宗病重（玩家）；0073 吕文德去世
+# 发出的时机见 oe_song_yuan_prologue_effects.txt。★ 为史实走向，也是 AI 的主要倾向
+# 宋廷决断的事，root 可能是天子，也可能是玩家首相，故花费与好感一律写在 scope:oe_sy_song 上
+
+##################################################
+# 北使至边
+##################################################
+
+oe_sy_prologue.0010 = {
+	type = character_event
+	title = oe_sy_prologue.0010.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_envoy }
+				desc = oe_sy_prologue.0010.desc_haojing
+			}
+			desc = oe_sy_prologue.0010.desc
+		}
+		first_valid = {
+			triggered_desc = {
+				# 主议的正是当年遣宋京往北军的贾似道
+				trigger = {
+					this = character:han_13706
+					NOT = { this = scope:oe_sy_song }
+				}
+				desc = oe_sy_prologue.0010.desc_minister
+			}
+			triggered_desc = {
+				trigger = {
+					this = character:zhuojun_zhao_596
+					exists = scope:oe_sy_minister
+				}
+				desc = oe_sy_prologue.0010.desc_lizong
+			}
+			desc = oe_sy_prologue.0010.desc_court
+		}
+		desc = oe_sy_prologue.0010.desc_end
+	}
+	theme = diplomacy
+	override_background = { reference = tgp_asia_throne_room }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_envoy
+		trigger = { exists = scope:oe_sy_envoy }
+		animation = gongshou
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_yuan
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		if = {
+			limit = {
+				character:han_13735 ?= {
+					is_alive = yes
+					is_ai = yes
+					is_imprisoned = no
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			character:han_13735 = { save_scope_as = oe_sy_envoy }
+		}
+	}
+
+	# ★ 留之真州，不令入国
+	option = {
+		name = oe_sy_prologue.0010.a
+		custom_tooltip = oe_sy_prologue.0010.a.tt
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_envoy_held_opinion
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0010.a.cause_tt
+		custom_tooltip = oe_sy_prologue.0010.history_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_envoy_held
+				value = yes
+			}
+			if = {
+				limit = {
+					scope:oe_sy_envoy ?= {
+						is_alive = yes
+						is_imprisoned = no
+					}
+				}
+				scope:oe_sy_song = {
+					imprison = {
+						target = scope:oe_sy_envoy
+						type = house_arrest
+					}
+				}
+				# 借用原版标记：AI 不赎、不放、不杀（史实拘至 1275 年）；出狱时原版自动撤去，未出狱的收场时撤。玩家仍可自行处置
+				scope:oe_sy_envoy = { add_character_flag = being_prisonbroken_by_laamp }
+			}
+		}
+		stress_impact = {
+			honest = minor_stress_impact_gain
+			just = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 以邻国之礼入见（理宗原有此议，后果为推演）
+	option = {
+		name = oe_sy_prologue.0010.b
+		custom_tooltip = oe_sy_prologue.0010.b.tt
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_envoy_received_opinion
+			}
+		}
+		scope:oe_sy_song = {
+			add_legitimacy = minor_legitimacy_loss
+			every_vassal_or_below = {
+				limit = {
+					is_landed = yes
+					capital_county ?= { target_is_de_jure_liege_or_above = title:k_huainan }
+				}
+				custom = oe_sy_prologue_huainan_generals
+				add_opinion = {
+					target = scope:oe_sy_song
+					modifier = oe_sy_huainan_generals_opinion
+				}
+			}
+		}
+		oe_sy_change_dominance_effect = { VALUE = -10 }
+		custom_tooltip = oe_sy_prologue.0010.b.li_tan_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_envoy_received
+				value = yes
+			}
+			set_global_variable = {
+				name = oe_sy_li_tan_cold
+				value = yes
+			}
+			# 1260 年九月至 1270 年六月
+			set_global_variable = {
+				name = oe_sy_plan_asked
+				value = yes
+				days = 3550
+			}
+		}
+		stress_impact = {
+			paranoid = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+
+	# 不令入见，以礼遣归
+	option = {
+		name = oe_sy_prologue.0010.c
+		custom_tooltip = oe_sy_prologue.0010.c.tt
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_envoy_returned_opinion
+			}
+		}
+		scope:oe_sy_song = { add_prestige = minor_prestige_loss }
+		oe_sy_change_dominance_effect = { VALUE = 5 }
+		ai_chance = {
+			base = 15
+		}
+	}
+}
+
+##################################################
+# 刘整疑惧
+##################################################
+
+oe_sy_prologue.0020 = {
+	type = character_event
+	title = oe_sy_prologue.0020.t
+	desc = {
+		desc = oe_sy_prologue.0020.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					NOT = { this = scope:oe_sy_song }
+				}
+				desc = oe_sy_prologue.0020.desc_minister
+			}
+			desc = oe_sy_prologue.0020.desc_court
+		}
+	}
+	theme = realm
+	override_background = { reference = tgp_study_asia }
+
+	left_portrait = {
+		character = root
+		animation = reading
+	}
+	right_portrait = {
+		character = scope:oe_sy_liu
+		animation = worry
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_yu_xing
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		character:oe1260_liu_zheng ?= {
+			is_alive = yes
+			has_title = title:c_luzhou_2
+			oe_sy_song_side_trigger = yes
+		}
+		character:oe1260_yu_xing ?= { is_alive = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		character:oe1260_liu_zheng = { save_scope_as = oe_sy_liu }
+		character:oe1260_yu_xing = { save_scope_as = oe_sy_yu_xing }
+	}
+
+	# ★ 边将自诉，例不受理
+	option = {
+		name = oe_sy_prologue.0020.a
+		custom_tooltip = oe_sy_prologue.0020.a.tt
+		hidden_effect = {
+			scope:oe_sy_liu = {
+				trigger_event = {
+					id = oe_sy_prologue.0021
+					days = { 30 60 }
+				}
+			}
+		}
+		ai_chance = {
+			base = 80
+		}
+	}
+
+	# 申斥俞兴，直其事（推演）。只伤君臣之情，不夺其地
+	option = {
+		name = oe_sy_prologue.0020.b
+		scope:oe_sy_liu = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_liu_vindicated_opinion
+			}
+		}
+		scope:oe_sy_yu_xing = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_yu_xing_dismissed_opinion
+			}
+		}
+		oe_sy_change_dominance_effect = { VALUE = -10 }
+		oe_sy_estrange_house_effect = yes
+		ai_chance = {
+			base = 8
+		}
+	}
+
+	# 召刘整入朝（推演）。刘整是玩家时不设此项，以免尽失其地
+	option = {
+		name = oe_sy_prologue.0020.c
+		trigger = {
+			scope:oe_sy_liu = { is_ai = yes }
+		}
+		random_list = {
+			65 = {
+				desc = oe_sy_prologue.0020.c.obeys
+				show_chance = yes
+				custom_tooltip = oe_sy_prologue.0020.c.obeys_tt
+				hidden_effect = {
+					if = {
+						limit = {
+							scope:oe_sy_liu = {
+								is_alive = yes
+								has_title = title:c_luzhou_2
+								oe_sy_song_side_trigger = yes
+							}
+						}
+						oe_sy_liu_recalled_effect = yes
+						scope:oe_sy_song = {
+							send_interface_message = {
+								type = event_generic_neutral_text
+								title = oe_sy_prologue_liu_recalled_msg
+								desc = oe_sy_prologue_liu_recalled_msg_desc
+								left_icon = scope:oe_sy_liu
+							}
+						}
+					}
+				}
+			}
+			35 = {
+				desc = oe_sy_prologue.0020.c.refuses
+				show_chance = yes
+				custom_tooltip = oe_sy_prologue.0020.c.refuses_tt
+				hidden_effect = {
+					save_scope_value_as = {
+						name = oe_sy_liu_summoned
+						value = yes
+					}
+					scope:oe_sy_liu = { trigger_event = oe_sy_prologue.0021 }
+				}
+			}
+		}
+		ai_chance = {
+			base = 12
+		}
+	}
+}
+
+##################################################
+# 刘整去就
+##################################################
+
+oe_sy_prologue.0021 = {
+	type = character_event
+	title = oe_sy_prologue.0021.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_liu_summoned }
+				desc = oe_sy_prologue.0021.desc_summoned
+			}
+			desc = oe_sy_prologue.0021.desc
+		}
+		desc = oe_sy_prologue.0021.desc_end
+	}
+	theme = war
+	override_background = { reference = tgp_camp_asia }
+
+	left_portrait = {
+		character = root
+		animation = paranoia
+	}
+	right_portrait = {
+		character = scope:oe_sy_yuan
+		animation = personality_rational
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_song
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		is_imprisoned = no
+		has_title = title:c_luzhou_2
+		oe_sy_song_side_trigger = yes
+		NOT = { has_title = title:h_china }
+	}
+
+	immediate = {
+		save_scope_as = oe_sy_liu
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+	}
+
+	# ★ 籍其军民，以泸州归北
+	option = {
+		name = oe_sy_prologue.0021.a
+		custom_tooltip = oe_sy_prologue.0021.a.tt
+		custom_tooltip = oe_sy_prologue.0021.a.vassals_tt
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = root
+				modifier = oe_sy_liu_welcomed_opinion
+			}
+			add_prestige = minor_prestige_gain
+		}
+		custom_tooltip = oe_sy_prologue.0021.history_tt
+		hidden_effect = { oe_sy_liu_defect_effect = yes }
+		stress_impact = {
+			honest = minor_stress_impact_gain
+			paranoid = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 80
+		}
+	}
+
+	# 上章自明，仍守泸州
+	option = {
+		name = oe_sy_prologue.0021.b
+		add_opinion = {
+			target = scope:oe_sy_song
+			modifier = oe_sy_liu_stays_opinion
+		}
+		reverse_add_opinion = {
+			target = scope:oe_sy_song
+			modifier = oe_sy_liu_stays_opinion
+		}
+		custom_tooltip = oe_sy_prologue.0021.b.tt
+		stress_impact = {
+			paranoid = medium_stress_impact_gain
+		}
+		ai_chance = {
+			base = 20
+		}
+	}
+}
+
+##################################################
+# 收复泸州：宋帝（玩家）
+##################################################
+
+oe_sy_prologue.0022 = {
+	type = character_event
+	title = oe_sy_prologue.0022.t
+	desc = {
+		desc = oe_sy_prologue.0022.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					scope:oe_sy_commander ?= { this = character:oe1260_lv_wende }
+				}
+				desc = oe_sy_prologue.0022.desc_lv
+			}
+			desc = oe_sy_prologue.0022.desc_other
+		}
+	}
+	theme = war
+	override_background = { reference = tgp_study_asia }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_commander
+		trigger = { exists = scope:oe_sy_commander }
+		animation = marshal
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		has_title = title:h_china
+		title:c_luzhou_2.holder ?= { oe_sy_yuan_side_trigger = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+	}
+
+	# ★ 筑垒久困，期于必复
+	option = {
+		name = oe_sy_prologue.0022.a
+		remove_treasury_or_gold = major_treasury_or_gold_value
+		random_list = {
+			85 = {
+				desc = oe_sy_prologue.0022.a.success
+				show_chance = yes
+				custom_tooltip = oe_sy_prologue.0022.a.success_tt
+				hidden_effect = { oe_sy_luzhou_recover_effect = yes }
+			}
+			15 = {
+				desc = oe_sy_prologue.0022.a.failure
+				show_chance = yes
+				add_prestige = medium_prestige_loss
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0022.history_tt
+		ai_chance = {
+			base = 85
+		}
+	}
+
+	# 姑置之
+	option = {
+		name = oe_sy_prologue.0022.b
+		add_legitimacy = minor_legitimacy_loss
+		custom_tooltip = oe_sy_prologue.0022.b.tt
+		ai_chance = {
+			base = 15
+		}
+	}
+}
+
+##################################################
+# 泸州被围：大汗（玩家），宋帝为 AI 时
+##################################################
+
+oe_sy_prologue.0023 = {
+	type = character_event
+	title = oe_sy_prologue.0023.t
+	desc = {
+		desc = oe_sy_prologue.0023.desc
+		triggered_desc = {
+			trigger = {
+				character:oe1260_liu_zheng ?= {
+					is_alive = yes
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			desc = oe_sy_prologue.0023.desc_liu
+		}
+	}
+	theme = war
+	override_background = { reference = mpo_nomadic_throneroom }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_liu
+		trigger = { exists = scope:oe_sy_liu }
+		animation = marshal
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		has_title = title:e_mongol_empire
+		title:c_luzhou_2.holder ?= { oe_sy_yuan_side_trigger = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		if = {
+			limit = {
+				character:oe1260_liu_zheng ?= {
+					is_alive = yes
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			character:oe1260_liu_zheng = { save_scope_as = oe_sy_liu }
+		}
+	}
+
+	# 发成都、潼川之兵赴援
+	option = {
+		name = oe_sy_prologue.0023.a
+		remove_treasury_or_gold = medium_treasury_or_gold_value
+		random_list = {
+			60 = {
+				desc = oe_sy_prologue.0023.a.held
+				show_chance = yes
+				add_prestige = minor_prestige_gain
+			}
+			40 = {
+				desc = oe_sy_prologue.0023.a.lost
+				show_chance = yes
+				custom_tooltip = oe_sy_prologue.0023.lost_tt
+				hidden_effect = { oe_sy_luzhou_recover_effect = yes }
+			}
+		}
+		ai_chance = {
+			base = 30
+		}
+	}
+
+	# ★ 泸州悬远，召其军还
+	option = {
+		name = oe_sy_prologue.0023.b
+		custom_tooltip = oe_sy_prologue.0023.lost_tt
+		hidden_effect = { oe_sy_luzhou_recover_effect = yes }
+		ai_chance = {
+			base = 70
+		}
+	}
+}
+
+##################################################
+# 李璮纳款
+##################################################
+
+oe_sy_prologue.0030 = {
+	type = character_event
+	title = oe_sy_prologue.0030.t
+	desc = {
+		desc = oe_sy_prologue.0030.desc
+		first_valid = {
+			triggered_desc = {
+				trigger = { has_global_variable = oe_sy_li_tan_hold }
+				desc = oe_sy_prologue.0030.desc_hold
+			}
+			desc = oe_sy_prologue.0030.desc_jinan
+		}
+		desc = oe_sy_prologue.0030.desc_end
+	}
+	theme = diplomacy
+	override_background = { reference = tgp_asia_throne_room }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_li_tan
+		animation = personality_bold
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_yuan
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		character:jurchen1474 ?= { is_alive = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		character:jurchen1474 = { save_scope_as = oe_sy_li_tan }
+	}
+
+	# ★ 受其降，封齐郡王，两淮出兵牵制
+	option = {
+		name = oe_sy_prologue.0030.a
+		scope:oe_sy_song = {
+			remove_treasury_or_gold = medium_treasury_or_gold_value
+		}
+		if = {
+			limit = { title:c_haizhou.holder ?= scope:oe_sy_li_tan }
+			custom_tooltip = oe_sy_prologue_haizhou_tt
+		}
+		scope:oe_sy_li_tan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_li_tan_enfeoffed_opinion
+			}
+		}
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_li_tan_accepted_opinion
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0030.a.tt
+		custom_tooltip = oe_sy_prologue.0030.history_tt
+		hidden_effect = {
+			oe_sy_haizhou_to_song_effect = yes
+			set_global_variable = {
+				name = oe_sy_li_tan_received
+				value = yes
+			}
+		}
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 输以银绢，严令援军入山东（推演）
+	option = {
+		name = oe_sy_prologue.0030.b
+		scope:oe_sy_song = {
+			remove_treasury_or_gold = massive_treasury_or_gold_value
+		}
+		if = {
+			limit = { title:c_haizhou.holder ?= scope:oe_sy_li_tan }
+			custom_tooltip = oe_sy_prologue_haizhou_tt
+		}
+		scope:oe_sy_li_tan = {
+			add_treasury_or_gold = medium_treasury_or_gold_value
+			add_character_modifier = {
+				modifier = oe_sy_song_subsidy_modifier
+				years = 2
+			}
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_li_tan_enfeoffed_opinion
+			}
+		}
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_li_tan_funded_opinion
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0030.b.tt
+		hidden_effect = {
+			oe_sy_haizhou_to_song_effect = yes
+			set_global_variable = {
+				name = oe_sy_li_tan_received
+				value = yes
+			}
+			set_global_variable = {
+				name = oe_sy_li_tan_funded
+				value = yes
+			}
+		}
+		ai_chance = {
+			base = 10
+			# 国用不足时不作此想
+			modifier = {
+				factor = 0
+				scope:oe_sy_song = { treasury_or_gold < massive_treasury_or_gold_value }
+			}
+		}
+	}
+
+	# 却之（推演）
+	option = {
+		name = oe_sy_prologue.0030.c
+		scope:oe_sy_yuan = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_li_tan_refused_opinion
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0030.c.tt
+		ai_chance = {
+			base = 15
+		}
+	}
+}
+
+##################################################
+# 李璮起兵
+##################################################
+
+oe_sy_prologue.0031 = {
+	type = character_event
+	title = oe_sy_prologue.0031.t
+	desc = {
+		desc = oe_sy_prologue.0031.desc
+		triggered_desc = {
+			trigger = { has_global_variable = oe_toluid_dispute }
+			desc = oe_sy_prologue.0031.desc_dispute
+		}
+		desc = oe_sy_prologue.0031.desc_end
+	}
+	theme = war
+	override_background = { reference = tgp_study_asia }
+
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:oe_sy_yuan
+		animation = personality_rational
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		is_imprisoned = no
+		has_title = title:c_qingzhou
+		oe_sy_yuan_side_trigger = yes
+	}
+
+	immediate = {
+		save_scope_as = oe_sy_li_tan
+		oe_sy_save_rulers_effect = yes
+	}
+
+	# ★ 出兵据济南，待山东诸侯响应
+	option = {
+		name = oe_sy_prologue.0031.a
+		custom_tooltip = oe_sy_prologue.0031.war_tt
+		add_character_modifier = {
+			modifier = oe_sy_li_tan_jinan_modifier
+			years = 2
+		}
+		custom_tooltip = oe_sy_prologue.0031.song_tt
+		custom_tooltip = oe_sy_prologue.0031.history_tt
+		hidden_effect = { oe_sy_li_tan_rise_effect = yes }
+		ai_chance = {
+			base = 80
+		}
+	}
+
+	# 与宋连和，负山东之固
+	option = {
+		name = oe_sy_prologue.0031.b
+		custom_tooltip = oe_sy_prologue.0031.war_tt
+		add_character_modifier = {
+			modifier = oe_sy_li_tan_hold_modifier
+			years = 2
+		}
+		custom_tooltip = oe_sy_prologue.0031.song_tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_li_tan_hold
+				value = yes
+			}
+			oe_sy_li_tan_rise_effect = yes
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+
+	# 敛兵不动，仍奉朝命
+	option = {
+		name = oe_sy_prologue.0031.c
+		reverse_add_opinion = {
+			target = scope:oe_sy_yuan
+			modifier = oe_sy_li_tan_loyal_opinion
+		}
+		stress_impact = {
+			ambitious = medium_stress_impact_gain
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+}
+
+##################################################
+# 大汗：处置世侯
+##################################################
+
+oe_sy_prologue.0032 = {
+	type = character_event
+	title = oe_sy_prologue.0032.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					character:jurchen1474 ?= {
+						is_alive = yes
+						NOT = { oe_sy_yuan_side_trigger = yes }
+					}
+				}
+				desc = oe_sy_prologue.0032.desc_held
+			}
+			desc = oe_sy_prologue.0032.desc
+		}
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sy_shi }
+				desc = oe_sy_prologue.0032.desc_shi
+			}
+			desc = oe_sy_prologue.0032.desc_court
+		}
+	}
+	theme = realm
+	override_background = { reference = mpo_nomadic_throneroom }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_shi
+		trigger = { exists = scope:oe_sy_shi }
+		animation = gongshou
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		has_title = title:e_mongol_empire
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		if = {
+			limit = {
+				character:han_13682 ?= {
+					is_alive = yes
+					is_ai = yes
+					oe_sy_yuan_side_trigger = yes
+				}
+			}
+			character:han_13682 = { save_scope_as = oe_sy_shi }
+		}
+	}
+
+	# ★ 罢世侯兵权，军民分治
+	option = {
+		name = oe_sy_prologue.0032.a
+		add_character_modifier = {
+			modifier = oe_sy_han_army_modifier
+			years = 10
+		}
+		every_vassal = {
+			limit = {
+				is_landed = yes
+				highest_held_title_tier >= tier_county
+				culture = { has_cultural_pillar = heritage_chinese }
+			}
+			custom = oe_sy_prologue_han_lords
+			add_opinion = {
+				target = root
+				modifier = oe_sy_han_lords_disarmed_opinion
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0032.history_tt
+		stress_impact = {
+			trusting = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 80
+		}
+	}
+
+	# 罪止李璮，余皆如故（推演）
+	option = {
+		name = oe_sy_prologue.0032.b
+		every_vassal = {
+			limit = {
+				is_landed = yes
+				highest_held_title_tier >= tier_county
+				culture = { has_cultural_pillar = heritage_chinese }
+			}
+			custom = oe_sy_prologue_han_lords
+			add_opinion = {
+				target = root
+				modifier = oe_sy_han_lords_trusted_opinion
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0032.b.tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sy_han_lords_spared
+				value = yes
+			}
+		}
+		stress_impact = {
+			paranoid = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 20
+		}
+	}
+}
+
+##################################################
+# 师臣去留：天子
+##################################################
+
+oe_sy_prologue.0040 = {
+	type = character_event
+	title = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { this = character:zhuojun_zhao_596 }
+				desc = oe_sy_prologue.0040.t_comet
+			}
+			desc = oe_sy_prologue.0040.t
+		}
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { this = character:zhuojun_zhao_596 }
+				desc = oe_sy_prologue.0040.desc_comet
+			}
+			desc = oe_sy_prologue.0040.desc
+		}
+		desc = oe_sy_prologue.0040.desc_end
+	}
+	theme = realm
+	override_background = { reference = tgp_asia_throne_room }
+
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sy_minister
+		trigger = { exists = scope:oe_sy_minister }
+		animation = gongshou
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		has_title = title:h_china
+		title:e_minister_chancellor.holder ?= { oe_sy_chief_minister_trigger = yes }
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+	}
+
+	# ★ 手诏慰留
+	option = {
+		name = oe_sy_prologue.0040.a
+		scope:oe_sy_minister ?= {
+			add_opinion = {
+				target = root
+				modifier = oe_sy_minister_retained_opinion
+			}
+		}
+		oe_sy_change_dominance_effect = { VALUE = 20 }
+		custom_tooltip = oe_sy_prologue.0040.a.tt
+		if = {
+			limit = { this = character:zhuojun_zhao_596 }
+			custom_tooltip = oe_sy_prologue.0040.history_comet_tt
+		}
+		else = {
+			custom_tooltip = oe_sy_prologue.0040.history_tt
+		}
+		ai_chance = {
+			base = 78
+		}
+	}
+
+	# 听其归养
+	option = {
+		name = oe_sy_prologue.0040.b
+		trigger = {
+			# 首相是玩家而别无头衔的，不令其尽失所有
+			scope:oe_sy_minister ?= {
+				OR = {
+					is_ai = yes
+					any_held_title = {
+						NOT = { this = title:e_minister_chancellor }
+						tier >= tier_county
+					}
+				}
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0040.b.tt
+		show_as_tooltip = {
+			add_character_modifier = {
+				modifier = oe_sy_revenue_short_modifier
+				years = 2
+			}
+		}
+		oe_sy_change_dominance_effect = { VALUE = -30 }
+		hidden_effect = { oe_sy_minister_retires_effect = yes }
+		stress_impact = {
+			lazy = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+
+	# 留其官，边事令宰执分署（推演）
+	option = {
+		name = oe_sy_prologue.0040.c
+		scope:oe_sy_minister ?= {
+			add_opinion = {
+				target = root
+				modifier = oe_sy_minister_curbed_opinion
+			}
+		}
+		add_character_modifier = {
+			modifier = oe_sy_council_strife_modifier
+			years = 2
+		}
+		oe_sy_change_dominance_effect = { VALUE = -10 }
+		ai_chance = {
+			base = 12
+		}
+	}
+}
+
+##################################################
+# 师臣去留：首相（玩家）
+##################################################
+
+oe_sy_prologue.0041 = {
+	type = character_event
+	title = oe_sy_prologue.0041.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					scope:oe_sy_song = { this = character:zhuojun_zhao_596 }
+				}
+				desc = oe_sy_prologue.0041.desc_comet
+			}
+			desc = oe_sy_prologue.0041.desc
+		}
+		desc = oe_sy_prologue.0041.desc_end
+	}
+	theme = intrigue
+	override_background = { reference = tgp_garden_asia }
+
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:oe_sy_song
+		animation = worry
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		oe_sy_chief_minister_trigger = yes
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+	}
+
+	# ★ 上章求去，以俟慰留。天子是玩家时由他裁决
+	option = {
+		name = oe_sy_prologue.0041.a
+		if = {
+			limit = {
+				scope:oe_sy_song = { is_ai = no }
+			}
+			custom_tooltip = oe_sy_prologue.0041.a.asks_tt
+			hidden_effect = {
+				scope:oe_sy_song = { trigger_event = oe_sy_prologue.0040 }
+			}
+		}
+		else = {
+			random_list = {
+				85 = {
+					desc = oe_sy_prologue.0041.a.retained
+					show_chance = yes
+					oe_sy_change_dominance_effect = { VALUE = 20 }
+				}
+				15 = {
+					# 别无头衔的不至于此，以免尽失所有
+					trigger = {
+						any_held_title = {
+							NOT = { this = title:e_minister_chancellor }
+							tier >= tier_county
+						}
+					}
+					desc = oe_sy_prologue.0041.a.dismissed
+					show_chance = yes
+					custom_tooltip = oe_sy_prologue.0041.loses_office_tt
+					oe_sy_change_dominance_effect = { VALUE = -30 }
+					hidden_effect = { oe_sy_minister_retires_effect = yes }
+				}
+			}
+		}
+		stress_impact = {
+			honest = minor_stress_impact_gain
+			arrogant = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 78
+		}
+	}
+
+	# 真个归养
+	option = {
+		name = oe_sy_prologue.0041.b
+		trigger = {
+			custom_tooltip = {
+				text = oe_sy_prologue.0041.b.no_home_tt
+				any_held_title = {
+					NOT = { this = title:e_minister_chancellor }
+					tier >= tier_county
+				}
+			}
+		}
+		show_as_unavailable = {
+			always = yes
+		}
+		custom_tooltip = oe_sy_prologue.0041.loses_office_tt
+		add_prestige = medium_prestige_gain
+		oe_sy_change_dominance_effect = { VALUE = -30 }
+		hidden_effect = { oe_sy_minister_retires_effect = yes }
+		stress_impact = {
+			ambitious = medium_stress_impact_gain
+			content = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 10
+		}
+	}
+
+	# 自请以边事分隶宰执（推演）
+	option = {
+		name = oe_sy_prologue.0041.c
+		scope:oe_sy_song = {
+			add_character_modifier = {
+				modifier = oe_sy_council_strife_modifier
+				years = 2
+			}
+		}
+		reverse_add_opinion = {
+			target = scope:oe_sy_song
+			modifier = oe_sy_minister_yields_opinion
+		}
+		oe_sy_change_dominance_effect = { VALUE = -10 }
+		stress_impact = {
+			arrogant = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 12
+		}
+	}
+}
+
+##################################################
+# 蜀帅请图成都
+##################################################
+
+oe_sy_prologue.0050 = {
+	type = character_event
+	title = oe_sy_prologue.0050.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { this = scope:oe_sy_shu }
+				desc = oe_sy_prologue.0050.desc_self
+			}
+			desc = oe_sy_prologue.0050.desc
+		}
+		desc = oe_sy_prologue.0050.desc_end
+	}
+	theme = war
+	override_background = { reference = tgp_study_asia }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_shu
+		trigger = {
+			NOT = { this = scope:oe_sy_shu }
+		}
+		animation = marshal
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		title:k_kuizhou.holder ?= {
+			is_alive = yes
+			oe_sy_song_side_trigger = yes
+		}
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		title:k_kuizhou.holder = { save_scope_as = oe_sy_shu }
+	}
+
+	# ★ 许之
+	option = {
+		name = oe_sy_prologue.0050.a
+		scope:oe_sy_song = {
+			remove_treasury_or_gold = medium_treasury_or_gold_value
+		}
+		random_list = {
+			60 = {
+				desc = oe_sy_prologue.0050.a.repulsed
+				show_chance = yes
+				scope:oe_sy_song = { add_prestige = minor_prestige_loss }
+				scope:oe_sy_shu = {
+					add_prestige = minor_prestige_loss
+					add_character_modifier = {
+						modifier = oe_sy_sichuan_repulsed_modifier
+						years = 2
+					}
+				}
+				hidden_effect = {
+					oe_sy_prologue_tell_effect = {
+						KEY = oe_sy_prologue_chengdu_repulsed
+						ICON = scope:oe_sy_shu
+						SKIP = root
+					}
+				}
+			}
+			40 = {
+				desc = oe_sy_prologue.0050.a.success
+				show_chance = yes
+				scope:oe_sy_song = { add_prestige = minor_prestige_gain }
+				scope:oe_sy_shu = { add_prestige = medium_prestige_gain }
+				custom_tooltip = oe_sy_prologue.0050.a.success_tt
+				hidden_effect = {
+					set_global_variable = {
+						name = oe_sy_sichuan_diverted
+						value = yes
+					}
+					oe_sy_prologue_tell_effect = {
+						KEY = oe_sy_prologue_chengdu_success
+						ICON = scope:oe_sy_shu
+						SKIP = root
+					}
+				}
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0050.history_tt
+		ai_chance = {
+			base = 75
+		}
+	}
+
+	# 不许，专保渠江粮道（推演）
+	option = {
+		name = oe_sy_prologue.0050.b
+		scope:oe_sy_song = {
+			remove_treasury_or_gold = minor_treasury_or_gold_value
+		}
+		scope:oe_sy_shu = {
+			add_character_modifier = {
+				modifier = oe_sy_qujiang_modifier
+				years = 5
+			}
+			if = {
+				limit = {
+					NOT = { this = root }
+				}
+				add_opinion = {
+					target = scope:oe_sy_song
+					modifier = oe_sy_shu_refused_opinion
+				}
+			}
+		}
+		ai_chance = {
+			base = 25
+		}
+	}
+}
+
+##################################################
+# 襄阳易守
+##################################################
+
+oe_sy_prologue.0060 = {
+	type = character_event
+	title = oe_sy_prologue.0060.t
+	desc = {
+		desc = oe_sy_prologue.0060.desc
+		triggered_desc = {
+			trigger = { exists = scope:oe_sy_wenhuan }
+			desc = oe_sy_prologue.0060.desc_wenhuan
+		}
+		triggered_desc = {
+			trigger = { exists = scope:oe_sy_gao }
+			desc = oe_sy_prologue.0060.desc_gao
+		}
+	}
+	theme = war
+	override_background = { reference = tgp_camp_asia }
+
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sy_wenhuan
+		trigger = { exists = scope:oe_sy_wenhuan }
+		animation = marshal
+	}
+	lower_right_portrait = {
+		character = scope:oe_sy_gao
+		trigger = { exists = scope:oe_sy_gao }
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		title:c_xiangyang.holder ?= {
+			is_ai = yes
+			oe_sy_song_side_trigger = yes
+		}
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+		title:c_xiangyang.holder = { save_scope_as = oe_sy_xiangyang_former }
+		if = {
+			limit = {
+				character:oe1260_lv_wenhuan ?= {
+					is_alive = yes
+					is_ai = yes
+					is_imprisoned = no
+					oe_sy_song_side_trigger = yes
+				}
+			}
+			character:oe1260_lv_wenhuan = { save_scope_as = oe_sy_wenhuan }
+		}
+		if = {
+			limit = {
+				character:oe1260_gao_da ?= {
+					is_alive = yes
+					is_ai = yes
+					is_imprisoned = no
+					oe_sy_song_side_trigger = yes
+				}
+			}
+			character:oe1260_gao_da = { save_scope_as = oe_sy_gao }
+		}
+	}
+
+	# ★ 用吕文焕
+	option = {
+		name = oe_sy_prologue.0060.a
+		trigger = { exists = scope:oe_sy_wenhuan }
+		oe_sy_appoint_effect = {
+			TITLE = title:c_xiangyang
+			PERSON = character:oe1260_lv_wenhuan
+		}
+		# 京湖帅出自吕氏的，乐见其成
+		if = {
+			limit = {
+				scope:oe_sy_commander ?= { has_character_flag = oe_sy_jinghu_house }
+			}
+			scope:oe_sy_commander = {
+				add_opinion = {
+					target = scope:oe_sy_song
+					modifier = oe_sy_xiangyang_lv_opinion
+				}
+			}
+		}
+		custom_tooltip = oe_sy_prologue.0060.history_tt
+		ai_chance = {
+			base = 82
+		}
+	}
+
+	# 用高达（推演：起用高达之议见于 1269 年，此处提前）
+	option = {
+		name = oe_sy_prologue.0060.b
+		trigger = { exists = scope:oe_sy_gao }
+		oe_sy_appoint_effect = {
+			TITLE = title:c_xiangyang
+			PERSON = character:oe1260_gao_da
+		}
+		custom_tooltip = oe_sy_prologue.0060.b.tt
+		scope:oe_sy_gao = {
+			add_opinion = {
+				target = scope:oe_sy_song
+				modifier = oe_sy_xiangyang_gao_opinion
+			}
+		}
+		oe_sy_estrange_house_effect = yes
+		hidden_effect = {
+			if = {
+				limit = {
+					scope:oe_sy_gao = { has_title = title:c_xiangyang }
+				}
+				set_global_variable = {
+					name = oe_sy_gao_da_holds
+					value = yes
+				}
+			}
+		}
+		ai_chance = {
+			base = 18
+			# 由吕氏自择时，多半不举高达
+			modifier = {
+				factor = 0.3
+				has_character_flag = oe_sy_jinghu_house
+			}
+		}
+	}
+
+	# 吕文焕不可用时，可仍其旧
+	option = {
+		name = oe_sy_prologue.0060.c
+		trigger = {
+			NOT = { exists = scope:oe_sy_wenhuan }
+		}
+		custom_tooltip = oe_sy_prologue.0060.c.tt
+		ai_chance = {
+			base = 80
+		}
+	}
+}
+
+##################################################
+# 生卒
+##################################################
+
+# 理宗去世，1264.11.16。扮演理宗的玩家不强制
+oe_sy_prologue.0070 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		is_ai = yes
+		has_title = title:h_china
+		this = character:zhuojun_zhao_596
+	}
+
+	immediate = {
+		death = { death_reason = death_natural_causes }
+	}
+}
+
+# 度宗去世，1274.8.12。史实贾似道入宫立嫡，嘉国公㬎即位（宋史卷47），故先定其为嗣
+oe_sy_prologue.0071 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		is_ai = yes
+		has_title = title:h_china
+		this = character:zhuojun_zhao_604
+	}
+
+	immediate = {
+		if = {
+			limit = {
+				has_global_variable = oe_sy_prince_xian
+				global_var:oe_sy_prince_xian ?= {
+					is_alive = yes
+					is_child_of = root
+				}
+			}
+			set_designated_heir = global_var:oe_sy_prince_xian
+		}
+		death = { death_reason = death_natural_causes }
+	}
+}
+
+# 度宗病重（玩家）
+oe_sy_prologue.0072 = {
+	type = character_event
+	title = oe_sy_prologue.0072.t
+	desc = oe_sy_prologue.0072.desc
+	theme = physical_health
+	override_background = { reference = tgp_physician_asia }
+
+	left_portrait = {
+		character = root
+		animation = sick
+	}
+	right_portrait = {
+		character = scope:oe_sy_minister
+		trigger = { exists = scope:oe_sy_minister }
+		animation = worry
+	}
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		has_title = title:h_china
+	}
+
+	immediate = {
+		oe_sy_save_rulers_effect = yes
+		oe_sy_save_roles_effect = yes
+	}
+
+	# 罢朝静摄，政事付之宰执
+	option = {
+		name = oe_sy_prologue.0072.a
+		add_character_modifier = {
+			modifier = oe_sy_duzong_rest_modifier
+			years = 3
+		}
+		if = {
+			limit = { exists = scope:oe_sy_minister }
+			oe_sy_change_dominance_effect = { VALUE = 10 }
+		}
+		custom_tooltip = oe_sy_prologue.0072.history_tt
+		ai_chance = {
+			base = 50
+		}
+	}
+
+	# 扶疾视朝
+	option = {
+		name = oe_sy_prologue.0072.b
+		add_character_modifier = {
+			modifier = oe_sy_duzong_ill_modifier
+			years = 5
+		}
+		add_legitimacy = minor_legitimacy_gain
+		stress_impact = {
+			base = medium_stress_impact_gain
+			lazy = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 50
+		}
+	}
+}
+
+# 吕文德去世，1269.12.26（续资治通鉴卷179）。为玩家时不强制
+oe_sy_prologue.0073 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_sy_active
+		is_ai = yes
+		this = character:oe1260_lv_wende
+	}
+
+	immediate = {
+		death = { death_reason = death_natural_causes }
+	}
+}
