@@ -565,7 +565,8 @@ oe_start_1260_merit_effect = {
 	}
 }
 
-# 日本：镰仓幕府、执权与上皇
+# 日本：镰仓幕府、得宗与执权、上皇
+# 国家头衔（扶桑）归实权所在的得宗北条时赖，将军宗尊亲王另持镰仓幕府（k_shogunate），天皇持高御座。出处见 zz_oe_1260_J1.txt
 # d_shogunate、k_sekke、d_incho 不在此授予；它们只由 MOD 的建幕府决议与退位事件启用，与这里的变量无关
 oe_start_1260_japan_setup_effect = {
 	title:e_japan.holder ?= {
@@ -578,27 +579,20 @@ oe_start_1260_japan_setup_effect = {
 				name = shogunate_established
 				value = yes
 			}
+			# 原版武士道传统看最高领主有无 shogun_flag，得宗也要带；称号另由“得宗”条目盖过“幕府将军”
 			title:e_japan = { set_variable = shogun_flag }
 			add_character_flag = shogun_flag
+			# 幕府在镰仓：迁都写法同原版 move_shogunate_court_decision
 			if = {
-				limit = {
-					exists = character:oe1260_jp_nagatoki
-					NOT = { this = character:oe1260_jp_nagatoki }
-					character:oe1260_jp_nagatoki = { is_alive = yes }
-				}
-				set_global_variable = {
-					name = oe_shikken_established
-					value = yes
-				}
-				designate_diarch = character:oe1260_jp_nagatoki
-				try_start_diarchy = regency
-				set_diarchy_swing = 90
-				remove_generated_diarch_consequences_effect = {
-					NEW_DIARCH = character:oe1260_jp_nagatoki
-					LIEGE = title:e_japan.holder
-				}
-				character:oe1260_jp_nagatoki = { add_character_flag = oe_shikken_flag }
+				limit = { has_title = title:c_sagami }
+				set_realm_capital = title:c_sagami
+				title:e_japan = { set_capital_county = title:c_sagami }
 			}
+			set_global_variable = {
+				name = oe_shikken_established
+				value = yes
+			}
+			oe_start_1260_shikken_sync_effect = yes
 		}
 	}
 	# 後嵯峨上皇，与 1260.1.9 让位的後深草上皇
@@ -627,30 +621,62 @@ oe_start_1260_joko_effect = {
 	}
 }
 
-# 执权称号标记：前摄政已不辅佐将军的去掉，将军现任摄政为北条氏的加上（不看作用域，scope:old_diarch 可无）
-# 将军去世时新旧两次摄政的钩子先后不定，所以按现状核对，不按钩子种类判断
+# 得宗、执权的称号标记（不看作用域）。扶桑易主、执权去世、得宗亲政时各核对一次，按现状重新发放
+# - 得宗：持扶桑的北条氏家督。扶桑头衔带同名变量，等级名据此写“政权”，“幕府”归将军的 k_shogunate
+# - 执权：长时在世归长时；其后得宗已成年的由得宗自任，否则归政村。史实为 1264 年政村继长时，1268 年时宗继政村（北条九代记）
+# - 时赖 1256 年已辞执权出家，不再任；扶桑落入他姓之手，两种标记都收回
+# - oe_shikken_vacated 记在去世的执权身上：on_death 时人物仍算在世，须另作排除
 oe_start_1260_shikken_sync_effect = {
-	if = {
-		limit = {
-			scope:old_diarch ?= { has_character_flag = oe_shikken_flag }
-			NOT = {
-				title:e_japan.holder ?= { diarch ?= scope:old_diarch }
-			}
-		}
-		scope:old_diarch = { remove_character_flag = oe_shikken_flag }
+	title:e_japan = { remove_variable = oe_tokuso_flag }
+	title:e_japan.holder ?= {
+		remove_character_flag = oe_tokuso_flag
+		remove_character_flag = oe_shikken_flag
 	}
+	character:oe1260_jp_nagatoki ?= { remove_character_flag = oe_shikken_flag }
+	character:oe1260_jp_masamura ?= { remove_character_flag = oe_shikken_flag }
 	title:e_japan.holder ?= {
 		if = {
 			limit = {
 				has_global_variable = shogunate_established
-				diarch ?= { house ?= house:house_taira_hojo }
+				has_government = japan_feudal_government
+				house ?= house:house_taira_hojo
 			}
-			diarch = { add_character_flag = oe_shikken_flag }
+			title:e_japan = { set_variable = oe_tokuso_flag }
+			add_character_flag = oe_tokuso_flag
+			if = {
+				limit = {
+					character:oe1260_jp_nagatoki ?= {
+						is_alive = yes
+						NOT = { has_character_flag = oe_shikken_vacated }
+					}
+				}
+				character:oe1260_jp_nagatoki = { add_character_flag = oe_shikken_flag }
+			}
+			else_if = {
+				limit = {
+					is_adult = yes
+					NOR = {
+						this = character:oe1260_jp_tokiyori
+						has_character_flag = oe_shikken_vacated
+					}
+				}
+				add_character_flag = oe_shikken_flag
+			}
+			else_if = {
+				limit = {
+					character:oe1260_jp_masamura ?= {
+						is_alive = yes
+						NOT = { has_character_flag = oe_shikken_vacated }
+					}
+				}
+				character:oe1260_jp_masamura = { add_character_flag = oe_shikken_flag }
+			}
 		}
 	}
 }
 
-# 原版开局把公家庄园一律迁到 e_japan 持有者的首府，幕府在镰仓时须迁回山城
+# 日本庄园。原版开局把武家庄园迁到各自首府，公家庄园一律迁到 e_japan 持有者的首府，但不动持有者本人的，也管不到没有封地的将军
+# 得宗与将军的居所都在镰仓；公家庄园迁回山城。将军未必有庄园（见 zz_oe_1260_J1_offices.txt 文件头），没有时跳过
 oe_start_1260_japan_manor_effect = {
 	title:e_japan.holder ?= {
 		if = {
@@ -658,11 +684,39 @@ oe_start_1260_japan_manor_effect = {
 				has_global_variable = shogunate_established
 				NOT = { capital_county ?= title:c_yamashiro }
 			}
+			if = {
+				limit = { has_title = title:c_sagami }
+				set_location = {
+					location = title:c_sagami.title_province
+					stick_to_location = yes
+				}
+				domicile ?= { move_domicile = title:c_sagami.title_province }
+				title:k_shogunate.holder ?= {
+					domicile ?= { move_domicile = title:c_sagami.title_province }
+				}
+			}
 			every_vassal_or_below = {
 				limit = { government_has_flag = government_is_japan_administrative }
 				domicile ?= { move_domicile = title:c_yamashiro.title_province }
 			}
 		}
+	}
+}
+
+# 收回对扶桑的强宣称。oe_story_on_actions.txt 每局开局给山城持有人与天皇各一份：六波罗的北条时茂是幕府所派，不争国柄，去掉；天皇的保留
+# 将军宗尊照理没有，一并核对。该脚本排在本 MOD 1260 开局脚本之后，所以放在次日的 oe_start_1260.0001
+oe_start_1260_japan_claims_effect = {
+	if = {
+		limit = {
+			character:oe1260_jp_tokimochi ?= { has_claim_on = title:e_japan }
+		}
+		character:oe1260_jp_tokimochi = { remove_claim = title:e_japan }
+	}
+	if = {
+		limit = {
+			character:oe1260_jp_munetaka ?= { has_claim_on = title:e_japan }
+		}
+		character:oe1260_jp_munetaka = { remove_claim = title:e_japan }
 	}
 }
 

@@ -219,6 +219,7 @@ on_title_gain = {
 		oe_start_1260_ezhou_truce_on_succession
 		oe_start_1260_flag_sync
 		oe_start_1260_joko_reenthroned
+		oe_start_1260_shikken_on_realm_gained
 	}
 }
 
@@ -285,22 +286,53 @@ oe_start_1260_ezhou_truce_on_war_started = {
 	}
 }
 
-# 执权称号标记随将军的摄政走：摄政开始、易人、结束时各核对一次（oe_shikken_established 只在 1260 开局设定）
-on_entered_diarchy = {
-	on_actions = { oe_start_1260_shikken_on_diarchy }
-}
-
-on_diarch_change = {
-	on_actions = { oe_start_1260_shikken_on_diarchy }
+# 得宗、执权称号标记：扶桑易主、执权去世、幼主得宗亲政（摄政结束）时各核对一次（oe_shikken_established 只在 1260 开局设定）
+# 扶桑易主一项挂在前面的 on_title_gain
+on_death = {
+	on_actions = { oe_start_1260_shikken_on_death }
 }
 
 on_left_diarchy = {
-	on_actions = { oe_start_1260_shikken_on_diarchy }
+	on_actions = { oe_start_1260_shikken_on_majority }
 }
 
-oe_start_1260_shikken_on_diarchy = {
+oe_start_1260_shikken_on_realm_gained = {
 	trigger = {
 		has_global_variable = oe_shikken_established
+		scope:title = title:e_japan
+	}
+	effect = {
+		# 前任在世而失国的，收回标记；仍任执权的由核对效果重新发放
+		scope:previous_holder ?= {
+			if = {
+				limit = {
+					is_alive = yes
+					NOT = { this = root }
+				}
+				remove_character_flag = oe_tokuso_flag
+				remove_character_flag = oe_shikken_flag
+			}
+		}
+		oe_start_1260_shikken_sync_effect = yes
+	}
+}
+
+oe_start_1260_shikken_on_death = {
+	trigger = {
+		has_global_variable = oe_shikken_established
+		has_character_flag = oe_shikken_flag
+	}
+	effect = {
+		add_character_flag = oe_shikken_vacated
+		oe_start_1260_shikken_sync_effect = yes
+	}
+}
+
+oe_start_1260_shikken_on_majority = {
+	trigger = {
+		has_global_variable = oe_shikken_established
+		is_alive = yes
+		has_title = title:e_japan
 	}
 	effect = {
 		oe_start_1260_shikken_sync_effect = yes
