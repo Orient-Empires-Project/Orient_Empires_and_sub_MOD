@@ -1,0 +1,1227 @@
+﻿# [OE] 南宋故事（1260 开局）的骨架：开局、每月主循环、阶段、数值、任官、停战、天命托底、收场
+# 开局次日由 oe_song_yuan_on_actions.txt 与 oe_sy_core.0001 建立，此后由宋帝面板 oe_story_song_yuan_song 每 30 天调用 oe_sy_monthly_effect 推进
+#
+# 全局变量（只列本文件写的，其余见各组文件头）：
+#   oe_sy_active 故事进行中；oe_sy_ended 已收场，不再开；oe_sy_result 收场结果；oe_sy_coexist 收场后南北并立，天命压制照旧；
+#   oe_sy_coexist_peace（二十年）并立之初，灭国的宣战理由仍封禁
+#   oe_sy_stage 阶段（1 罢兵 2 襄樊 3 整军 4 伐宋）；oe_sy_stage_months 进入本阶段的月数
+#   oe_sy_encircle 襄樊围困；oe_sy_dominance 师臣专权，均为 0 至 100
+#   oe_sy_recently_invested 襄阳一带一年内有过北军；oe_sy_truce_fresh 停战尚无须续；oe_sy_battle_cooldown 一年之内已计过一次大会战；oe_sy_month_settled 本月已结算
+# 人物标记：oe_sy_estranged 与朝廷离心；oe_sy_jinghu_house 吕氏一门及其旧部；
+#   oe_sy_fallen_emperor_flag（一千一百日）出降或放还的君主，被俘时作者排定的退位（abdication.0001）不再生效
+
+##########
+# 开局与每月
+##########
+
+# 不看作用域。开局次日一次
+oe_sy_setup_effect = {
+	if = {
+		limit = {
+			oe_sy_rulers_trigger = yes
+			NOR = {
+				has_global_variable = oe_sy_active
+				has_global_variable = oe_sy_ended
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_active
+			value = yes
+		}
+		set_global_variable = {
+			name = oe_sy_dominance
+			value = oe_sy_dominance_start_value
+		}
+		# 次日随即续停战，见 oe_sy_set_stage_effect
+		oe_sy_set_stage_effect = { STAGE = 1 }
+		oe_sy_save_rulers_effect = yes
+		title:h_china.holder = { create_story = oe_story_song_yuan_song }
+		oe_sy_prologue_setup_effect = yes
+		oe_sy_refresh_panels_effect = yes
+		debug_log = "OE song-yuan: story opened"
+		debug_log_date = yes
+	}
+}
+
+# 不看作用域。宋帝面板每 30 天调用一次。任何一步之后故事若已收场，其余不做
+oe_sy_monthly_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_sy_active
+			NOT = { has_global_variable = oe_sy_month_settled }
+		}
+		# 面板易主时可能一月之内调用两次，只结算一次
+		set_global_variable = {
+			name = oe_sy_month_settled
+			value = yes
+			days = 20
+		}
+
+		# 1 一方不在：收场
+		if = {
+			limit = { oe_sy_broken_trigger = yes }
+			oe_sy_finish_effect = { RESULT = broken }
+		}
+
+		if = {
+			limit = { has_global_variable = oe_sy_active }
+			# 2 天命托底与停战
+			oe_sy_mandate_floor_effect = yes
+			oe_sy_truce_upkeep_effect = yes
+
+			# 3 月数；记下襄阳一带有没有北军
+			change_global_variable = {
+				name = oe_sy_stage_months
+				add = 1
+			}
+			if = {
+				limit = {
+					oe_sy_stage_trigger = { STAGE = 2 }
+					oe_sy_yuan_army_at_xiangyang_trigger = yes
+				}
+				set_global_variable = {
+					name = oe_sy_recently_invested
+					value = yes
+					days = 365
+				}
+			}
+
+			# 4 分阶段
+			if = {
+				limit = { oe_sy_stage_trigger = { STAGE = 1 } }
+				oe_sy_prologue_monthly_effect = yes
+				# 罢兵一段的年限：到 1285 年仍未定下方略（两汗长年交战，或围襄无功之后久未再议），按北方无意南下收场，不使故事久悬
+				if = {
+					limit = {
+						has_global_variable = oe_sy_active
+						oe_sy_stage_trigger = { STAGE = 1 }
+						current_date >= 1285.1.1
+						NOT = { has_global_variable = oe_sy_plan_months }
+						NOT = { oe_sy_at_war_trigger = yes }
+					}
+					oe_sy_save_rulers_effect = yes
+					oe_sy_finish_effect = { RESULT = north }
+					oe_sy_news_effect = { EVENT = oe_sy_end.0901 }
+					# 这种收场的 0901 不发给元主（平时由他自己裁决），此处另行知会
+					scope:oe_sy_yuan = {
+						send_interface_message = {
+							type = event_generic_neutral_text
+							title = oe_sy_expired_msg
+							desc = oe_sy_expired_msg_desc
+							left_icon = scope:oe_sy_song
+						}
+					}
+				}
+				else_if = {
+					limit = {
+						has_global_variable = oe_sy_active
+						oe_sy_stage_trigger = { STAGE = 1 }
+					}
+					oe_sy_plan_check_effect = yes
+				}
+			}
+			else_if = {
+				limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+				oe_sy_siege_monthly_effect = yes
+			}
+			else_if = {
+				limit = { oe_sy_stage_trigger = { STAGE = 3 } }
+				oe_sy_interval_monthly_effect = yes
+			}
+			else_if = {
+				limit = { oe_sy_stage_trigger = { STAGE = 4 } }
+				oe_sy_conquest_monthly_effect = yes
+			}
+		}
+
+		# 5 生卒任官；改元、建国号
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_rulers_trigger = yes
+			}
+			oe_sy_chronicle_monthly_effect = yes
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_rulers_trigger = yes
+			}
+			oe_sy_era_monthly_effect = yes
+		}
+
+		# 6 事件池
+		if = {
+			limit = {
+				has_global_variable = oe_sy_active
+				oe_sy_rulers_trigger = yes
+			}
+			oe_sy_pool_monthly_effect = yes
+		}
+
+		# 7 面板
+		if = {
+			limit = { has_global_variable = oe_sy_active }
+			oe_sy_refresh_panels_effect = yes
+		}
+	}
+}
+
+# 不看作用域。每年一次：故事仍在时兜底核对；南北并立期间看压制是否该撤，不该撤的照旧托底
+oe_sy_yearly_effect = {
+	if = {
+		limit = { has_global_variable = oe_sy_active }
+		if = {
+			limit = { oe_sy_broken_trigger = yes }
+			oe_sy_finish_effect = { RESULT = broken }
+		}
+		else = {
+			# 宋帝面板若意外遗失，由此补建
+			oe_sy_refresh_panels_effect = yes
+		}
+	}
+	else_if = {
+		limit = {
+			has_global_variable = oe_sy_coexist
+			oe_sy_coexist_over_trigger = yes
+		}
+		remove_global_variable = oe_sy_coexist
+		oe_sy_clear_global_effect = { NAME = oe_sy_coexist_peace }
+		debug_log = "OE song-yuan: coexistence over, mandate values restored"
+		debug_log_date = yes
+	}
+	else_if = {
+		limit = { has_global_variable = oe_sy_coexist }
+		# 南北并立：正统托底、乱世积分减回照旧
+		oe_sy_mandate_floor_effect = yes
+	}
+}
+
+##########
+# 人物与阶段
+##########
+
+# 不看作用域。存下 scope:oe_sy_song（天子）、scope:oe_sy_yuan（大蒙古国之主）；无人在位的不存
+oe_sy_save_rulers_effect = {
+	title:h_china.holder ?= { save_scope_as = oe_sy_song }
+	title:e_mongol_empire.holder ?= { save_scope_as = oe_sy_yuan }
+}
+
+# 不看作用域。存下 scope:oe_sy_minister（首相）、scope:oe_sy_commander（京湖帅）、scope:oe_sy_defender（襄阳守将）
+# 其位无人、或已不是宋臣的，对应作用域不存在，引用时用 ?= 或先查 exists
+oe_sy_save_roles_effect = {
+	# 同一串事件里先前存过的，先清去，免得卸任者仍被当作现任
+	if = {
+		limit = { exists = scope:oe_sy_minister }
+		clear_saved_scope = oe_sy_minister
+	}
+	if = {
+		limit = { exists = scope:oe_sy_commander }
+		clear_saved_scope = oe_sy_commander
+	}
+	if = {
+		limit = { exists = scope:oe_sy_defender }
+		clear_saved_scope = oe_sy_defender
+	}
+	title:e_minister_chancellor.holder ?= {
+		if = {
+			limit = { oe_sy_chief_minister_trigger = yes }
+			save_scope_as = oe_sy_minister
+		}
+	}
+	title:k_shannan.holder ?= {
+		if = {
+			limit = { oe_sy_jinghu_commander_trigger = yes }
+			save_scope_as = oe_sy_commander
+		}
+	}
+	title:c_xiangyang.holder ?= {
+		if = {
+			limit = { oe_sy_xiangyang_defender_trigger = yes }
+			save_scope_as = oe_sy_defender
+		}
+	}
+}
+
+# 不看作用域。宋廷决断的事：首相是玩家则由首相，否则由天子
+oe_sy_ask_court_effect = {
+	oe_sy_save_rulers_effect = yes
+	oe_sy_save_roles_effect = yes
+	if = {
+		limit = {
+			scope:oe_sy_minister ?= {
+				is_ai = no
+				is_imprisoned = no
+			}
+		}
+		scope:oe_sy_minister = { trigger_event = $EVENT$ }
+	}
+	else_if = {
+		limit = { exists = scope:oe_sy_song }
+		scope:oe_sy_song = { trigger_event = $EVENT$ }
+	}
+}
+
+# 不看作用域。京湖决断的事：京湖帅是玩家则由他，否则天子是玩家由天子，否则仍由京湖帅；无京湖帅则天子
+oe_sy_ask_front_effect = {
+	oe_sy_save_rulers_effect = yes
+	oe_sy_save_roles_effect = yes
+	if = {
+		limit = {
+			scope:oe_sy_commander ?= {
+				is_ai = no
+				is_imprisoned = no
+			}
+		}
+		scope:oe_sy_commander = { trigger_event = $EVENT$ }
+	}
+	else_if = {
+		limit = {
+			scope:oe_sy_song ?= { is_ai = no }
+		}
+		scope:oe_sy_song = { trigger_event = $EVENT$ }
+	}
+	else_if = {
+		limit = {
+			scope:oe_sy_commander ?= { is_imprisoned = no }
+		}
+		scope:oe_sy_commander = { trigger_event = $EVENT$ }
+	}
+	else_if = {
+		limit = { exists = scope:oe_sy_song }
+		scope:oe_sy_song = { trigger_event = $EVENT$ }
+	}
+}
+
+# 不看作用域。改阶段，月数归零
+oe_sy_set_stage_effect = {
+	set_global_variable = {
+		name = oe_sy_stage
+		value = $STAGE$
+	}
+	set_global_variable = {
+		name = oe_sy_stage_months
+		value = 0
+	}
+	# 开围之初大军未集，一年之内按已有北军在围计
+	if = {
+		limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+		set_global_variable = {
+			name = oe_sy_recently_invested
+			value = yes
+			days = 365
+		}
+	}
+	# 转入罢兵、整军两段：次日战争已了结，再补停战
+	if = {
+		limit = {
+			OR = {
+				oe_sy_stage_trigger = { STAGE = 1 }
+				oe_sy_stage_trigger = { STAGE = 3 }
+			}
+		}
+		title:h_china.holder ?= {
+			trigger_event = {
+				id = oe_sy_core.0002
+				days = 1
+			}
+		}
+	}
+	debug_log = "OE song-yuan: stage changed"
+	debug_log_date = yes
+}
+
+##########
+# 围困与专权
+##########
+
+# 不看作用域。增减襄樊围困，夹在 0 至 100，并按新值换襄阳城防
+# 开围之前先行增减的（如白河口一役），以起点为底
+oe_sy_change_encircle_effect = {
+	if = {
+		limit = { has_global_variable = oe_sy_active }
+		save_scope_value_as = {
+			name = oe_sy_encircle_change
+			value = $VALUE$
+		}
+		if = {
+			limit = { scope:oe_sy_encircle_change > 0 }
+			custom_tooltip = oe_sy_encircle_up_tt
+		}
+		else_if = {
+			limit = { scope:oe_sy_encircle_change < 0 }
+			save_scope_value_as = {
+				name = oe_sy_encircle_drop
+				value = {
+					value = scope:oe_sy_encircle_change
+					multiply = -1
+				}
+			}
+			custom_tooltip = oe_sy_encircle_down_tt
+		}
+		hidden_effect = {
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_sy_encircle }
+				}
+				set_global_variable = {
+					name = oe_sy_encircle
+					value = oe_sy_encircle_start_value
+				}
+			}
+			change_global_variable = {
+				name = oe_sy_encircle
+				add = scope:oe_sy_encircle_change
+			}
+			if = {
+				limit = { global_var:oe_sy_encircle > oe_sy_gauge_max_value }
+				set_global_variable = {
+					name = oe_sy_encircle
+					value = oe_sy_gauge_max_value
+				}
+			}
+			else_if = {
+				limit = { global_var:oe_sy_encircle < oe_sy_gauge_min_value }
+				set_global_variable = {
+					name = oe_sy_encircle
+					value = oe_sy_gauge_min_value
+				}
+			}
+			if = {
+				limit = { oe_sy_stage_trigger = { STAGE = 2 } }
+				oe_sy_update_xiangyang_fort_effect = yes
+			}
+		}
+	}
+}
+
+# 不看作用域。增减师臣专权，夹在 0 至 100
+oe_sy_change_dominance_effect = {
+	if = {
+		limit = { has_global_variable = oe_sy_active }
+		save_scope_value_as = {
+			name = oe_sy_dominance_change
+			value = $VALUE$
+		}
+		if = {
+			limit = { scope:oe_sy_dominance_change > 0 }
+			custom_tooltip = oe_sy_dominance_up_tt
+		}
+		else_if = {
+			limit = { scope:oe_sy_dominance_change < 0 }
+			save_scope_value_as = {
+				name = oe_sy_dominance_drop
+				value = {
+					value = scope:oe_sy_dominance_change
+					multiply = -1
+				}
+			}
+			custom_tooltip = oe_sy_dominance_down_tt
+		}
+		hidden_effect = {
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_sy_dominance }
+				}
+				set_global_variable = {
+					name = oe_sy_dominance
+					value = oe_sy_dominance_start_value
+				}
+			}
+			change_global_variable = {
+				name = oe_sy_dominance
+				add = scope:oe_sy_dominance_change
+			}
+			if = {
+				limit = { global_var:oe_sy_dominance > oe_sy_gauge_max_value }
+				set_global_variable = {
+					name = oe_sy_dominance
+					value = oe_sy_gauge_max_value
+				}
+			}
+			else_if = {
+				limit = { global_var:oe_sy_dominance < oe_sy_gauge_min_value }
+				set_global_variable = {
+					name = oe_sy_dominance
+					value = oe_sy_gauge_min_value
+				}
+			}
+		}
+	}
+}
+
+##########
+# 诸将离心
+##########
+
+# 人物作用域。与朝廷离心：日后有事，未必可恃。$REASON$ 只作标记，供查考缘由
+oe_sy_estrange_effect = {
+	if = {
+		limit = {
+			is_alive = yes
+			NOR = {
+				has_title = title:h_china
+				has_character_flag = oe_sy_estranged
+			}
+		}
+		save_scope_as = oe_sy_estranged_general
+		custom_tooltip = oe_sy_estrange_tt
+		hidden_effect = {
+			add_character_flag = oe_sy_estranged
+			set_variable = {
+				name = oe_sy_estrange_reason
+				value = flag:$REASON$
+			}
+		}
+	}
+}
+
+# 人物作用域。复与朝廷相安
+oe_sy_reconcile_effect = {
+	if = {
+		limit = { has_character_flag = oe_sy_estranged }
+		save_scope_as = oe_sy_reconciled_general
+		custom_tooltip = oe_sy_reconcile_tt
+		hidden_effect = {
+			remove_character_flag = oe_sy_estranged
+			if = {
+				limit = { has_variable = oe_sy_estrange_reason }
+				remove_variable = oe_sy_estrange_reason
+			}
+		}
+	}
+}
+
+# 不看作用域。吕氏一门及其旧部在宋方的（人物标记 oe_sy_jinghu_house）尽皆离心
+oe_sy_estrange_house_effect = {
+	custom_tooltip = oe_sy_estrange_house_tt
+	hidden_effect = {
+		title:h_china.holder ?= {
+			every_courtier = {
+				limit = { has_character_flag = oe_sy_jinghu_house }
+				oe_sy_estrange_effect = { REASON = house }
+			}
+			every_vassal_or_below = {
+				if = {
+					limit = { has_character_flag = oe_sy_jinghu_house }
+					oe_sy_estrange_effect = { REASON = house }
+				}
+				every_courtier = {
+					limit = { has_character_flag = oe_sy_jinghu_house }
+					oe_sy_estrange_effect = { REASON = house }
+				}
+			}
+		}
+	}
+}
+
+##########
+# 任官
+##########
+
+# 不看作用域。把 $TITLE$（一州，或一道、一路）授给 $PERSON$，隶于原任者的上级
+# 用法：oe_sy_appoint_effect = { TITLE = title:c_xiangyang PERSON = character:oe1260_lv_wenhuan }
+# 授道、路时，治所一州与治所相同的下级头衔随授，免得新任者有名无地，留不住封臣；其余属州仍归原任者
+# 原任者交出治所之后别无州郡的，名下的道、路头衔也一并移交，免得他以无地之身空领封臣
+# 以下情形跳过：头衔无主或不在宋方；人选不存在、已故、年幼、被囚或已不在宋方；原任者就是他本人；
+# 人选无地而治所不在原任者手中；原任者是玩家而此州是其仅有之地
+oe_sy_appoint_effect = {
+	if = {
+		limit = {
+			exists = $TITLE$.holder
+			$TITLE$.holder = { oe_sy_song_side_trigger = yes }
+			$PERSON$ ?= { oe_sy_appointable_trigger = yes }
+			NOT = { $TITLE$.holder = $PERSON$ }
+			OR = {
+				$TITLE$ = { tier = tier_county }
+				$PERSON$ = { is_landed = yes }
+				$TITLE$.title_capital_county.holder ?= $TITLE$.holder
+			}
+			$TITLE$.holder = {
+				OR = {
+					is_ai = yes
+					any_held_title = {
+						tier = tier_county
+						count >= 2
+					}
+				}
+			}
+		}
+		$TITLE$ = { save_scope_as = oe_sy_appoint_title }
+		$TITLE$.holder = { save_scope_as = oe_sy_appoint_former }
+		$PERSON$ = { save_scope_as = oe_sy_appointee }
+		custom_tooltip = oe_sy_appoint_tt
+
+		hidden_effect = {
+			# 上级：原任者的领主；原任者是天子，或其领主正是新任者的，归天子
+			if = {
+				limit = {
+					scope:oe_sy_appoint_former = {
+						NOT = { has_title = title:h_china }
+						exists = liege
+						NOT = { liege = scope:oe_sy_appointee }
+					}
+				}
+				scope:oe_sy_appoint_former.liege = { save_scope_as = oe_sy_appoint_liege }
+			}
+			else = {
+				title:h_china.holder = { save_scope_as = oe_sy_appoint_liege }
+			}
+			# 记下新任者原先有没有地：有地的仍从其旧主，只有新得地的才改隶
+			save_scope_value_as = {
+				name = oe_sy_appoint_unlanded
+				value = 0
+			}
+			if = {
+				limit = {
+					scope:oe_sy_appointee = { is_landed = no }
+				}
+				save_scope_value_as = {
+					name = oe_sy_appoint_unlanded
+					value = 1
+				}
+			}
+
+			# 治所：授州即此州，授道、路则为其首府
+			if = {
+				limit = {
+					scope:oe_sy_appoint_title = { tier = tier_county }
+				}
+				scope:oe_sy_appoint_title = { save_scope_as = oe_sy_appoint_seat }
+			}
+			else = {
+				scope:oe_sy_appoint_title.title_capital_county = { save_scope_as = oe_sy_appoint_seat }
+			}
+			save_scope_value_as = {
+				name = oe_sy_appoint_whole
+				value = 0
+			}
+			if = {
+				limit = {
+					scope:oe_sy_appoint_seat.holder ?= scope:oe_sy_appoint_former
+					scope:oe_sy_appoint_former = {
+						NOT = { has_title = title:h_china }
+						NOT = {
+							any_held_title = {
+								tier = tier_county
+								NOT = { this = scope:oe_sy_appoint_seat }
+							}
+						}
+					}
+				}
+				save_scope_value_as = {
+					name = oe_sy_appoint_whole
+					value = 1
+				}
+			}
+
+			# 授职。无地者须写明政体从谁：从原任者（写法同原版 pam_effects.txt 授教区一段）
+			create_title_and_vassal_change = {
+				type = granted
+				save_scope_as = oe_sy_appoint_change
+				add_claim_on_loss = no
+			}
+			scope:oe_sy_appoint_former = {
+				every_held_title = {
+					limit = {
+						is_landless_type_title = no
+						is_noble_family_title = no
+						tier >= tier_county
+						NOT = { this = scope:oe_sy_appoint_title }
+						OR = {
+							# 治所一州
+							this = scope:oe_sy_appoint_seat
+							# 治所相同的下级头衔
+							AND = {
+								tier > tier_county
+								tier < scope:oe_sy_appoint_title.tier
+								title_capital_county ?= scope:oe_sy_appoint_seat
+								target_is_de_jure_liege_or_above = scope:oe_sy_appoint_title
+							}
+							# 别无州郡的，道、路头衔尽数移交
+							AND = {
+								tier > tier_county
+								scope:oe_sy_appoint_whole = 1
+							}
+						}
+					}
+					change_title_holder_include_vassals = {
+						holder = scope:oe_sy_appointee
+						change = scope:oe_sy_appoint_change
+						government_base = scope:oe_sy_appoint_former
+					}
+				}
+			}
+			scope:oe_sy_appoint_title = {
+				change_title_holder_include_vassals = {
+					holder = scope:oe_sy_appointee
+					change = scope:oe_sy_appoint_change
+					government_base = scope:oe_sy_appoint_former
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_sy_appoint_change
+
+			# 州中男爵领若仍留在原任者手里，一并移交
+			if = {
+				limit = {
+					scope:oe_sy_appoint_former = {
+						any_held_title = {
+							tier = tier_barony
+							is_leased_out = no
+							de_jure_liege.holder ?= scope:oe_sy_appointee
+						}
+					}
+				}
+				create_title_and_vassal_change = {
+					type = granted
+					save_scope_as = oe_sy_appoint_barony_change
+					add_claim_on_loss = no
+				}
+				scope:oe_sy_appoint_former = {
+					every_held_title = {
+						limit = {
+							tier = tier_barony
+							is_leased_out = no
+							de_jure_liege.holder ?= scope:oe_sy_appointee
+						}
+						change_title_holder = {
+							holder = scope:oe_sy_appointee
+							change = scope:oe_sy_appoint_barony_change
+						}
+					}
+				}
+				resolve_title_and_vassal_change = scope:oe_sy_appoint_barony_change
+			}
+
+			# 新得地者改隶原上级；有地者升任之后脱了隶属、或领主爵位不高于他的，也在此理顺。原上级爵位不高于他时，直隶天子
+			if = {
+				limit = {
+					scope:oe_sy_appointee = { is_landed = yes }
+					OR = {
+						scope:oe_sy_appoint_unlanded = 1
+						scope:oe_sy_appointee = { is_independent_ruler = yes }
+						scope:oe_sy_appointee.liege = {
+							highest_held_title_tier <= scope:oe_sy_appointee.highest_held_title_tier
+						}
+					}
+				}
+				if = {
+					limit = {
+						scope:oe_sy_appoint_liege = {
+							highest_held_title_tier <= scope:oe_sy_appointee.highest_held_title_tier
+						}
+					}
+					title:h_china.holder = { save_scope_as = oe_sy_appoint_liege }
+				}
+				if = {
+					limit = {
+						NOT = { scope:oe_sy_appointee.liege ?= scope:oe_sy_appoint_liege }
+					}
+					create_title_and_vassal_change = {
+						type = swear_fealty
+						save_scope_as = oe_sy_appoint_liege_change
+						add_claim_on_loss = no
+					}
+					scope:oe_sy_appointee = {
+						change_liege = {
+							liege = scope:oe_sy_appoint_liege
+							change = scope:oe_sy_appoint_liege_change
+						}
+					}
+					resolve_title_and_vassal_change = scope:oe_sy_appoint_liege_change
+				}
+			}
+			# 停战记在人与人之间，新任者次日补上
+			title:h_china.holder = {
+				trigger_event = {
+					id = oe_sy_core.0002
+					days = 1
+				}
+			}
+			debug_log = "OE song-yuan: official appointed"
+			debug_log_date = yes
+		}
+	}
+}
+
+##########
+# 停战
+##########
+
+# 不看作用域。每月核对：满三月续一次，换上的边将由此补齐；两位君主之间没有停战的，随时补上
+oe_sy_truce_upkeep_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_truce_fresh }
+		}
+		oe_sy_truce_refresh_effect = yes
+	}
+	else_if = {
+		limit = {
+			oe_sy_rulers_trigger = yes
+			OR = {
+				title:h_china.holder = {
+					NOT = { has_truce = title:e_mongol_empire.holder }
+				}
+				title:e_mongol_empire.holder = {
+					NOT = { has_truce = title:h_china.holder }
+				}
+			}
+		}
+		oe_sy_truce_rulers_effect = yes
+	}
+}
+
+# 不看作用域。续停战：两位君主之间（只在罢兵、整军两段），以及 AI 一方的君主、将帅对敌方
+oe_sy_truce_refresh_effect = {
+	if = {
+		limit = { oe_sy_rulers_trigger = yes }
+		oe_sy_truce_rulers_effect = yes
+		oe_sy_truce_vassals_effect = yes
+		set_global_variable = {
+			name = oe_sy_truce_fresh
+			value = yes
+			days = oe_sy_truce_renew_days_value
+		}
+	}
+}
+
+# 不看作用域。两位君主互相停战。鄂州罢兵未满期的，由 1260 开局自己续约，这里不加
+oe_sy_truce_rulers_effect = {
+	if = {
+		limit = {
+			oe_sy_rulers_trigger = yes
+			OR = {
+				oe_sy_stage_trigger = { STAGE = 1 }
+				oe_sy_stage_trigger = { STAGE = 3 }
+			}
+			NOT = { has_global_variable = oe_ezhou_truce }
+			NOT = { oe_sy_at_war_trigger = yes }
+		}
+		title:h_china.holder = {
+			add_truce_both_ways = {
+				character = title:e_mongol_empire.holder
+				days = oe_sy_truce_days_value
+				name = OE_SY_TRUCE
+			}
+		}
+	}
+}
+
+# 不看作用域。官僚法之下，封臣可被单独宣战而君主不参战，故君主对敌方封臣、边将对边将也要停战，免得逐州蚕食。
+# 只约束 AI 一方，玩家可打边境小仗；伯级边将只对襄阳守将与京湖帅停战，别处的小仗仍留着
+oe_sy_truce_vassals_effect = {
+	if = {
+		limit = { oe_sy_rulers_trigger = yes }
+		title:h_china.holder = { save_temporary_scope_as = oe_sy_truce_song }
+		title:e_mongol_empire.holder = { save_temporary_scope_as = oe_sy_truce_yuan }
+		scope:oe_sy_truce_song = {
+			every_vassal_or_below = {
+				limit = {
+					oe_sy_frontier_ruler_trigger = { ENEMY = scope:oe_sy_truce_yuan }
+				}
+				add_to_temporary_list = oe_sy_truce_song_frontier
+			}
+		}
+		scope:oe_sy_truce_yuan = {
+			every_vassal_or_below = {
+				limit = {
+					oe_sy_frontier_ruler_trigger = { ENEMY = scope:oe_sy_truce_song }
+				}
+				add_to_temporary_list = oe_sy_truce_yuan_frontier
+			}
+		}
+
+		# 君主对敌方封臣：公国级以上，及与本国接壤的
+		oe_sy_truce_ruler_side_effect = { OWN = yuan ENEMY = song }
+		oe_sy_truce_ruler_side_effect = { OWN = song ENEMY = yuan }
+
+		# 边将对敌方君主与边将
+		oe_sy_truce_general_side_effect = { OWN = yuan ENEMY = song }
+		oe_sy_truce_general_side_effect = { OWN = song ENEMY = yuan }
+
+		# 元方伯级边将（如唐、邓两州）不得私取襄阳
+		every_in_list = {
+			list = oe_sy_truce_yuan_frontier
+			limit = {
+				is_ai = yes
+				highest_held_title_tier < tier_duchy
+			}
+			save_temporary_scope_as = oe_sy_truce_general
+			title:c_xiangyang.holder ?= {
+				if = {
+					limit = {
+						oe_sy_song_side_trigger = yes
+						NOT = { this = scope:oe_sy_truce_song }
+					}
+					save_temporary_scope_as = oe_sy_truce_target
+					scope:oe_sy_truce_general = { oe_sy_truce_one_way_effect = yes }
+				}
+			}
+			title:k_shannan.holder ?= {
+				if = {
+					limit = {
+						oe_sy_song_side_trigger = yes
+						NOT = { this = scope:oe_sy_truce_song }
+					}
+					save_temporary_scope_as = oe_sy_truce_target
+					scope:oe_sy_truce_general = { oe_sy_truce_one_way_effect = yes }
+				}
+			}
+		}
+	}
+}
+
+# 上一效果专用。$OWN$、$ENEMY$ 为 song 或 yuan。本方君主为 AI 时，对敌方封臣单向停战
+oe_sy_truce_ruler_side_effect = {
+	if = {
+		limit = {
+			scope:oe_sy_truce_$OWN$ = { is_ai = yes }
+		}
+		scope:oe_sy_truce_$OWN$ = { save_temporary_scope_as = oe_sy_truce_general }
+		scope:oe_sy_truce_$ENEMY$ = {
+			every_vassal_or_below = {
+				limit = {
+					is_landed = yes
+					OR = {
+						highest_held_title_tier >= tier_duchy
+						is_in_list = oe_sy_truce_$ENEMY$_frontier
+					}
+				}
+				save_temporary_scope_as = oe_sy_truce_target
+				scope:oe_sy_truce_general = { oe_sy_truce_one_way_effect = yes }
+			}
+		}
+	}
+}
+
+# 上一效果专用。本方公国级以上的 AI 边将，对敌方君主与敌方边将单向停战
+oe_sy_truce_general_side_effect = {
+	every_in_list = {
+		list = oe_sy_truce_$OWN$_frontier
+		limit = {
+			is_ai = yes
+			highest_held_title_tier >= tier_duchy
+		}
+		save_temporary_scope_as = oe_sy_truce_general
+		scope:oe_sy_truce_$ENEMY$ = { save_temporary_scope_as = oe_sy_truce_target }
+		oe_sy_truce_one_way_effect = yes
+		every_in_list = {
+			list = oe_sy_truce_$ENEMY$_frontier
+			save_temporary_scope_as = oe_sy_truce_target
+			scope:oe_sy_truce_general = { oe_sy_truce_one_way_effect = yes }
+		}
+	}
+}
+
+# 人物作用域。对 scope:oe_sy_truce_target 单向停战；已在交战的不加
+oe_sy_truce_one_way_effect = {
+	if = {
+		limit = {
+			NOT = { this = scope:oe_sy_truce_target }
+			NOT = { is_at_war_with = scope:oe_sy_truce_target }
+		}
+		add_truce_one_way = {
+			character = scope:oe_sy_truce_target
+			days = oe_sy_truce_days_value
+			name = OE_SY_TRUCE
+		}
+	}
+}
+
+# 不看作用域。撤去两位君主之间的停战。脚本开战之前先调，否则按背约论处
+oe_sy_truce_clear_effect = {
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			exists = title:e_mongol_empire.holder
+			NOT = { title:h_china.holder = title:e_mongol_empire.holder }
+		}
+		title:h_china.holder = { cancel_truce_both_ways = title:e_mongol_empire.holder }
+	}
+}
+
+##########
+# 天命托底
+##########
+
+# 不看作用域。故事期间与南北并立期间，不让天命局势抢先把宋碎掉：
+# 天子正统过低则补足（写法同原版 game_start.txt 给自建天子补正统一段）；向乱世的积分过高则减回（写法同原版 pam_investiture_block_crisis_progress_effect）
+oe_sy_mandate_floor_effect = {
+	title:h_china.holder ?= {
+		if = {
+			limit = { legitimacy < legitimacy_level_3 }
+			add_legitimacy = {
+				value = legitimacy_level_3
+				add = oe_sy_legitimacy_margin_value
+				subtract = legitimacy
+			}
+		}
+	}
+	situation:dynastic_cycle ?= {
+		if = {
+			limit = {
+				situation_current_phase = situation_dynastic_cycle_phase_instability
+				situation_top_sub_region = {
+					phase_takeover_points:situation_dynastic_cycle_phase_chaos > oe_sy_chaos_points_max_value
+				}
+			}
+			situation_top_sub_region = {
+				while = {
+					limit = {
+						phase_takeover_points:situation_dynastic_cycle_phase_chaos > oe_sy_chaos_points_target_value
+					}
+					add_takeover_phase_points = {
+						phase = situation_dynastic_cycle_phase_chaos
+						points = -100
+					}
+				}
+			}
+			debug_log = "OE song-yuan: chaos points cut back"
+			debug_log_date = yes
+		}
+	}
+}
+
+##########
+# 京湖大会战
+##########
+
+# 作用域：得胜一方（on_combat_end_winner）。条件见 oe_sy_battle_in_jinghu_trigger
+oe_sy_battle_effect = {
+	oe_sy_save_rulers_effect = yes
+	combat.location.county = { save_scope_as = oe_sy_battle_county }
+	set_global_variable = {
+		name = oe_sy_battle_cooldown
+		value = yes
+		days = oe_sy_battle_cooldown_days_value
+	}
+	if = {
+		limit = {
+			side_primary_participant = { oe_sy_song_side_trigger = yes }
+		}
+		oe_sy_change_encircle_effect = { VALUE = oe_sy_battle_song_won_value }
+		oe_sy_battle_message_effect = { DESC = oe_sy_battle_song_won_msg_desc ICON = scope:oe_sy_song }
+	}
+	else = {
+		oe_sy_change_encircle_effect = { VALUE = oe_sy_battle_yuan_won_value }
+		oe_sy_battle_message_effect = { DESC = oe_sy_battle_yuan_won_msg_desc ICON = scope:oe_sy_yuan }
+	}
+	oe_sy_refresh_panels_effect = yes
+}
+
+# 不看作用域。知会宋、元两方的玩家
+oe_sy_battle_message_effect = {
+	every_player = {
+		limit = {
+			OR = {
+				oe_sy_song_side_trigger = yes
+				oe_sy_yuan_side_trigger = yes
+			}
+		}
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_sy_battle_msg
+			desc = $DESC$
+			left_icon = $ICON$
+		}
+	}
+}
+
+##########
+# 收场
+##########
+
+# 不看作用域。唯一的收场处。$RESULT$：relief 解围罢兵、payment 纳币罢兵、restored 江防复振、north 北方无意南下、fallen 天下归元、broken 故事中断
+# 前四种南北并立，天命压制照旧，由 oe_sy_yearly_effect 到时撤去。整段不出提示，选项里须由调用处另写 custom_tooltip
+oe_sy_finish_effect = {
+	hidden_effect = {
+		if = {
+			limit = { has_global_variable = oe_sy_active }
+			# 先撤此变量：专用战争随即作废，各组的每月结算与事件不再继续，也不会重入本效果
+			remove_global_variable = oe_sy_active
+			set_global_variable = {
+				name = oe_sy_ended
+				value = yes
+			}
+			set_global_variable = {
+				name = oe_sy_result
+				value = flag:$RESULT$
+			}
+
+			# 专用战争：两位君主各在一边，从一方了结即可；大蒙古国无主的，从天子一方
+			if = {
+				limit = { exists = title:e_mongol_empire.holder }
+				title:e_mongol_empire.holder = { oe_sy_end_story_wars_effect = yes }
+			}
+			else = {
+				title:h_china.holder ?= { oe_sy_end_story_wars_effect = yes }
+			}
+
+			if = {
+				limit = {
+					oe_sy_rulers_trigger = yes
+					OR = {
+						global_var:oe_sy_result = flag:relief
+						global_var:oe_sy_result = flag:payment
+						global_var:oe_sy_result = flag:restored
+						global_var:oe_sy_result = flag:north
+					}
+				}
+				set_global_variable = {
+					name = oe_sy_coexist
+					value = yes
+				}
+				# 二十年内灭国的宣战理由仍封禁，免得停战一满便以一战推翻收场，见 oe_sy_blocked_war_trigger
+				set_global_variable = {
+					name = oe_sy_coexist_peace
+					value = yes
+					years = 20
+				}
+				# 两位君主有囚在对方手里的，随罢兵放还
+				title:h_china.holder = { oe_sy_release_ruler_effect = { SIDE = yuan } }
+				title:e_mongol_empire.holder = { oe_sy_release_ruler_effect = { SIDE = song } }
+				# 罢兵五年，不致次日又以寻常理由开战
+				title:h_china.holder = {
+					add_truce_both_ways = {
+						character = title:e_mongol_empire.holder
+						days = oe_sy_coexist_truce_days_value
+						name = OE_SY_TRUCE_ENDED
+					}
+				}
+			}
+			else = {
+				oe_sy_truce_clear_effect = yes
+			}
+
+			oe_sy_clear_story_modifiers_effect = yes
+			oe_sy_clear_story_variables_effect = yes
+
+			# 中断的收场没有通知事件，知会一声；其余各种由调用处另发 oe_sy_end 的通知
+			if = {
+				limit = { global_var:oe_sy_result = flag:broken }
+				every_player = {
+					limit = {
+						any_owned_story = {
+							OR = {
+								story_type = oe_story_song_yuan_song
+								story_type = oe_story_song_yuan_yuan
+								story_type = oe_story_song_yuan_official
+							}
+						}
+					}
+					send_interface_message = {
+						type = event_generic_neutral_text
+						title = oe_sy_broken_msg
+						desc = oe_sy_broken_msg_desc
+					}
+				}
+			}
+			debug_log = "OE song-yuan: story finished"
+			debug_log_date = yes
+
+			# 放在最后：收场多半由宋帝面板的每月结算引出
+			oe_sy_end_stories_effect = yes
+		}
+	}
+}
+
+# 人物作用域（君主）。被 $SIDE$（song 或 yuan）一方囚禁的，放还，并使被俘时排定的退位不再生效
+# 原版只在议和互动里释囚（release_prisoners_of_war_effect），脚本 end_war 不带
+oe_sy_release_ruler_effect = {
+	if = {
+		limit = { oe_sy_captive_trigger = { SIDE = $SIDE$ } }
+		release_from_prison = yes
+		add_character_flag = {
+			flag = oe_sy_fallen_emperor_flag
+			days = 1100
+		}
+	}
+}
+
+# 不看作用域。撤去襄阳城防，与两位君主身上只为围城、伐宋而设的修正；其余各项都有期限，任其到期
+oe_sy_clear_story_modifiers_effect = {
+	# oe_sy_active 已撤，此效果只撤不加
+	oe_sy_update_xiangyang_fort_effect = yes
+	title:h_china.holder ?= { oe_sy_clear_ruler_modifiers_effect = yes }
+	title:e_mongol_empire.holder ?= { oe_sy_clear_ruler_modifiers_effect = yes }
+	# 天下已易主的，旧帝不再持有头衔，由调用处存下的作用域认出
+	scope:oe_sy_song ?= {
+		if = {
+			limit = { is_alive = yes }
+			oe_sy_clear_ruler_modifiers_effect = yes
+		}
+	}
+}
+
+# 人物作用域
+oe_sy_clear_ruler_modifiers_effect = {
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_conquest_campaign_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_yuan_navy_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_yuan_trebuchet_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_conscription_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_han_troops_short_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_river_vacant_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_river_guard_modifier }
+	oe_sy_clear_modifier_effect = { MODIFIER = oe_sy_court_in_flight_modifier }
+}
+
+oe_sy_clear_modifier_effect = {
+	if = {
+		limit = { has_character_modifier = $MODIFIER$ }
+		remove_character_modifier = $MODIFIER$
+	}
+}
+
+# 不看作用域。清去只在故事期间有用的共用变量；史事已否发生的（如刘整已降、郝经被拘、已建国号）留着
+oe_sy_clear_story_variables_effect = {
+	# 襄樊一段自用的变量由 oe_song_yuan_siege_effects.txt 自清；它会把几项共用变量置回初值，故须先调
+	oe_sy_siege_cleanup_effect = yes
+	oe_sy_clear_global_effect = { NAME = oe_sy_stage }
+	oe_sy_clear_global_effect = { NAME = oe_sy_stage_months }
+	oe_sy_clear_global_effect = { NAME = oe_sy_encircle }
+	oe_sy_clear_global_effect = { NAME = oe_sy_dominance }
+	oe_sy_clear_global_effect = { NAME = oe_sy_idle_months }
+	oe_sy_clear_global_effect = { NAME = oe_sy_work_lumen }
+	oe_sy_clear_global_effect = { NAME = oe_sy_work_wanshan }
+	oe_sy_clear_global_effect = { NAME = oe_sy_work_navy }
+	oe_sy_clear_global_effect = { NAME = oe_sy_work_trebuchet }
+	oe_sy_clear_global_effect = { NAME = oe_sy_work_current }
+	oe_sy_clear_global_effect = { NAME = oe_sy_relief_command }
+	oe_sy_clear_global_effect = { NAME = oe_sy_relief_cooldown }
+	oe_sy_clear_global_effect = { NAME = oe_sy_defer_count }
+	oe_sy_clear_global_effect = { NAME = oe_sy_plan_asked }
+	oe_sy_clear_global_effect = { NAME = oe_sy_payment_truce }
+	oe_sy_clear_global_effect = { NAME = oe_sy_recently_invested }
+	oe_sy_clear_global_effect = { NAME = oe_sy_truce_fresh }
+	oe_sy_clear_global_effect = { NAME = oe_sy_battle_cooldown }
+	oe_sy_clear_global_effect = { NAME = oe_sy_month_settled }
+	oe_sy_clear_global_effect = { NAME = oe_sy_fancheng_pending }
+	oe_sy_clear_global_effect = { NAME = oe_sy_command_before_death }
+	# 伐宋一段
+	oe_sy_clear_global_effect = { NAME = oe_sy_song_lost_war }
+	oe_sy_clear_global_effect = { NAME = oe_sy_gaoting_open }
+	oe_sy_clear_global_effect = { NAME = oe_sy_holds_open }
+	oe_sy_clear_global_effect = { NAME = oe_sy_xiangyang_retaken }
+}
+
+# 不看作用域。撤去一个全局变量，没有则不动
+oe_sy_clear_global_effect = {
+	if = {
+		limit = { has_global_variable = $NAME$ }
+		remove_global_variable = $NAME$
+	}
+}
+
+# 人物作用域。了结本人所在的两种专用战争
+oe_sy_end_story_wars_effect = {
+	every_character_war = {
+		limit = {
+			OR = {
+				using_cb = oe_sy_xiangyang_cb
+				using_cb = oe_sy_conquest_cb
+			}
+		}
+		end_war = invalidated
+	}
+}
