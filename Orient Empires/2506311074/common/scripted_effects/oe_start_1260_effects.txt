@@ -389,6 +389,121 @@ oe_start_1260_sizhou_heir_effect = {
 	}
 }
 
+# 圣殿、医院两骑士团：以 1260 年在任的大团长建团，各据一处。原版那段只会用 1178 年的人物，已在 oe_override_00_religion_effects.txt 跳过
+# 头衔有人持有时引擎不建团，故头衔历史（zz_oe_1260_W2.txt）先把两团头衔空出，写法同原版圣殿头衔 1178.9.30 一条
+# 圣殿：托马·贝拉尔，1256 至 1273 年在任。托尔托萨 1152 年起归圣殿，1291 年才弃守（原版 1178 年拿它代替骑士堡给了医院骑士团，这里按史实归圣殿）
+# 医院：于格·德·雷韦尔，1258 至 1277 年在任。主堡是骑士堡与马尔加特，地图上都用不了，改据拉塔基亚：
+#   骑士堡在地图上并入霍姆斯伯爵领的赖费尼耶堡（b_rafaniya-krak），1260 年霍姆斯归阿什拉夫·穆萨，从他手里租，头衔一易主原版就按信仰不同收回；
+#   马尔加特（巴尼亚斯以南六公里）没有男爵领。最近的杰卜莱（b_jabala），1231 年博希蒙德四世确认归医院骑士团，但原版 1178 年起没有地产，不能出租；
+#   再往北就是拉塔基亚，骑士团在城中早有房产，1260 年蒙古人把它与杰卜莱一并交还博希蒙德六世
+oe_start_1260_military_orders_effect = {
+	oe_start_1260_military_order_effect = {
+		TYPE = ho_christian_knights_templar
+		TITLE = title:d_knights_templar
+		LEADER = character:144621
+		BARONY = title:b_antartus
+		COUNTY = title:c_tripoli
+	}
+	oe_start_1260_military_order_effect = {
+		TYPE = ho_christian_knights_hospitaller
+		TITLE = title:d_knights_hospitaller
+		LEADER = character:147019
+		BARONY = title:b_latakia
+		COUNTY = title:c_antiocheia
+	}
+	# 已在团中的后任大团长，写法同原版 1178 年一段
+	oe_start_1260_order_member_effect = { MEMBER = character:144622 LEADER = character:144621 } # 纪尧姆·德·博热，1253 年入圣殿，1273 年继任
+	oe_start_1260_order_member_effect = { MEMBER = character:144623 LEADER = character:144621 } # 蒂博·戈丹，1260 年以前已入圣殿，1291 年继任
+	oe_start_1260_order_member_effect = { MEMBER = character:147020 LEADER = character:147019 } # 尼古拉·洛尔涅，1254 年前后起任骑士堡城守，1277 年继任
+}
+
+# 建一团（不看作用域）。TYPE 骑士团类型，TITLE 骑士团头衔，LEADER 大团长，BARONY 所据男爵领，COUNTY 其伯爵领
+# 男爵领先收归伯爵再出租，写法同原版 1178 年圣地亚哥骑士团一段；政体、继承法、纹章由骑士团类型给定
+# 创建者用亚柯代官杰弗里·德·塞尔吉讷：原版 1178 年用耶路撒冷国王，1260 年国王康拉丁远在德意志，国中由代官主政
+oe_start_1260_military_order_effect = {
+	if = {
+		limit = {
+			NOT = { exists = $TITLE$.holder }
+			$LEADER$ ?= { is_alive = yes }
+			exists = $COUNTY$.holder
+			exists = title:c_acre.holder
+		}
+		if = {
+			limit = {
+				NOT = { $BARONY$.holder ?= $COUNTY$.holder }
+			}
+			$BARONY$ = {
+				create_title_and_vassal_change = {
+					type = revoked
+					save_scope_as = oe_1260_order_change
+					add_claim_on_loss = no
+				}
+				change_title_holder = {
+					holder = $COUNTY$.holder
+					change = scope:oe_1260_order_change
+				}
+				resolve_title_and_vassal_change = scope:oe_1260_order_change
+			}
+		}
+		create_holy_order = {
+			leader = $LEADER$
+			founder = title:c_acre.holder
+			holy_order_type = $TYPE$
+			capital = $BARONY$
+		}
+		# 兜底：holy_order_type 只见于引擎自带说明，原版脚本没有用例。万一没有建成团，头衔仍归在任大团长，不致成为无职之人
+		if = {
+			limit = {
+				NOT = { exists = $TITLE$.holder }
+			}
+			create_title_and_vassal_change = {
+				type = granted
+				save_scope_as = oe_1260_order_title_change
+				add_claim_on_loss = no
+			}
+			$TITLE$ = {
+				change_title_holder = {
+					holder = $LEADER$
+					change = scope:oe_1260_order_title_change
+				}
+			}
+			resolve_title_and_vassal_change = scope:oe_1260_order_title_change
+			$LEADER$ = { change_government = holy_order_government }
+		}
+		$LEADER$ = {
+			if = {
+				limit = { NOT = { has_trait = order_member } }
+				add_trait = order_member
+			}
+			every_courtier = {
+				limit = { NOT = { has_trait = order_member } }
+				add_trait = order_member
+			}
+		}
+	}
+}
+
+# 团中骑士入大团长之廷（不看作用域）。没有建成团时跳过
+oe_start_1260_order_member_effect = {
+	$MEMBER$ ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				is_ruler = no
+				$LEADER$ ?= {
+					is_alive = yes
+					is_ruler = yes
+				}
+			}
+			set_employer = $LEADER$
+			if = {
+				limit = { NOT = { has_trait = order_member } }
+				add_trait = order_member
+			}
+		}
+	}
+}
+
 # 漠北、金帐、察合台三汗：游牧权威四级，畜群与帐幕照原版分封诸汗国的数目给
 oe_start_1260_nomad_khans_effect = {
 	title:e_mongolia.holder ?= { grant_mongol_successor_nomadic_bonuses_effect = yes }
