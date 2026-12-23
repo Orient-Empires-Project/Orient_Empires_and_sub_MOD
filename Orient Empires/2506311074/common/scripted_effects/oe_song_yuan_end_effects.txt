@@ -1,4 +1,4 @@
-﻿# [OE] 南宋线收尾：整军期与伐宋期的月结、归使纳币、沿江诸将去就、改元至元、建国号大元、大事通知
+﻿# [OE] 南宋线收尾：整军期与伐宋期的月结、归使纳币、沿江诸将去就、改元至元、建国号大元、上都中都大都改名、大事通知
 # 对外接口：oe_sy_interval_monthly_effect、oe_sy_conquest_monthly_effect、oe_sy_era_monthly_effect、oe_sy_news_effect
 # 本文件自用的全局变量（全部只在 oe_sy_active 期间读写）：
 #   oe_sy_ev_blame、oe_sy_ev_envoy、oe_sy_ev_zhiyuan   谁任其咎、归使纳币、改元至元已议过
@@ -12,6 +12,7 @@
 #   oe_sy_court_fled        宋廷已播迁一次
 # 收场时由 oe_sy_end_clear_variables_effect 清去；皋亭山、江防复振两项由 oe_sy_clear_story_variables_effect 清
 # 另读 oe_sy_song_lost_war：伐宋之战宋已战败，由 oe_sy_war.0002 写入
+# 另写 oe_sy_ev_dadu：幽州已改称大都。故事收场后建号、宋亡时也会读写，不清去
 # 人物标记：oe_sy_li_dismissed（李庭芝罢京湖，待起复）、oe_sy_house_released（已准解边任，不因招谕而降）、oe_sy_sworn（誓守，不再受招谕）、
 #   oe_sy_gaoting_asked、oe_sy_holds_asked（这位宋帝已被问过皋亭山、江防复振；逾期不答的，月结代为了结。都城收复或出奔之后，前一项撤去）
 
@@ -778,7 +779,7 @@ oe_sy_end_clear_variables_effect = {
 }
 
 ##################################################
-# 改元至元、建国号大元
+# 改元至元、建国号大元；开平、燕京改称上都、中都、大都
 ##################################################
 
 # 每月一次（不看作用域）
@@ -804,6 +805,7 @@ oe_sy_era_monthly_effect = {
 				value = yes
 			}
 			title:e_mongol_empire.holder = {
+				oe_sy_zhongdu_effect = yes
 				if = {
 					limit = { is_ai = yes }
 					oe_sy_era_zhiyuan_effect = yes
@@ -869,6 +871,11 @@ oe_sy_found_yuan_effect = {
 			name = oe_sy_yuan_named
 			value = yes
 		}
+		# 至元九年二月改中都为大都（元史卷7）：1271.12.18 至 1272.3.4 为 76 天
+		trigger_event = {
+			id = oe_sy_end.0073
+			days = 76
+		}
 	}
 	add_prestige = major_prestige_gain
 	add_legitimacy = medium_legitimacy_gain
@@ -888,6 +895,88 @@ oe_sy_found_yuan_effect = {
 		oe_sy_news_effect = { EVENT = oe_sy_end.0902 }
 		debug_log = "OE song-yuan: the dynastic name Great Yuan was proclaimed"
 		debug_log_date = yes
+	}
+}
+
+# 元主治下（自领或在其封臣之下）的州郡改名（人物作用域为元主）。$COUNTY$ 为 title:c_…，$NAME$ 为本地化键
+oe_sy_rename_city_effect = {
+	if = {
+		limit = {
+			OR = {
+				has_title = $COUNTY$
+				any_vassal_or_below = { has_title = $COUNTY$ }
+			}
+		}
+		$COUNTY$ = { set_title_name = $NAME$ }
+	}
+}
+
+# 开平升为上都（不看作用域）。元史卷5：中统四年五月戊子（1263.6.16）“升开平府为上都”。由 oe_sy_end.0072 按日办理
+# 大蒙古国之主不是游牧政体、开平在其治下才改；漠北游牧大汗得国则不改
+oe_sy_shangdu_effect = {
+	title:e_mongol_empire.holder ?= {
+		if = {
+			limit = {
+				NOT = { government_has_flag = government_is_nomadic }
+			}
+			oe_sy_rename_city_effect = {
+				COUNTY = title:c_lxj_huanzhou
+				NAME = oe_sy_n_shangdu
+			}
+		}
+	}
+}
+
+# 燕京改称中都（人物作用域为大蒙古国之主），在改元至元的那次月结里同办。
+# 元史卷5：至元元年八月乙卯（1264.9.5）“诏改燕京为中都”，在改元前二日；卷58 地理志：中书省臣以开平已加号上都，请为燕京正名，遂改中都。
+# 此事随上都而来，不系于年号，玩家仍用旧号的也改。已改称大都的不再改回
+oe_sy_zhongdu_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_dadu }
+		}
+		oe_sy_rename_city_effect = {
+			COUNTY = title:c_youzhou
+			NAME = oe_sy_n_zhongdu
+		}
+	}
+}
+
+# 改中都为大都（人物作用域为元主），只办一次。元史卷7：至元九年二月壬辰（1272.3.4）“改中都为大都”，庚子“建中书省署于大都”；
+# 卷157 刘秉忠传：“八年，奏建国号曰大元，而以中都为大都”。建号后由 oe_sy_end.0073 隔 76 天办理；宋亡时天下称大元而尚未改的，当即改
+oe_sy_dadu_name_effect = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_sy_ev_dadu }
+			OR = {
+				has_title = title:c_youzhou
+				any_vassal_or_below = { has_title = title:c_youzhou }
+			}
+		}
+		set_global_variable = {
+			name = oe_sy_ev_dadu
+			value = yes
+		}
+		title:c_youzhou = { set_title_name = oe_sy_n_dadu }
+	}
+}
+
+# 改大都，AI 并迁都于此（人物作用域为元主）。史实至元四年始于中都东北筑新城（卷58），十一年正月宫阙成，始御正殿受朝（卷8）。
+# 迁都写法同宋亡时的 oe_sy_fall_transfer_effect；玩家的都城不动
+oe_sy_dadu_effect = {
+	oe_sy_dadu_name_effect = yes
+	if = {
+		limit = {
+			is_ai = yes
+			has_title = title:c_youzhou
+		}
+		if = {
+			limit = {
+				NOT = { capital_county ?= title:c_youzhou }
+			}
+			set_realm_capital = title:c_youzhou
+		}
+		domicile ?= { move_domicile = title:c_youzhou.title_province }
 	}
 }
 
