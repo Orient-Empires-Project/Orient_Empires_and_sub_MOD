@@ -1,0 +1,59 @@
+﻿# OE：都护府撤销（都护府的设立见 common/scripted_effects/oe_protectorate_effects.txt）
+# 持有人离开天子版图、头衔无人持有或天下无主时，帝国恢复原名并清掉都护府标记。
+# 文件名有意排在 oe_guohao_on_actions.txt 之前：同一 on_action 下本文件的条目先执行。
+#   持有人独立时先在这里恢复原名，随后的选国号流程再改名，选定的国号不会被这里冲掉。
+
+on_vassal_change = {
+	on_actions = {
+		oe_protectorate_on_vassal_change
+	}
+}
+
+yearly_global_pulse = {
+	on_actions = {
+		oe_protectorate_yearly_pulse
+	}
+}
+
+# root = 改换领主的一方（独立时也会触发；旧领主一侧也会触发，此时仍在天子版图内，不受影响）
+oe_protectorate_on_vassal_change = {
+	trigger = {
+		any_held_title = { has_variable = oe_protectorate }
+		NOT = {
+			AND = {
+				exists = title:h_china.holder
+				top_liege = title:h_china.holder
+			}
+		}
+	}
+	effect = {
+		every_held_title = {
+			limit = { has_variable = oe_protectorate }
+			oe_protectorate_lapse_effect = yes
+		}
+	}
+}
+
+# 每年兜底：头衔无人持有、天下无主、被天子版图外的人继承等
+oe_protectorate_yearly_pulse = {
+	effect = {
+		title:e_mongolia = { add_to_temporary_list = oe_protectorate_titles }
+		title:e_andong = { add_to_temporary_list = oe_protectorate_titles }
+		title:e_kambuja = { add_to_temporary_list = oe_protectorate_titles }
+		title:e_persia = { add_to_temporary_list = oe_protectorate_titles }
+		title:e_byzantium = { add_to_temporary_list = oe_protectorate_titles }
+		every_in_list = {
+			list = oe_protectorate_titles
+			limit = {
+				has_variable = oe_protectorate
+				NOT = {
+					holder ?= {
+						exists = title:h_china.holder
+						top_liege = title:h_china.holder
+					}
+				}
+			}
+			oe_protectorate_lapse_effect = yes
+		}
+	}
+}
