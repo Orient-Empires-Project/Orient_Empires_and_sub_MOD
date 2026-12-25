@@ -1,7 +1,8 @@
 ﻿# [OE] 南北对峙（天命局势新阶段）判定
 #   对峙态势 = 天子与一位接壤的独立帝国级君主各占华夏地区 ≥20%、合计 ≥60%
 #   进入南北对峙 = 危世、新朝征服时议和成立（南北议和、塞上局势“划界而治”），直接切换阶段，不走积分（仿原版的新朝征服）
-#   对峙维持 = 双方各占 ≥12%、合计 ≥60%
+#   对峙维持 = 双方各占 ≥12%、合计 ≥60%，且势均力敌；天子占优（达到对手两倍）而对手仍占 ≥20% 时也算维持
+#   国势中兴 = 天子持有天下法理郡 ≥50%，对手占 <20%（尚未重归一统）
 #   重归一统 = 天子持有天下法理郡 ≥50%，且没有接壤的统治者占华夏地区 ≥12%
 # 对手存于 situation:dynastic_cycle 的 var:oe_standoff_rival，每年由 oe_standoff_update_rival_effect 更新
 
@@ -35,7 +36,8 @@ oe_standoff_balanced_trigger = {
 	oe_standoff_hegemon_share_value < oe_standoff_rival_share_scaled_value
 }
 
-# 作用域：对手。对峙维持（不满足且未重归一统时，南北对峙每年向危世推进）
+# 作用域：对手。对峙维持（不满足、未重归一统、也不算国势中兴时，南北对峙每年向危世推进）
+# 天子占优而对手仍占两成以上，仍是南北对峙：不推向治世，也不算均势破裂
 oe_standoff_sustained_trigger = {
 	oe_standoff_rival_trigger = yes
 	oe_standoff_region_share_value >= oe_standoff_hold_share_value
@@ -43,7 +45,13 @@ oe_standoff_sustained_trigger = {
 		oe_standoff_region_share_value >= oe_standoff_hold_share_value
 	}
 	oe_standoff_combined_share_value >= oe_standoff_combined_share_min_value
-	oe_standoff_balanced_trigger = yes
+	OR = {
+		oe_standoff_balanced_trigger = yes
+		AND = {
+			oe_standoff_hegemon_share_value >= oe_standoff_rival_share_scaled_value
+			oe_standoff_region_share_value >= oe_standoff_side_share_value
+		}
+	}
 }
 
 # 任意作用域。天子持有的天下法理郡不足原版门槛（与原版 catalyst_hegemony_too_few_lands 同一判定；南宋线期间那个数值归零，这里随之不成立）。
@@ -69,12 +77,13 @@ oe_standoff_hegemon_below_half_trigger = {
 	}
 }
 
-# 作用域：局势 dynastic_cycle。均势破裂而优势在天子一方：天子法理过半，且在华夏地区的占比达到对手的 oe_standoff_imbalance_ratio_value 倍。
-# 用户 2026-12-12：宋大胜收回失地后不该反被推向危世，改为推向治世
+# 作用域：局势 dynastic_cycle。国势中兴：天子法理过半，而对手在华夏地区的占比已不足 oe_standoff_side_share_value（两成）。
+# 宋大胜收回失地后不该反被推向危世，所以推向治世；但只看两倍之差太容易：1161 年开局宋已占金的一倍半以上，收回十几州就够，
+# 而金仍据河北、燕京，还是南北对峙。改为对手退到两成以下（约收回京西、关中之后）才算
 oe_standoff_ascendant_trigger = {
 	oe_standoff_hegemon_below_half_trigger = no
 	exists = var:oe_standoff_rival
-	var:oe_standoff_rival = { oe_standoff_hegemon_share_value >= oe_standoff_rival_share_scaled_value }
+	var:oe_standoff_rival = { oe_standoff_region_share_value < oe_standoff_side_share_value }
 }
 
 # 任意作用域。重归一统
