@@ -5,6 +5,7 @@
 # 0010 忽必烈收到阿里不哥称汗的消息；0020 阿里不哥收到开平来诏；0030 宗王表态；0040 败者归降
 # 0050 断漠北粮道；0051 和林大饥；0052 阿鲁忽来主察合台；0054 阿鲁忽倒戈
 # 0060、0061 汗位既定后的调度；0070 诸王重新表态；0080 鄂州罢兵期满
+# 0090 北条时赖去世；0091 得宗即位次日的核对；0092 时赖为玩家时病重；0093 时宗为玩家时继立
 
 ##################################################
 # 调度
@@ -1182,6 +1183,225 @@ oe_start_1260.0070 = {
 				has_title = title:e_golden_horde
 				NOT = { has_global_variable = oe_toluid_north_won }
 			}
+		}
+	}
+}
+
+##################################################
+# 日本：北条时赖之死，时宗继立
+##################################################
+
+# 时赖去世，1263.12.24。“戌の刻……最明寺北亭に於いて卒去す”，年三十七（吾妻镜弘长三年十一月廿二日条）
+# 吾妻镜八日始记祈祷，十三日已“危急”，十九日移居北第，二十二日卒，是病故；默认死因的文字是“在睡梦中去世”，与史不合，故不用
+# 为玩家时不强制，改发病重一事
+oe_start_1260.0090 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		this = character:oe1260_jp_tokiyori
+	}
+
+	immediate = {
+		if = {
+			limit = { is_ai = yes }
+			death = { death_reason = death_ill }
+		}
+		else = {
+			trigger_event = oe_start_1260.0092
+		}
+	}
+}
+
+# 得宗即位次日：定都
+oe_start_1260.0091 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		has_global_variable = oe_shikken_established
+		has_title = title:e_japan
+		has_character_flag = oe_tokuso_flag
+	}
+
+	immediate = {
+		oe_start_1260_tokuso_capital_effect = yes
+	}
+}
+
+# 时赖病重（玩家）
+oe_start_1260.0092 = {
+	type = character_event
+	title = oe_start_1260.0092.t
+	desc = oe_start_1260.0092.desc
+	theme = physical_health
+	override_background = { reference = tgp_temple_asia }
+
+	left_portrait = {
+		character = root
+		animation = sick
+	}
+	right_portrait = {
+		character = scope:oe_jp_tokimune
+		trigger = { exists = scope:oe_jp_tokimune }
+		animation = worry
+	}
+
+	trigger = {
+		this = character:oe1260_jp_tokiyori
+		is_ai = no
+	}
+
+	immediate = {
+		character:oe1260_jp_tokimune ?= {
+			if = {
+				limit = { is_alive = yes }
+				save_scope_as = oe_jp_tokimune
+			}
+		}
+	}
+
+	# 移居北第，禁绝群参
+	option = {
+		name = oe_start_1260.0092.a
+		add_character_modifier = {
+			modifier = oe_jp_tokiyori_rest_modifier
+			years = 3
+		}
+		add_piety = minor_piety_gain
+		custom_tooltip = oe_start_1260.0092.history_tt
+		ai_chance = {
+			base = 50
+		}
+	}
+
+	# 扶病听政
+	option = {
+		name = oe_start_1260.0092.b
+		add_character_modifier = {
+			modifier = oe_jp_tokiyori_ill_modifier
+			years = 5
+		}
+		add_legitimacy = minor_legitimacy_gain
+		stress_impact = {
+			base = medium_stress_impact_gain
+			lazy = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 50
+		}
+	}
+
+	# 照史实去世，以继承人续玩。没有继承人时不列
+	option = {
+		name = oe_start_1260.0092.c
+		trigger = { exists = player_heir }
+		death = { death_reason = death_ill }
+		ai_chance = {
+			base = 0
+		}
+	}
+}
+
+# 时宗继立（玩家）。史实 1264 年政村任执权，时宗任连署；1268 年时宗任执权
+oe_start_1260.0093 = {
+	type = character_event
+	title = oe_start_1260.0093.t
+	desc = {
+		# 最明寺坐禅而终只合史实病故；时赖若早死于他故，或由玩家活到日后，用不写死状的文字
+		first_valid = {
+			triggered_desc = {
+				trigger = { current_date < 1264.2.1 current_date >= 1263.12.24 }
+				desc = oe_start_1260.0093.desc
+			}
+			desc = oe_start_1260.0093.desc_other
+		}
+		first_valid = {
+			# 遗颂有“三十七年”，只在史实卒年引用。八代国治指此颂套用妙堪遗偈，是编者润饰，故写“相传”
+			triggered_desc = {
+				trigger = { current_date < 1264.2.1 current_date >= 1263.12.24 }
+				desc = oe_start_1260.0093.desc_verse
+			}
+			desc = oe_start_1260.0093.desc_plain
+		}
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					exists = scope:oe_jp_shikken
+					is_adult = no
+				}
+				desc = oe_start_1260.0093.desc_shikken
+			}
+			desc = oe_start_1260.0093.desc_end
+		}
+	}
+	theme = death
+	override_background = { reference = tgp_temple_asia }
+
+	left_portrait = {
+		character = root
+		animation = grief
+	}
+	right_portrait = {
+		character = scope:oe_jp_shikken
+		trigger = { exists = scope:oe_jp_shikken }
+		animation = personality_rational
+	}
+
+	trigger = {
+		has_global_variable = oe_shikken_established
+		is_ai = no
+		this = character:oe1260_jp_tokimune
+		has_title = title:e_japan
+		character:oe1260_jp_tokiyori ?= { is_alive = no }
+	}
+
+	immediate = {
+		character:oe1260_jp_tokiyori = { save_scope_as = oe_jp_tokiyori }
+		character:oe1260_jp_nagatoki ?= {
+			if = {
+				limit = { has_character_flag = oe_shikken_flag is_alive = yes }
+				save_scope_as = oe_jp_shikken
+			}
+		}
+		character:oe1260_jp_masamura ?= {
+			if = {
+				limit = { has_character_flag = oe_shikken_flag is_alive = yes }
+				save_scope_as = oe_jp_shikken
+			}
+		}
+	}
+
+	# 居丧守礼，政务付之执权
+	option = {
+		name = oe_start_1260.0093.a
+		add_piety = minor_piety_gain
+		if = {
+			limit = { exists = scope:oe_jp_shikken }
+			scope:oe_jp_shikken = {
+				add_opinion = {
+					target = root
+					modifier = grateful_opinion
+					opinion = 20
+				}
+			}
+		}
+		custom_tooltip = oe_start_1260.0093.history_tt
+		ai_chance = {
+			base = 50
+		}
+	}
+
+	# 列席评定，学习政务
+	option = {
+		name = oe_start_1260.0093.b
+		add_stewardship_skill = 1
+		add_legitimacy = minor_legitimacy_gain
+		stress_impact = {
+			base = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 50
 		}
 	}
 }
