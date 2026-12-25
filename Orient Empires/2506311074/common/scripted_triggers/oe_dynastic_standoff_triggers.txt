@@ -1,5 +1,5 @@
 ﻿# [OE] 南北对峙（天命局势新阶段）判定
-#   对峙态势 = 天子与一位接壤的独立帝国级君主各占华夏地区 ≥20%、合计 ≥60%
+#   对峙态势 = 天子与一位接壤的独立帝国级君主各占华夏地区 ≥20%、合计 ≥60%，且对手不到天子的两倍（天子占优不设上限）
 #   进入南北对峙 = 危世、新朝征服时议和成立（南北议和、塞上局势“划界而治”），直接切换阶段，不走积分（仿原版的新朝征服）
 #   对峙维持 = 双方各占 ≥12%、合计 ≥60%，且势均力敌；天子占优（达到对手两倍）而对手仍占 ≥20% 时也算维持
 #   国势中兴 = 天子持有天下法理郡 ≥50%，对手占 <20%（尚未重归一统）
@@ -19,7 +19,7 @@ oe_standoff_rival_trigger = {
 	}
 }
 
-# 作用域：对手。对峙态势
+# 作用域：对手。对峙态势。天子占优时，只要对手仍占两成以上就算，仍可南北议和；对手达到天子两倍的不算
 oe_standoff_posture_trigger = {
 	oe_standoff_rival_trigger = yes
 	oe_standoff_region_share_value >= oe_standoff_side_share_value
@@ -27,7 +27,7 @@ oe_standoff_posture_trigger = {
 		oe_standoff_region_share_value >= oe_standoff_side_share_value
 	}
 	oe_standoff_combined_share_value >= oe_standoff_combined_share_min_value
-	oe_standoff_balanced_trigger = yes
+	oe_standoff_region_share_value < oe_standoff_hegemon_share_scaled_value
 }
 
 # 作用域：对手。势均力敌：任一方在华夏地区的占比都不到另一方的 oe_standoff_imbalance_ratio_value 倍
@@ -300,6 +300,37 @@ oe_standoff_peace_rival_routed_trigger = {
 	}
 }
 
+# 作用域：对手。在与天子一方的战事中明显占上风（分数门槛同宋廷不主和时的相持上限）
+oe_standoff_peace_rival_leading_trigger = {
+	any_character_war = {
+		oe_standoff_peace_war_trigger = yes
+		NOT = { oe_standoff_peace_side_war_trigger = yes }
+		OR = {
+			AND = {
+				primary_attacker = scope:oe_peace_rival
+				attacker_war_score > oe_standoff_peace_rival_leading_score_value
+			}
+			AND = {
+				primary_defender = scope:oe_peace_rival
+				defender_war_score > oe_standoff_peace_rival_leading_score_value
+			}
+		}
+	}
+}
+
+# 作用域：对手。天子占有的州达到对手的 oe_standoff_imbalance_ratio_value 倍（和约也按“隆兴式”从宽，免得国势远胜对手反而称臣还地）。
+# 对手正占上风，或金方刚刚全胜（oe_sj_jin_triumph）时不算，仍按“绍兴式”
+oe_standoff_peace_emperor_dominant_trigger = {
+	oe_standoff_hegemon_share_value >= oe_standoff_rival_share_scaled_value
+	oe_standoff_peace_rival_leading_trigger = no
+	NOT = {
+		AND = {
+			has_global_variable = oe_sj_jin_triumph
+			oe_jin_emperor_trigger = yes
+		}
+	}
+}
+
 # 作用域：对手。在与天子一方的战事中已惨败（和约改为“宋胜式”）；战事已经以宋方全胜了结、两国还没有重新开战的，也算
 oe_standoff_peace_rival_crushed_trigger = {
 	OR = {
@@ -353,7 +384,7 @@ oe_standoff_victory_peace_holds_trigger = {
 
 # ---- 宋金和约边界的换地（oe_standoff_song_jin_border_effect；需要 scope:oe_peace_emperor、scope:oe_peace_rival）----
 
-# 任意作用域。天子是否让出越界的州：绍兴式一律互换；隆兴式是金人大败后立的，天子换得的州须多于让出的州，否则只收不让
+# 任意作用域。天子是否让出越界的州：绍兴式一律互换；隆兴式是金人大败后、或天子远占优势时立的，天子换得的州须多于让出的州，否则只收不让
 oe_standoff_border_exchange_trigger = {
 	OR = {
 		NOT = { exists = scope:oe_peace_longxing }
