@@ -149,3 +149,223 @@ oe_tartaria_controls_three_duchies_trigger = {
 		scope:oe_tt_subject = { completely_controls = scope:oe_tt_county.duchy }
 	}
 }
+
+# ---- 草原称雄 ----
+
+# 作用域：人物。草原大汗：独立、不向人朝贡、帝国级以上、都城在塞上、不属华夏传统、不持有天下
+oe_tartaria_steppe_ender_trigger = {
+	is_independent_ruler = yes
+	is_tributary = no
+	highest_held_title_tier >= tier_empire
+	NOT = { has_title = title:h_china }
+	culture = { NOT = { has_cultural_pillar = heritage_chinese } }
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+}
+
+# 作用域：人物。漠北有别家独立君主与之相抗（含其朝贡国）；自己的朝贡国不算
+oe_tartaria_steppe_rival_exists_trigger = {
+	save_temporary_scope_as = oe_tt_steppe_ender
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_duchy
+		NOT = { this = scope:oe_tt_steppe_ender }
+		NOT = { is_tributary_of_suzerain_or_above = scope:oe_tt_steppe_ender }
+		oe_tartaria_mobei_share_value >= oe_tartaria_steppe_rival_share_value
+	}
+}
+
+# 作用域：人物。都城在漠北三王国的独立君主
+oe_tartaria_mobei_lord_trigger = {
+	is_landed = yes
+	is_independent_ruler = yes
+	primary_title ?= { is_mercenary_company = no }
+	capital_county ?= {
+		OR = {
+			target_is_de_jure_liege_or_above = title:k_otuken
+			target_is_de_jure_liege_or_above = title:k_gobi
+			target_is_de_jure_liege_or_above = title:k_naimania
+		}
+	}
+}
+
+# 作用域：人物。蒙古帝国头衔（e_mongolia）无人持有，且本人控制其过半法理郡。
+# 1260 年线会把它名下的王国改挂大蒙古国，那时它没有法理郡，不授
+oe_tartaria_mongolia_grantable_trigger = {
+	save_temporary_scope_as = oe_tt_subject
+	NOT = { exists = title:e_mongolia.holder }
+	title:e_mongolia = {
+		any_de_jure_county = { count >= 1 }
+		any_de_jure_county = {
+			percent >= oe_struggle_compromise_empire_grant_share_value
+			holder ?= { top_liege = scope:oe_tt_subject }
+		}
+	}
+}
+
+# ---- 划界而治 ----
+# 南方为独立的天下之主，北方为占有燕云的皇帝，任一方都可发起。发起人存为 scope:oe_treaty_asker
+
+# 作用域：头衔。可以承受塞外法理的帝国头衔：不在天下法理之内，也不是荣誉帝号。
+# 若划给天下之内的帝国，塞外就会随之并入天下
+oe_tartaria_outer_empire_trigger = {
+	tier = tier_empire
+	NOT = { has_variable = oe_tartaria_honorary }
+	NOT = { target_is_de_jure_liege_or_above = title:h_china }
+}
+
+# 作用域：人物。北方皇帝：独立、不向人朝贡、持有荣誉帝号以外的帝国级头衔、都城在塞上、不持有天下
+oe_tartaria_north_emperor_trigger = {
+	is_independent_ruler = yes
+	is_tributary = no
+	any_held_title = {
+		tier = tier_empire
+		NOT = { has_variable = oe_tartaria_honorary }
+	}
+	NOT = { has_title = title:h_china }
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+}
+
+oe_tartaria_treaty_yanyun_trigger = {
+	oe_tartaria_north_emperor_trigger = yes
+	oe_tartaria_yanyun_share_value >= oe_tartaria_treaty_yanyun_min_value
+}
+
+# 作用域：人物。合格的北方：占燕云八成，连同朝贡国占塞上三成
+oe_tartaria_treaty_north_trigger = {
+	oe_tartaria_treaty_yanyun_trigger = yes
+	oe_tartaria_region_share_value >= oe_tartaria_treaty_region_min_value
+}
+
+# 任意作用域。有北方皇帝满足 CHECK（触发器名）。
+# 占燕云八成的人至多缺两三郡，幽州公国有六郡以上，必有其地，所以只在幽州各郡的最高领主里找
+oe_tartaria_treaty_any_north_trigger = {
+	title:d_youzhou = {
+		any_de_jure_county = {
+			holder.top_liege ?= { $CHECK$ = yes }
+		}
+	}
+}
+
+# 作用域：发起人。有合格的对方，且对方满足 CHECK（触发器名，作用域为对方，可读 scope:oe_treaty_asker）
+oe_tartaria_treaty_partner_trigger = {
+	save_temporary_scope_as = oe_treaty_asker
+	is_independent_ruler = yes
+	OR = {
+		AND = {
+			has_title = title:h_china
+			title:d_youzhou = {
+				any_de_jure_county = {
+					holder.top_liege ?= {
+						oe_tartaria_treaty_north_trigger = yes
+						$CHECK$ = yes
+					}
+				}
+			}
+		}
+		AND = {
+			oe_tartaria_treaty_north_trigger = yes
+			title:h_china.holder ?= {
+				is_independent_ruler = yes
+				$CHECK$ = yes
+			}
+		}
+	}
+}
+
+# 以下供 CHECK 使用，作用域为对方
+oe_tartaria_treaty_at_war_trigger = {
+	is_at_war_with = scope:oe_treaty_asker
+}
+
+# 北方已占华夏两成以上，成南北对峙之势：改走南北议和。没有天下 DLC 时没有南北议和，不受此限
+oe_tartaria_treaty_standoff_trigger = {
+	has_tgp_dlc_trigger = yes
+	OR = {
+		oe_standoff_posture_trigger = yes
+		scope:oe_treaty_asker = { oe_standoff_posture_trigger = yes }
+	}
+}
+
+# 对方肯不肯立约。玩家由事件 oe_struggle.0903 作答，拒绝后五年内不再提；
+# AI 须自己较弱，或与发起人交好，或身为天子而近十年攻燕云不成（宋太宗两度北伐失利，至澶渊而和）
+oe_tartaria_treaty_consent_trigger = {
+	trigger_if = {
+		limit = { is_ai = no }
+		NOT = { has_variable = oe_tartaria_treaty_refused }
+	}
+	trigger_else = {
+		OR = {
+			max_military_strength < scope:oe_treaty_asker.max_military_strength
+			opinion = {
+				target = scope:oe_treaty_asker
+				value >= oe_tartaria_treaty_consent_opinion_value
+			}
+			AND = {
+				has_title = title:h_china
+				has_variable = oe_tt_yanyun_failed
+			}
+		}
+	}
+}
+
+oe_tartaria_treaty_partner_stronger_trigger = {
+	max_military_strength > scope:oe_treaty_asker.max_military_strength
+}
+
+oe_tartaria_treaty_partner_overmatched_trigger = {
+	oe_tartaria_treaty_overmatch_value <= scope:oe_treaty_asker.max_military_strength
+}
+
+# 事件 oe_struggle.0903 的 root 就是对方
+oe_tartaria_treaty_partner_is_root_trigger = {
+	this = root
+}
+
+oe_tartaria_treaty_phase_trigger = {
+	OR = {
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_compromise }
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_conciliation }
+	}
+}
+
+# 任意作用域。南北之间有第三方：既非天子、也非合格的北方，连同朝贡国占塞上二成半以上
+oe_tartaria_treaty_third_party_trigger = {
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_kingdom
+		is_tributary = no
+		capital_province ?= {
+			OR = {
+				geographical_region = world_struggle_tartaria
+				geographical_region = oe_tartaria_steppe
+			}
+		}
+		NOT = { has_title = title:h_china }
+		oe_tartaria_region_share_value >= oe_tartaria_treaty_third_party_value
+		oe_tartaria_treaty_north_trigger = no
+	}
+}
+
+# 任意作用域。宋金战局（1121、1134 年开局）或宋元之争（1260 年开局）进行中：和战由各自的故事决定。
+# 岁贡约定全局只有一份，此时立约会挡住宋金议和，也与海上之盟相反
+oe_tartaria_treaty_story_trigger = {
+	OR = {
+		has_global_variable = oe_sj_active
+		has_global_variable = oe_sy_active
+		has_global_variable = oe_sy_coexist
+		oe_sj_peace_date_locked_trigger = yes
+		any_independent_ruler = {
+			any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		}
+	}
+}
+
+# 作用域：对方（事件 oe_struggle.0903 的 root）。玩家作答时，约还能不能立；需要 scope:oe_treaty_asker
+oe_tartaria_treaty_offer_valid_trigger = {
+	oe_tartaria_treaty_phase_trigger = yes
+	oe_tartaria_treaty_in_force_trigger = no
+	oe_tartaria_treaty_story_trigger = no
+	scope:oe_treaty_asker ?= {
+		is_alive = yes
+		NOT = { is_at_war_with = root }
+		oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_partner_is_root_trigger }
+	}
+}

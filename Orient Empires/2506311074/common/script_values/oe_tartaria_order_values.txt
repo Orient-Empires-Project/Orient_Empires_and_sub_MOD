@@ -83,3 +83,106 @@ oe_tartaria_capital_falls_next_year_value = {
 	value = global_var:oe_tartaria_china_capital_lost_year
 	add = oe_tartaria_capital_falls_interval_value
 }
+
+# ---- 四个结局的门槛 ----
+oe_tartaria_treaty_yanyun_min_value = 0.8		# 划界而治：北方占燕云
+oe_tartaria_treaty_region_min_value = 0.3		# 划界而治：北方连同朝贡国占塞上（975 年开局的辽，直辖约二成六，连同朝贡国约四成二）
+oe_tartaria_treaty_third_party_value = 0.25		# 划界而治：第三方占塞上达到此数，就不是两强对立
+oe_tartaria_treaty_consent_opinion_value = 30	# 划界而治：AI 对发起人的好感达到此数即肯立约
+oe_tartaria_treaty_tribute_ratio_value = 0.5	# 划界而治：岁贡折算比例。澶渊岁币三十万，双方对等，轻于绍兴称臣所纳
+oe_tartaria_steppe_rival_share_value = 0.15		# 草原称雄：别家占漠北达到此数即不成立
+oe_tartaria_fusion_region_min_value = 0.4		# 胡汉一家：控制塞上
+oe_tartaria_fusion_county_min_value = 10		# 胡汉一家：境内塞上郡，胡、汉各至少几郡
+oe_tartaria_fusion_acceptance_value = 40		# 胡汉一家：算作相安的文化接纳度
+oe_tartaria_fusion_accept_min_value = 0.6		# 胡汉一家：相安之郡的比例
+oe_tartaria_fusion_hold_share_value = 0.3		# 胡汉一家：格局成立后，控制塞上不足此数即破
+
+# 作用域：人物。占燕云（幽州、云朔两公国）的比例，只算直属。947 年蔚州改属云朔以后合十二郡
+oe_tartaria_yanyun_share_value = {
+	value = 0
+	save_temporary_scope_as = oe_tt_subject
+	title:d_youzhou = {
+		every_de_jure_county = {
+			limit = { holder ?= { top_liege = scope:oe_tt_subject } }
+			add = 1
+		}
+	}
+	title:d_yunshuo = {
+		every_de_jure_county = {
+			limit = { holder ?= { top_liege = scope:oe_tt_subject } }
+			add = 1
+		}
+	}
+	divide = oe_tartaria_yanyun_total_value
+}
+
+oe_tartaria_yanyun_total_value = {
+	value = 0
+	title:d_youzhou = { every_de_jure_county = { add = 1 } }
+	title:d_yunshuo = { every_de_jure_county = { add = 1 } }
+	min = 1
+}
+
+# 作用域：人物。军力的一倍半：发起人达到它就算远强于对方
+oe_tartaria_treaty_overmatch_value = {
+	value = max_military_strength
+	multiply = 1.5
+}
+
+# 作用域：人物。境内塞上郡中，非华夏传统文化（胡）与华夏传统文化（汉）的郡数
+oe_tartaria_fusion_hu_value = {
+	value = 0
+	save_temporary_scope_as = oe_tt_subject
+	every_county_in_region = {
+		region = world_struggle_tartaria
+		limit = {
+			holder ?= { top_liege = scope:oe_tt_subject }
+			culture = { NOT = { has_cultural_pillar = heritage_chinese } }
+		}
+		add = 1
+	}
+}
+
+oe_tartaria_fusion_han_value = {
+	value = 0
+	save_temporary_scope_as = oe_tt_subject
+	every_county_in_region = {
+		region = world_struggle_tartaria
+		limit = {
+			holder ?= { top_liege = scope:oe_tt_subject }
+			culture = { has_cultural_pillar = heritage_chinese }
+		}
+		add = 1
+	}
+}
+
+# 作用域：人物。境内塞上郡中，与本人同文化、或与本人文化的接纳度达标的比例
+oe_tartaria_fusion_accept_share_value = {
+	value = 0
+	save_temporary_scope_as = oe_tt_subject
+	every_county_in_region = {
+		region = world_struggle_tartaria
+		limit = {
+			holder ?= { top_liege = scope:oe_tt_subject }
+			OR = {
+				culture = scope:oe_tt_subject.culture
+				culture = {
+					cultural_acceptance = {
+						target = scope:oe_tt_subject.culture
+						value >= oe_tartaria_fusion_acceptance_value
+					}
+				}
+			}
+		}
+		add = 1
+	}
+	divide = {
+		value = 0
+		every_county_in_region = {
+			region = world_struggle_tartaria
+			limit = { holder ?= { top_liege = scope:oe_tt_subject } }
+			add = 1
+		}
+		min = 1
+	}
+}

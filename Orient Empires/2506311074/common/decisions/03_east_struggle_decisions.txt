@@ -1,5 +1,5 @@
 ﻿#############################################
-# 征服结局
+# 混一天下 / 天可汗：天下之主兼有塞上。敌对、天骄两阶段都可宣告（唐 630 年、元 1279 年）
 
 struggle_tartaria_ending_hostility_decision = {
 	decision_group_type = struggle
@@ -34,7 +34,10 @@ struggle_tartaria_ending_hostility_decision = {
 
 		custom_tooltip = {
 			text = struggle_tartaria_ending_hostility_decision_correct_phase_tt
-			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
+			OR = {
+				oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
+				oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+			}
 		}
 
 		# 局内人；或在塞上有领地的天下之主（局外的南宋北伐收复燕云后，也能结束局势）
@@ -60,7 +63,7 @@ struggle_tartaria_ending_hostility_decision = {
 		custom_tooltip = {
 			text = struggle_tartaria_ending_hostility_decision_region_tt
 			NOT = {
-				struggle:tartaria_struggle = {
+				struggle:tartaria_struggle ?= {
 					any_involved_ruler = {
 						this != root
 						top_liege = this
@@ -103,15 +106,12 @@ struggle_tartaria_ending_hostility_decision = {
 				give_nickname = nick_the_tengrikhagan
 			}
 		}
-		# Hispania is available!
-		#custom_tooltip = oe_struggle_can_create_empire_of_cathay_tt
 		custom_description_no_bullet = { text = fp2_struggle_house_tt }
 		# Keep the Struggle Clash for your House
 		custom_tooltip = fp2_struggle_can_keep_using_struggle_clash_tt
 		# 三个方略择一
 		custom_description_no_bullet = { text = oe_struggle_hostility_list_tt }
-
-
+		custom_tooltip = oe_tartaria_order_unified_tt
 
 		show_as_tooltip = {
 			stress_impact = {
@@ -127,24 +127,135 @@ struggle_tartaria_ending_hostility_decision = {
 
 	cost = {}
 
+	# 帝国、霸权两年一查；王国以下够不上任何结局
 	ai_check_interval_by_tier = {
 		barony = 0
 		county = 0
 		duchy = 0
-		kingdom = 120
-		empire = 120
-		hegemony = 120
+		kingdom = 0
+		empire = 24
+		hegemony = 24
 	}
 
 	ai_potential = {
-		highest_held_title_tier >= tier_kingdom
+		highest_held_title_tier >= tier_empire
 	}
 
 	ai_will_do = { base = 100 }
 }
 
 #############################################
-# 妥协结局
+# 草原称雄：大汗统一漠北，不必得天下（东突厥、柔然、回鹘）。只在敌对阶段；天骄阶段不列，免得征伐到一半局势就结束
+
+struggle_tartaria_ending_steppe_decision = {
+	decision_group_type = struggle
+	title = struggle_tartaria_ending_steppe_decision
+	# 专用图未画，暂用混一天下的两张
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/oe_decision_struggle_tartaria_hostility.dds"
+	}
+	extra_picture = "gfx/interface/illustrations/struggle_decision_buttons/oe_struggle_tartaria_hostility.dds"
+	desc = struggle_tartaria_ending_steppe_decision_desc
+	selection_tooltip = struggle_tartaria_ending_steppe_decision_tooltip
+	confirm_click_sound = "event:/DLC/FP2/SFX/UI/fp2_struggle_ending_decision_confirm"
+	is_invisible = yes
+	sort_order = 80
+
+	is_shown = {
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = struggle_tartaria_ending_steppe_decision_correct_phase_tt
+			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
+		}
+
+		custom_tooltip = {
+			text = struggle_tartaria_ending_steppe_decision_khan_tt
+			oe_tartaria_steppe_ender_trigger = yes
+		}
+
+		prestige_level >= very_high_prestige_level
+
+		custom_tooltip = {
+			text = struggle_tartaria_ending_steppe_decision_share_tt
+			oe_tartaria_mobei_share_value >= oe_tartaria_steppe_win_share_value
+		}
+
+		custom_tooltip = {
+			text = struggle_tartaria_ending_steppe_decision_rival_tt
+			oe_tartaria_steppe_rival_exists_trigger = no
+		}
+
+		custom_tooltip = {
+			text = struggle_tartaria_ending_steppe_decision_war_tt
+			NOT = {
+				any_war_enemy = {
+					oe_tartaria_north_ruler_trigger = yes
+					highest_held_title_tier >= tier_empire
+				}
+			}
+		}
+	}
+
+	effect = {
+		show_as_tooltip = {
+			dynasty = { add_dynasty_prestige = 5000 }
+			if = {
+				limit = { exists = house }
+				house = {
+					add_house_modifier = {
+						modifier = oe_struggle_steppe_house_modifier
+					}
+				}
+			}
+		}
+		custom_tooltip = oe_tartaria_steppe_peace_tt
+		if = {
+			limit = { oe_tartaria_mongolia_grantable_trigger = yes }
+			custom_tooltip = oe_tartaria_grant_mongolia_tt
+		}
+		custom_tooltip = oe_tartaria_order_steppe_tt
+
+		trigger_event = oe_struggle.0904
+	}
+
+	cost = {}
+
+	# 帝国、霸权两年一查；王国以下够不上任何结局
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 0
+		empire = 24
+		hegemony = 24
+	}
+
+	# 1260 年开局的汗位之争与伐宋期间，AI 不宣告：局势一结束，元就走不到混一天下
+	ai_potential = {
+		highest_held_title_tier >= tier_empire
+		NOR = {
+			has_global_variable = oe_toluid_dispute
+			has_global_variable = oe_sy_active
+			has_global_variable = oe_sy_coexist
+		}
+	}
+
+	ai_will_do = {
+		base = 100
+		# 开局十年内不宣告，免得开局时已合条件的（如辽）一上来就收场
+		modifier = {
+			factor = 0
+			years_from_game_start < 10
+		}
+	}
+}
+
+#############################################
+# 划界而治（澶渊之盟）：天下之主与占有燕云的北方皇帝对等立约，燕云归北，岁输银绢，边境开榷场。
+# 双方都可发起，对方是玩家时由其在 oe_struggle.0903 作答。
+# 宋都汴梁、临安在塞上之外，局势窗口对局外人恒显示“不可用”，所以这个结局不设 is_invisible，也列在决议面板里
 
 struggle_tartaria_ending_compromise_decision = {
 	decision_group_type = struggle
@@ -156,231 +267,166 @@ struggle_tartaria_ending_compromise_decision = {
 	desc = struggle_tartaria_ending_compromise_decision_desc
 	selection_tooltip = struggle_tartaria_ending_compromise_decision_tooltip
 	confirm_click_sound = "event:/DLC/FP2/SFX/UI/fp2_struggle_ending_decision_confirm"
-	is_invisible = yes
 
 	sort_order = 80
 
+	# 只看阶段与位分，其余条件放在 is_valid，让人看到还缺哪一条
 	is_shown = {
-		#has_fp2_dlc_trigger = yes
+		oe_tartaria_treaty_phase_trigger = yes
+		top_liege = this
+		OR = {
+			has_title = title:h_china
+			AND = {
+				highest_held_title_tier >= tier_empire
+				oe_character_involved_in_tartaria_struggle_trigger = yes
+			}
+		}
 	}
 
 	is_valid = {
 		top_liege = this
-		NAND = { has_primary_title = title:h_china is_ai = yes }
+
 		custom_tooltip = {
 			text = struggle_tartaria_ending_compromise_decision_correct_phase_tt
-			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_compromise }
+			oe_tartaria_treaty_phase_trigger = yes
 		}
 
-		# 局内人；或在塞上有领地的天下之主（局外的南宋北伐收复燕云后，也能结束局势）
+		# 南方发起：北方须有一位皇帝占燕云八成，连同朝贡国占塞上三成
+		trigger_if = {
+			limit = { has_title = title:h_china }
+			custom_tooltip = {
+				text = oe_tartaria_treaty_yanyun_south_tt
+				oe_tartaria_treaty_any_north_trigger = { CHECK = oe_tartaria_treaty_yanyun_trigger }
+			}
+			custom_tooltip = {
+				text = oe_tartaria_treaty_share_south_tt
+				oe_tartaria_treaty_any_north_trigger = { CHECK = oe_tartaria_treaty_north_trigger }
+			}
+		}
+		# 北方发起：须有独立的天下之主
+		trigger_else = {
+			custom_tooltip = {
+				text = oe_tartaria_treaty_emperor_tt
+				title:h_china.holder ?= { is_independent_ruler = yes }
+			}
+			custom_tooltip = {
+				text = oe_tartaria_treaty_north_tt
+				oe_tartaria_north_emperor_trigger = yes
+			}
+			custom_tooltip = {
+				text = oe_tartaria_treaty_yanyun_tt
+				oe_tartaria_yanyun_share_value >= oe_tartaria_treaty_yanyun_min_value
+			}
+			custom_tooltip = {
+				text = oe_tartaria_treaty_share_tt
+				oe_tartaria_region_share_value >= oe_tartaria_treaty_region_min_value
+			}
+		}
+
 		custom_tooltip = {
-			text = struggle_tartaria_ending_decision_correct_involvement_tt
-			oe_struggle_ending_party_trigger = yes
+			text = oe_tartaria_treaty_war_tt
+			NOT = { oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_at_war_trigger } }
 		}
 
-		# 一次只有一份和约：岁贡约定仍在时不能再划界（和约因开战或换王朝而终止后才可重签）
+		# 一次只有一份和约：岁贡约定仍在时不能再划界
 		custom_tooltip = {
 			text = struggle_tartaria_ending_compromise_decision_no_treaty_tt
-			NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
+			oe_tartaria_treaty_in_force_trigger = no
 		}
 
-		# [OE] 1134 年开局：1138 年十二月以前宋金不立约，天子与金帝也不能借划界而治提前罢兵（只在这段时间里显示）
-		trigger_if = {
-			limit = {
-				oe_sj_peace_date_locked_trigger = yes
-				OR = {
-					has_title = title:h_china
-					AND = {
-						exists = global_var:oe_sj_jin_ruler
-						this = global_var:oe_sj_jin_ruler
-					}
-				}
-			}
-			custom_tooltip = {
-				text = oe_sj_peace_date_locked_tt
-				oe_sj_peace_date_locked_trigger = no
-			}
-		}
-
-		OR = {
-			# Exalted among Men or higher
-			prestige_level >= very_high_prestige_level
-			# Hold and completely control a de jure kingdom of Hispania
-			custom_tooltip = {
-				text = struggle_tartaria_ending_compromise_decision_kingdom_tt
-				oe_struggle_ending_hold_de_jure_kingdom_trigger = yes
-			}
-		}
-
-		# Control more than 70% of Tartaria
-		#custom_tooltip = {
-			#text = struggle_tartaria_ending_compromise_decision_region_tt
-			#oe_struggle_ending_percent_tartaria_trigger = yes
-		#}
-
-		# No one else controls more than 50% of Iberia
 		custom_tooltip = {
-			text = struggle_tartaria_ending_compromise_decision_other_region_tt
-			oe_struggle_ending_other_percent_tartaria_trigger = yes
+			text = oe_tartaria_treaty_standoff_tt
+			NOT = { oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_standoff_trigger } }
 		}
 
-		# No Independent Involved rulers are at war with each other
 		custom_tooltip = {
-			text = struggle_tartaria_ending_compromise_truce_tt
-			NOT = {
-				struggle:tartaria_struggle = {
-					any_involved_ruler = {
-						top_liege = this
-						primary_title = { is_mercenary_company = no }
-						any_primary_war_enemy = {
-							top_liege = this
-							any_character_struggle = {
-								involvement = involved
-								is_struggle_type = tartaria_struggle
-							}
-							primary_title = { is_mercenary_company = no }
-						}
-					}
-				}
-			}
+			text = oe_tartaria_treaty_third_party_tt
+			oe_tartaria_treaty_third_party_trigger = no
 		}
 
-		OR = {
-			# Every other involved independent ruler in Iberia has at least 60 opinion of you or is strong hooked
-			custom_tooltip = {
-				text = struggle_tartaria_ending_compromise_decision_opinion_tt
-				struggle:tartaria_struggle = {
-					NOT = {
-						any_involved_ruler = {
-							this != root
-							top_liege = this
-							primary_title = { is_holy_order = no }
-							primary_title = { is_mercenary_company = no }
-							save_temporary_scope_as = this_character
-							NOR = {
-								root = { has_strong_hook = scope:this_character }
-								opinion = {
-									target = root
-									value >= struggle_tartaria_ending_compromise_decision_opinion_value
-								}
-							}
-						}
-					}
-				}
-			}
-			# No other independent ruler in Iberia is a king or above
-			custom_tooltip = {
-				text = struggle_tartaria_ending_compromise_decision_independent_tt
-				struggle:tartaria_struggle = {
-					any_involved_ruler = {
-						this != root
-						top_liege = this
-						primary_title = { is_mercenary_company = no }
-						primary_title.tier >= tier_empire
-					}
-				}
-			}
-			# More than 25% of Iberia is controlled by Interloper or Uninvolved rulers
-			#custom_tooltip = {
-				#text = struggle_tartaria_ending_compromise_decision_interloper_tt
-				#any_county_in_region = {
-					#region = world_europe_west_iberia
-					#percent > fp2_struggle_compromise_uninvolved_percent_decimal_value
-					#holder.top_liege = { fp2_character_interloper_in_struggle_trigger = yes }
-				#}
-			#}
+		custom_tooltip = {
+			text = oe_tartaria_treaty_story_tt
+			oe_tartaria_treaty_story_trigger = no
 		}
 
-		# 划界而治（绍兴和议）：完全控制淮水—秦岭一线要地中的至少 3 处
-		# 北侧：凤翔、京兆、陕虢、东畿（洛阳）、汴宋、陈许、徐泗；南侧：兴元（汉中）、襄邓、淮西、淮南
-		calc_true_if = {
-			amount >= 3
-			completely_controls = title:d_fengxiang
-			completely_controls = title:d_yongxing
-			completely_controls = title:d_shanguo
-			completely_controls = title:d_dongji
-			completely_controls = title:d_biansong
-			completely_controls = title:d_chenxu
-			completely_controls = title:d_xusi
-			completely_controls = title:d_xingyuan
-			completely_controls = title:d_xiangdeng
-			completely_controls = title:d_huaixi
-			completely_controls = title:d_huainan
+		custom_tooltip = {
+			text = oe_tartaria_treaty_consent_tt
+			oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_consent_trigger }
 		}
 	}
 
 	effect = {
-		##### Major Effects #####
-		# Personal effects for ruler
-		show_as_tooltip = { fp2_struggle_compromise_ender_effect = yes }
-		# Independent/Split De Jure Duchies will become De Jure Kingdoms
-		#if = {
-			#limit = {
-				#title:e_spain = {
-					#any_in_de_jure_hierarchy = { fp2_struggle_ending_compromise_independent_duchy_trigger = yes }
-				#}
-			#}
-			#custom_tooltip = fp2_struggle_compromise_create_new_kingdoms_tt
-		#}
-		# 划界而治：尚非皇帝者建国（不发中华强宣称和开国军队，见 found_steppe_chinese_empire_effect）；已是皇帝者改得正统性
+		oe_tartaria_treaty_scopes_effect = yes
+
+		# 对方是玩家：先由其作答
 		if = {
-			limit = { highest_held_title_tier < tier_empire }
-			save_scope_value_as = {
-				name = oe_struggle_compromise_founding
-				value = yes
+			limit = {
+				scope:oe_treaty_partner ?= { is_ai = no }
 			}
-			found_steppe_chinese_empire_effect = yes
-		}
-		else_if = {
-			limit = { has_legitimacy = yes }
-			add_legitimacy = major_legitimacy_gain
-		}
-		# 法理定界、授予帝国、岁贡与榷场（在 oe_struggle.0901 执行）
-		custom_tooltip = oe_struggle_compromise_de_jure_tt
-		custom_tooltip = oe_struggle_compromise_empire_grant_tt
-		if = {
-			limit = { oe_struggle_compromise_tribute_possible_trigger = yes }
-			custom_tooltip = oe_struggle_compromise_tribute_tt
-			custom_tooltip = oe_struggle_compromise_border_market_tt
-		}
-		else = {
-			custom_tooltip = oe_struggle_compromise_no_tribute_tt
+			custom_tooltip = oe_tartaria_treaty_ask_tt
 		}
 
-		##### Minor Effects #####
-		# Self-sufficiency/defensive modifiers for each independent realm
-		show_as_tooltip = { oe_struggle_compromise_modifier_rewards_effect = yes }
-
+		show_as_tooltip = { fp2_struggle_compromise_ender_effect = yes }
+		custom_tooltip = oe_tartaria_treaty_dejure_tt
+		custom_tooltip = oe_struggle_compromise_tribute_tt
+		custom_tooltip = oe_struggle_compromise_border_market_tt
+		custom_tooltip = oe_tartaria_treaty_truce_tt
+		custom_tooltip = oe_tartaria_order_treaty_tt
 		show_as_tooltip = {
 			stress_impact = {
 				arrogant = medium_stress_impact_gain
 			}
 		}
 
-		# Trigger a player facing event as a coda
-		trigger_event = oe_struggle.0901
+		hidden_effect = {
+			if = {
+				limit = {
+					scope:oe_treaty_partner ?= { is_ai = no }
+				}
+				scope:oe_treaty_partner = { trigger_event = oe_struggle.0903 }
+			}
+			else = { trigger_event = oe_struggle.0901 }
+		}
 	}
 
 	cost = {}
 
+	# 帝国、霸权两年一查；王国以下够不上任何结局
 	ai_check_interval_by_tier = {
 		barony = 0
 		county = 0
 		duchy = 0
-		kingdom = 120
-		empire = 120
-		hegemony = 120
+		kingdom = 0
+		empire = 24
+		hegemony = 24
 	}
 
 	ai_potential = {
-		highest_held_title_tier >= tier_kingdom
+		highest_held_title_tier >= tier_empire
 	}
 
-	ai_will_do = { base = 100 }
+	ai_will_do = {
+		base = 50
+		# 自己较弱，急于罢兵
+		modifier = {
+			add = 100
+			oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_partner_stronger_trigger }
+		}
+		# 军力达到对方一倍半，不肯让步
+		modifier = {
+			factor = 0
+			oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_partner_overmatched_trigger }
+		}
+		# 开局十年内不立约，免得 975 年一类开局过早收场
+		modifier = {
+			factor = 0
+			years_from_game_start < 10
+		}
+	}
 }
 
 #############################################
-# 涵化结局
+# 胡汉一家：一位皇帝兼治胡汉，两边各得其所（唐太宗朝、辽南北面官）
 
 struggle_tartaria_ending_conciliation_decision = {
 	decision_group_type = struggle
@@ -397,12 +443,10 @@ struggle_tartaria_ending_conciliation_decision = {
 	sort_order = 80
 
 	is_shown = {
-		#has_fp2_dlc_trigger = yes
 	}
 
 	is_valid = {
 		top_liege = this
-		# 任一独立的帝国级局内君主均可发起（或在塞上有领地的天下之主）
 		highest_held_title_tier >= tier_empire
 
 		custom_tooltip = {
@@ -410,84 +454,74 @@ struggle_tartaria_ending_conciliation_decision = {
 			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_conciliation }
 		}
 
-		# 局内人；或在塞上有领地的天下之主（局外的南宋北伐收复燕云后，也能结束局势）
 		custom_tooltip = {
 			text = struggle_tartaria_ending_decision_correct_involvement_tt
 			oe_struggle_ending_party_trigger = yes
 		}
 
-		prestige_level >= very_high_prestige_level # Exalted among Men or higher
+		prestige_level >= very_high_prestige_level
 
-		# Hold and completely control a de jure kingdom of Hispania
+		# 控制塞上四成，含朝贡国
 		custom_tooltip = {
-			text = struggle_tartaria_ending_compromise_decision_kingdom_tt
-			oe_struggle_ending_hold_de_jure_kingdom_trigger = yes
+			text = oe_tartaria_fusion_share_tt
+			oe_tartaria_region_share_value >= oe_tartaria_fusion_region_min_value
 		}
 
-		# 其他每位独立的局内君主都与你结盟、是你的朝贡国，或与你和亲
+		# 境内塞上郡，胡、汉各十郡以上
 		custom_tooltip = {
-			text = struggle_tartaria_ending_conciliation_decision_alliance_tt
-			struggle:tartaria_struggle = {
-				NOT = {
-					any_involved_ruler = {
-						top_liege = this
-						primary_title = { is_mercenary_company = no }
-						primary_title = { is_holy_order = no }
-						NOR = {
-							this = root
-							is_allied_to = root
-							is_tributary_of = root
-							is_tributary_of_suzerain_or_above = root
-							oe_struggle_heqin_with_root_trigger = yes
-						}						
-					}
-				}
-			}
+			text = oe_tartaria_fusion_mixed_tt
+			oe_tartaria_fusion_hu_value >= oe_tartaria_fusion_county_min_value
+			oe_tartaria_fusion_han_value >= oe_tartaria_fusion_county_min_value
 		}
 
-		# 控制塞上五成以上（oe_struggle_compromise_owned_percent_decimal_value）
+		# 境内塞上郡六成与本人同文化，或接纳度达四十
 		custom_tooltip = {
-			text = struggle_tartaria_ending_compromise_decision_region_tt
-			oe_struggle_ending_percent_tartaria_trigger = yes
+			text = oe_tartaria_fusion_acceptance_tt
+			oe_tartaria_fusion_accept_share_value >= oe_tartaria_fusion_accept_min_value
 		}
 	}
 
 	effect = {
-		##### Major Effects #####
 		show_as_tooltip = {
-			fp2_struggle_conciliation_ender_effect = yes
+			oe_struggle_conciliation_ender_effect = yes
+			if = {
+				limit = { has_legitimacy = yes }
+				add_legitimacy = major_legitimacy_gain
+			}
 			oe_struggle_conciliation_tooltip_effect = yes
 			oe_struggle_conciliation_modifier_rewards_effect = yes
-		}
-		# 宣告和解时二选一
-		custom_description_no_bullet = { text = oe_struggle_conciliation_choice_tt }
-
-		show_as_tooltip = {
+			custom_tooltip = oe_tartaria_order_fusion_tt
 			stress_impact = {
 				arrogant = medium_stress_impact_gain
 				zealous = medium_stress_impact_gain
 			}
 		}
 
-
-		# Trigger a player facing event as a coda
 		trigger_event = oe_struggle.0902
 	}
 
 	cost = {}
 
+	# 帝国、霸权两年一查；王国以下够不上任何结局
 	ai_check_interval_by_tier = {
 		barony = 0
 		county = 0
 		duchy = 0
-		kingdom = 120
-		empire = 120
-		hegemony = 120
+		kingdom = 0
+		empire = 24
+		hegemony = 24
 	}
 
 	ai_potential = {
-		highest_held_title_tier >= tier_kingdom
+		highest_held_title_tier >= tier_empire
 	}
 
-	ai_will_do = { base = 100 }
+	ai_will_do = {
+		base = 100
+		# 开局十年内不宣告，免得开局时已合条件的（如辽）一上来就收场
+		modifier = {
+			factor = 0
+			years_from_game_start < 10
+		}
+	}
 }

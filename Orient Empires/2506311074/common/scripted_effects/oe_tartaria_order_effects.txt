@@ -207,3 +207,229 @@ oe_tartaria_yearly_catalysts_effect = {
 		oe_tartaria_catalyst_plain_effect = { CATALYST = catalyst_oe_chaos_yearly }
 	}
 }
+
+# ---- 结局 ----
+
+# 记下格局（四个结局事件在结束局势之前调用，root = 结局发起人）。ORDER = unified 混一天下 / steppe 草原称雄 / treaty 划界而治 / fusion 胡汉一家。
+# 结局不是终点，而是一段格局：局势停着，格局一破，局势重开（oe_tartaria_order_check_effect）
+oe_tartaria_order_set_effect = {
+	set_global_variable = {
+		name = oe_tartaria_order
+		value = flag:$ORDER$
+	}
+	set_global_variable = {
+		name = oe_tartaria_order_year
+		value = { value = current_year }
+	}
+	set_global_variable = {
+		name = oe_tartaria_order_title
+		value = root.primary_title
+	}
+	if = {
+		limit = { exists = root.dynasty }
+		set_global_variable = {
+			name = oe_tartaria_order_dynasty
+			value = root.dynasty
+		}
+	}
+	if = {
+		limit = { exists = root.house }
+		set_global_variable = {
+			name = oe_tartaria_order_house
+			value = root.house
+		}
+	}
+}
+
+# 作用域：人物。其家族得了格局修正，记入名单，格局打破时照名单撤除（oe_tartaria_order_clear_effect）
+oe_tartaria_order_record_house_effect = {
+	hidden_effect = {
+		if = {
+			limit = { exists = house }
+			house = {
+				add_to_global_variable_list = {
+					name = oe_tartaria_order_houses
+					target = this
+				}
+			}
+		}
+	}
+}
+
+# 草原称雄：都城在漠北的其余独立君主对结局者好感上升，草原诸君互相停战十年（root = 结局者）
+oe_tartaria_steppe_peace_effect = {
+	root = { add_to_list = oe_tt_steppe_lords }
+	every_independent_ruler = {
+		limit = {
+			NOT = { this = root }
+			oe_tartaria_mobei_lord_trigger = yes
+		}
+		add_to_list = oe_tt_steppe_lords
+		add_opinion = {
+			target = root
+			modifier = oe_tartaria_steppe_lord_opinion
+		}
+	}
+	while = {
+		limit = {
+			any_in_list = {
+				list = oe_tt_steppe_lords
+				NOT = { has_variable = oe_tt_truce_done }
+			}
+		}
+		ordered_in_list = {
+			list = oe_tt_steppe_lords
+			limit = { NOT = { has_variable = oe_tt_truce_done } }
+			order_by = realm_size
+			save_scope_as = oe_tt_truce_lord
+			set_variable = oe_tt_truce_done # 每对只立一次
+		}
+		every_in_list = {
+			list = oe_tt_steppe_lords
+			limit = {
+				NOR = {
+					has_variable = oe_tt_truce_done
+					has_truce = scope:oe_tt_truce_lord
+				}
+			}
+			add_truce_both_ways = {
+				character = scope:oe_tt_truce_lord
+				days = 3650
+				name = OE_TRUCE_TARTARIA_STEPPE
+			}
+		}
+	}
+	every_in_list = {
+		list = oe_tt_steppe_lords
+		remove_variable = oe_tt_truce_done
+	}
+}
+
+# 作用域：人物。草原称雄：授予无人持有的蒙古帝国头衔，主头衔不变
+oe_tartaria_grant_mongolia_effect = {
+	if = {
+		limit = { oe_tartaria_mongolia_grantable_trigger = yes }
+		save_temporary_scope_as = oe_grant_emperor
+		primary_title = { save_temporary_scope_as = oe_grant_old_primary }
+		oe_struggle_compromise_empire_grant_one_effect = { EMPIRE = e_mongolia }
+		if = {
+			limit = {
+				NOT = { primary_title = scope:oe_grant_old_primary }
+			}
+			set_primary_title_to = scope:oe_grant_old_primary
+		}
+	}
+}
+
+# ---- 划界而治 ----
+
+# 作用域：发起人。认定双方：南方为天下之主（岁贡纳贡方），北方为占有燕云的皇帝（受贡方），对方另存 scope:oe_treaty_partner
+oe_tartaria_treaty_scopes_effect = {
+	save_scope_as = oe_treaty_asker
+	title:h_china.holder ?= { save_scope_as = oe_tribute_payer }
+	if = {
+		limit = { has_title = title:h_china }
+		title:d_youzhou = {
+			every_de_jure_county = {
+				limit = {
+					holder.top_liege ?= { oe_tartaria_treaty_north_trigger = yes }
+				}
+				holder.top_liege = {
+					save_scope_as = oe_tribute_receiver
+					save_scope_as = oe_treaty_partner
+				}
+			}
+		}
+	}
+	else = {
+		save_scope_as = oe_tribute_receiver
+		scope:oe_tribute_payer ?= { save_scope_as = oe_treaty_partner }
+	}
+}
+
+# 作用域：人物。选一个可以承受塞外法理的帝国头衔，存为 scope:oe_tt_outer_empire；没有就不存
+oe_tartaria_pick_outer_empire_effect = {
+	if = {
+		limit = {
+			primary_title = { oe_tartaria_outer_empire_trigger = yes }
+		}
+		primary_title = { save_scope_as = oe_tt_outer_empire }
+	}
+	else = {
+		random_held_title = {
+			limit = { oe_tartaria_outer_empire_trigger = yes }
+			save_scope_as = oe_tt_outer_empire
+		}
+	}
+}
+
+# 划界（需要 scope:oe_tribute_payer、scope:oe_tribute_receiver）：燕云的法理归北方，天下之内其余王国不动。
+# 瀛、莫、易、定原属幽冀，澶渊立约时瀛、莫在宋，所以南方过半控制的先改隶河北，不随幽冀北去；
+# 云朔改隶代北，与 1005 年历史文件（history/titles/k_jin.txt）一致。
+# 北方的帝国头衔若都在天下之内，法理不动，只立约
+oe_tartaria_treaty_dejure_effect = {
+	scope:oe_tribute_receiver = { oe_tartaria_pick_outer_empire_effect = yes }
+	if = {
+		limit = { exists = scope:oe_tt_outer_empire }
+		if = {
+			limit = {
+				title:k_youji = { target_is_de_jure_liege_or_above = title:h_china }
+			}
+			oe_tartaria_treaty_keep_duchy_effect = { DUCHY = d_yideng }
+			oe_tartaria_treaty_keep_duchy_effect = { DUCHY = d_yingmo }
+			title:k_youji = { set_de_jure_liege_title = scope:oe_tt_outer_empire }
+		}
+		if = {
+			limit = {
+				NOT = { title:d_yunshuo.kingdom ?= title:k_daibei }
+				title:k_daibei = {
+					NOT = { target_is_de_jure_liege_or_above = title:h_china }
+				}
+			}
+			title:d_yunshuo = { set_de_jure_liege_title = title:k_daibei }
+		}
+		scope:oe_tribute_receiver = {
+			oe_tartaria_outer_dejure_effect = { EMPIRE = scope:oe_tt_outer_empire }
+		}
+	}
+}
+
+# DUCHY 仍属幽冀、且过半由南方控制的，改隶河北（需要 scope:oe_tribute_payer）
+oe_tartaria_treaty_keep_duchy_effect = {
+	if = {
+		limit = {
+			title:$DUCHY$ = {
+				kingdom ?= title:k_youji
+				any_de_jure_county = {
+					percent >= 0.5
+					holder ?= { top_liege = scope:oe_tribute_payer }
+				}
+			}
+		}
+		title:$DUCHY$ = { set_de_jure_liege_title = title:k_hebei }
+	}
+}
+
+# 作用域：皇帝。把自己完全控制、首府在塞上、不属天下法理的塞外王国，并入 EMPIRE（绝对作用域）的法理。
+# 天下之内的王国一律不动：天子收复故土时，不必先把法理改回来。划界而治与失去天下共用
+oe_tartaria_outer_dejure_effect = {
+	save_temporary_scope_as = oe_de_jure_emperor
+	every_realm_county = {
+		limit = {
+			exists = kingdom
+			kingdom = {
+				NOT = { is_in_list = oe_tt_outer_kingdoms }
+				NOT = { empire ?= $EMPIRE$ }
+				NOT = { target_is_de_jure_liege_or_above = title:h_china }
+				title_capital_county.title_province ?= { geographical_region = world_struggle_tartaria }
+				save_temporary_scope_as = oe_test_kingdom
+			}
+			scope:oe_de_jure_emperor = { completely_controls = scope:oe_test_kingdom }
+		}
+		kingdom = {
+			add_to_list = oe_tt_outer_kingdoms
+			set_de_jure_liege_title = $EMPIRE$
+		}
+	}
+}
+
