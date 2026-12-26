@@ -1,0 +1,109 @@
+﻿# 塞上局势：边镇受援与天骄阶段各方选项的触发器（决议见 common/decisions/oe_tartaria_decisions.txt）
+
+# ---- 北面受援 ----
+# 发起的边镇存为 scope:oe_aid_asker，施援的北方强权存为 scope:oe_aid_giver
+
+# 任意作用域。敌对、鼎革、天骄三阶段可用
+oe_tartaria_aid_phase_trigger = {
+	OR = {
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_compromise }
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+	}
+}
+
+# 作用域：人物。塞上的军镇，公国级、王国级。封臣（936 年石敬瑭）与已自立者（617 年刘武周、梁师都）都算
+oe_tartaria_aid_asker_trigger = {
+	is_landed = yes
+	highest_held_title_tier >= tier_duchy
+	highest_held_title_tier <= tier_kingdom
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+	is_legion_government_trigger = yes
+	oe_tianjiao_khan_trigger = no
+}
+
+# 作用域：人物。正与自己的上级交战时不能改换门庭：脱离会打断那场战争
+oe_tartaria_aid_at_war_with_lord_trigger = {
+	is_independent_ruler = no
+	OR = {
+		is_at_war_with = liege
+		is_at_war_with = top_liege
+	}
+}
+
+# 作用域：候选的施援者（需要 scope:oe_aid_asker）。都城在草原的北方君主或大汗，王国级以上，强于发起人
+oe_tartaria_aid_giver_trigger = {
+	save_temporary_scope_as = oe_tt_aid_candidate
+	NOT = { this = scope:oe_aid_asker }
+	NOT = { this = scope:oe_aid_asker.top_liege }
+	highest_held_title_tier >= tier_kingdom
+	is_imprisoned = no
+	OR = {
+		oe_tartaria_north_ruler_trigger = yes
+		oe_tianjiao_khan_trigger = yes
+	}
+	can_have_tributaries_trigger = yes
+	max_military_strength > scope:oe_aid_asker.max_military_strength
+	NOT = { is_at_war_with = scope:oe_aid_asker }
+	# 南朝的朝贡国不收留南朝的叛将；已向其朝贡的不必再求
+	NOT = { is_tributary_of_suzerain_or_above = scope:oe_aid_asker.top_liege }
+	scope:oe_aid_asker = {
+		NOT = { is_tributary_of_suzerain_or_above = scope:oe_tt_aid_candidate }
+	}
+	# 岁贡和约在期，受贡的北方不收天子的边将
+	trigger_if = {
+		limit = {
+			oe_tartaria_treaty_in_force_trigger = yes
+			scope:oe_aid_asker.top_liege = { has_title = title:h_china }
+		}
+		NOT = {
+			any_held_title = { this = global_var:oe_struggle_compromise_tribute_receiver_title }
+		}
+	}
+}
+
+# 作用域：发起人。所属之国的邻邦里有肯施援的北方强权
+oe_tartaria_aid_available_trigger = {
+	save_temporary_scope_as = oe_aid_asker
+	top_liege = {
+		any_neighboring_top_liege_realm_owner = { oe_tartaria_aid_giver_trigger = yes }
+	}
+}
+
+# 任意作用域。事件作答时情势未变
+oe_tartaria_aid_still_valid_trigger = {
+	oe_tartaria_aid_phase_trigger = yes
+	scope:oe_aid_asker ?= {
+		is_alive = yes
+		oe_tartaria_aid_asker_trigger = yes
+		oe_tartaria_aid_at_war_with_lord_trigger = no
+	}
+	scope:oe_aid_giver ?= {
+		is_alive = yes
+		oe_tartaria_aid_giver_trigger = yes
+	}
+}
+
+# 任意作用域。天骄阶段与大汗接壤、位分低于大汗的，归附为世侯（严实、张柔），成为其封臣；其余称臣而为朝贡国
+oe_tartaria_aid_fealty_trigger = {
+	oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+	scope:oe_aid_giver = { oe_tianjiao_khan_trigger = yes }
+	scope:oe_aid_asker = {
+		highest_held_title_tier < scope:oe_aid_giver.highest_held_title_tier
+		primary_title ?= { is_neighbor_to_realm = scope:oe_aid_giver }
+	}
+}
+
+# 作用域：郡（发起人自领）。可以许给施援者：在塞上，不是都城，与施援者的疆土相接，免得成飞地
+oe_tartaria_aid_county_trigger = {
+	NOT = { this = scope:oe_aid_asker.capital_county }
+	title_province = { geographical_region = world_struggle_tartaria }
+	any_neighboring_county = { holder.top_liege ?= scope:oe_aid_giver }
+}
+
+# 任意作用域。发起人有这样的郡
+oe_tartaria_aid_can_cede_trigger = {
+	scope:oe_aid_asker = {
+		any_held_county = { oe_tartaria_aid_county_trigger = yes }
+	}
+}
