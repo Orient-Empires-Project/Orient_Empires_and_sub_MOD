@@ -1,0 +1,63 @@
+﻿# 蒙古是否崛起（游戏规则 oe_mongol_rise，概率见 common/script_values/oe_override_00_mongol_values.txt）
+
+# 任意作用域。草原局面起作用：原版“蒙古入侵”规则为默认，本规则没有选“不受草原局面影响”，铁木真也不由玩家扮演。
+# 写成“没有选另一档”，旧存档里没有这条规则时按默认处理
+oe_mongol_rise_steppe_matters_trigger = {
+	NOR = {
+		has_game_rule = never_mongol_invasion
+		has_game_rule = random_mongol_invasion
+		has_game_rule = oe_mongol_rise_unaffected
+	}
+	NOT = {
+		character:125501 ?= {
+			is_alive = yes
+			is_ai = no
+		}
+	}
+}
+
+# 作用域：人物。外力：不是铁木真，也不与他同王朝。孛儿只斤氏自己占住漠北，正是蒙古兴起，不算受制
+oe_mongol_rise_outsider_trigger = {
+	trigger_if = {
+		limit = { exists = character:125501 }
+		NOT = { this = character:125501 }
+		trigger_if = {
+			limit = {
+				exists = dynasty
+				exists = character:125501.dynasty
+			}
+			NOT = { dynasty = character:125501.dynasty }
+		}
+	}
+}
+
+# 任意作用域。有一位外力连同朝贡国占漠北 SHARE 以上
+oe_mongol_rise_held_by_outsider_trigger = {
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_duchy
+		oe_mongol_rise_outsider_trigger = yes
+		oe_tartaria_mobei_share_value >= $SHARE$
+	}
+}
+
+# 任意作用域。蒙古不起：能阻止的外力占漠北八成以上。按最高领主算，玩家是别人封臣时不算
+oe_mongol_rise_blocked_trigger = {
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_duchy
+		OR = {
+			is_ai = no
+			has_game_rule = oe_mongol_rise_ai_can_prevent
+		}
+		oe_mongol_rise_outsider_trigger = yes
+		oe_tartaria_mobei_share_value >= oe_tartaria_steppe_win_share_value
+	}
+}
+
+# 任意作用域。此刻应当压住：在原版掷骰的窗口之内，草原受制，蒙古尚未出现
+oe_mongol_rise_should_hold_trigger = {
+	current_date >= 1180.1.1
+	current_date < 1250.1.1
+	NOT = { has_global_variable = mongols_have_appeared }
+	oe_mongol_rise_steppe_matters_trigger = yes
+	oe_mongol_rise_blocked_trigger = yes
+}
