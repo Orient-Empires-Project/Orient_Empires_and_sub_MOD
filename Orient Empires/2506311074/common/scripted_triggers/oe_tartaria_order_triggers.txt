@@ -1,0 +1,151 @@
+﻿# 塞上局势公用触发器
+
+# 作用域：郡县持有者。其最高领主是 scope:oe_tt_subject 或其（多级）朝贡国
+oe_tartaria_bloc_of_subject_trigger = {
+	top_liege = {
+		OR = {
+			this = scope:oe_tt_subject
+			is_tributary_of_suzerain_or_above = scope:oe_tt_subject
+		}
+	}
+}
+
+# “北”：独立，都城在草原（oe_tartaria_steppe）
+oe_tartaria_north_ruler_trigger = {
+	is_independent_ruler = yes
+	capital_province ?= { geographical_region = oe_tartaria_steppe }
+}
+
+# “南”：独立，持有天下或帝国级以上，都城不在草原。北魏平城、唐长安都算南
+oe_tartaria_south_ruler_trigger = {
+	is_independent_ruler = yes
+	OR = {
+		has_title = title:h_china
+		highest_held_title_tier >= tier_empire
+	}
+	NOT = { capital_province ?= { geographical_region = oe_tartaria_steppe } }
+}
+
+# 两人分属南北，A、B 用绝对作用域。只看都城与位分，不看文化：北魏与柔然、周齐与突厥都算
+oe_tartaria_pair_trigger = {
+	exists = $A$.top_liege
+	exists = $B$.top_liege
+	NOT = { $A$.top_liege = $B$.top_liege }
+	OR = {
+		AND = {
+			$A$.top_liege = { oe_tartaria_north_ruler_trigger = yes }
+			$B$.top_liege = { oe_tartaria_south_ruler_trigger = yes }
+		}
+		AND = {
+			$A$.top_liege = { oe_tartaria_south_ruler_trigger = yes }
+			$B$.top_liege = { oe_tartaria_north_ruler_trigger = yes }
+		}
+	}
+}
+
+# 南北大国交战，A、B 用绝对作用域：双方都是帝国级以上，至少一方都城在塞上，至少一方持有天下或都城在草原
+oe_tartaria_great_war_pair_trigger = {
+	exists = $A$.top_liege
+	exists = $B$.top_liege
+	NOT = { $A$.top_liege = $B$.top_liege }
+	$A$.top_liege = { highest_held_title_tier >= tier_empire }
+	$B$.top_liege = { highest_held_title_tier >= tier_empire }
+	OR = {
+		$A$.top_liege = { capital_province ?= { geographical_region = world_struggle_tartaria } }
+		$B$.top_liege = { capital_province ?= { geographical_region = world_struggle_tartaria } }
+	}
+	OR = {
+		$A$.top_liege = { oe_tartaria_great_war_side_trigger = yes }
+		$B$.top_liege = { oe_tartaria_great_war_side_trigger = yes }
+	}
+}
+
+oe_tartaria_great_war_side_trigger = {
+	OR = {
+		has_title = title:h_china
+		capital_province ?= { geographical_region = oe_tartaria_steppe }
+	}
+}
+
+# 羁縻：宗主是南方君主，朝贡国都城在塞上或草原。SUZERAIN、TRIBUTARY 用绝对作用域
+oe_tartaria_jimi_trigger = {
+	$SUZERAIN$ = { oe_tartaria_south_ruler_trigger = yes }
+	$TRIBUTARY$ = {
+		capital_province ?= {
+			OR = {
+				geographical_region = world_struggle_tartaria
+				geographical_region = oe_tartaria_steppe
+			}
+		}
+	}
+}
+
+# 和亲（on_marriage，作用域为婚姻一方，另一方是 scope:spouse）：两边各有一位君主（本人或近亲），且分属南北。
+# 出嫁的一方成婚后可能已改居对方宫廷，所以按君主而不按成婚者所在宫廷判断
+oe_tartaria_heqin_trigger = {
+	exists = scope:spouse
+	OR = {
+		AND = {
+			is_ruler = yes
+			save_temporary_scope_as = oe_tt_heqin_a
+			oe_tartaria_heqin_spouse_side_trigger = yes
+		}
+		any_close_family_member = {
+			is_ruler = yes
+			save_temporary_scope_as = oe_tt_heqin_a
+			oe_tartaria_heqin_spouse_side_trigger = yes
+		}
+	}
+}
+
+oe_tartaria_heqin_spouse_side_trigger = {
+	scope:spouse = {
+		OR = {
+			AND = {
+				is_ruler = yes
+				save_temporary_scope_as = oe_tt_heqin_b
+				oe_tartaria_pair_trigger = { A = scope:oe_tt_heqin_a B = scope:oe_tt_heqin_b }
+			}
+			any_close_family_member = {
+				is_ruler = yes
+				save_temporary_scope_as = oe_tt_heqin_b
+				oe_tartaria_pair_trigger = { A = scope:oe_tt_heqin_a B = scope:oe_tt_heqin_b }
+			}
+		}
+	}
+}
+
+# 任意作用域。有生效的和约（划界而治与南北议和共用同一份岁贡约定）
+oe_tartaria_treaty_in_force_trigger = {
+	has_global_variable = oe_struggle_compromise_tribute_receiver_title
+}
+
+# 任意作用域。草原无主：没有和约，没有独立君主占漠北三分之一以上，也没有人占整个塞上三分之一以上
+oe_tartaria_steppe_scattered_trigger = {
+	oe_tartaria_treaty_in_force_trigger = no
+	NOT = {
+		any_independent_ruler = {
+			highest_held_title_tier >= tier_duchy
+			oe_tartaria_mobei_share_value >= oe_tartaria_share_third_value
+		}
+	}
+	NOT = {
+		any_independent_ruler = {
+			highest_held_title_tier >= tier_kingdom
+			oe_tartaria_region_share_value >= oe_tartaria_share_third_value
+		}
+	}
+}
+
+# 作用域：人物。完全控制塞上三个以上公国（每个公国只在其首府所在郡数一次）
+oe_tartaria_controls_three_duchies_trigger = {
+	save_temporary_scope_as = oe_tt_subject
+	any_sub_realm_county = {
+		count >= 3
+		title_province = { geographical_region = world_struggle_tartaria }
+		exists = duchy.title_capital_county
+		this = duchy.title_capital_county
+		save_temporary_scope_as = oe_tt_county
+		scope:oe_tt_subject = { completely_controls = scope:oe_tt_county.duchy }
+	}
+}
