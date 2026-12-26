@@ -332,15 +332,9 @@ new_chinese_dynasty_took_all_effect = {
 
 found_steppe_chinese_empire_effect = {
 	custom_tooltip = create_new_empire
-	show_as_tooltip = {
-		every_held_title = {
-			custom = create_title_every_held_kingdom
-			limit = {
-				tier = tier_kingdom
-			}
-			custom_tooltip = create_custom_empire_de_jure_changes
-		}
-	}
+	# [OE] 建国不改法理：原先把所持王国与完全控制的无主王国全数划归新帝国，占了中原便把中原划出天下。
+	# 塞外王国的归属改由划界而治、失去天下等确定，此外照引擎自然漂移
+	custom_tooltip = oe_tartaria_new_empire_tt
 
 	hidden_effect = {
 		save_scope_as = founder
@@ -392,60 +386,6 @@ found_steppe_chinese_empire_effect = {
 			resolve_title_and_vassal_change = scope:change
 		}
 
-  		every_held_title = {
-			limit = {
-				tier = tier_kingdom
-			}
-			if = {
-				limit = {
-					#Check if you need to notify a player
-					exists = empire
-					empire = {
-						exists = holder
-						holder = {
-							this != root
-							is_ai = no
-						}
-					}
-				}
-				add_to_temporary_list = kingdoms_for_notification
-				root = {
-					save_temporary_scope_value_as = {
-						name = send_notifications
-						value = yes
-					}
-				}
-			}
-			set_de_jure_liege_title = scope:new_title
-		}
-
-		every_sub_realm_county = {
-			limit = {
-				exists = kingdom
-				NOT = { exists = kingdom.holder }
-				holder.top_liege = root
-				kingdom = {
-					save_temporary_scope_as = test_kingdom
-				}
-				holder.top_liege = {
-					completely_controls = scope:test_kingdom
-				}
-			}
-			if = {
-				limit = {
-					NOT = {
-						kingdom = {
-							is_in_list = additional_de_jure_kingdoms
-						}
-					}
-				}
-				kingdom = {
-					set_de_jure_liege_title = scope:new_title
-					add_to_list = additional_de_jure_kingdoms
-				}
-			}
-		}
-
 		scope:new_title = {
 			set_coa = scope:old_title
 			set_color_from_title = scope:old_title
@@ -455,6 +395,8 @@ found_steppe_chinese_empire_effect = {
 			}
 		}
 		set_primary_title_to = scope:new_title
+		# 新帝国没有法理，封臣税兵大减，二十年内给持有者补偿
+		oe_tartaria_new_empire_start_effect = { TITLE = scope:new_title }
 
 		trigger_event = major_decisions.1103
 
@@ -466,90 +408,45 @@ found_steppe_chinese_empire_effect = {
 				}
 				trigger_event = major_decisions.1104
 			}
-			else_if = {
-				#Notify any players who lose de jure territory
-				limit = {
-					exists = scope:send_notifications
-					this != root
-					NOT = { top_liege = scope:founder }
-					any_held_title = {
-						any_in_de_jure_hierarchy = {
-							continue = {
-								tier > tier_kingdom
-							}
-							tier = tier_kingdom
-							is_in_list = kingdoms_for_notification
-						}
-					}
-				}
-				every_held_title = {
-					every_in_de_jure_hierarchy = {
-						continue = {
-							tier > tier_kingdom
-						}
-						limit = {
-							tier = tier_kingdom
-							is_in_list = kingdoms_for_notification
-						}
-						add_to_list = notification_titles
-					}
-				}
-				if = {
-					limit = {
-						any_in_list = {
-							list = notification_titles
-							count > 0
-						}
-					}
-					trigger_event = major_decisions.1105
-				}
-			}
 		}
 	}	
 
 	root = {
-		# 划界而治结局调用时（scope:oe_struggle_compromise_founding）不发中华强宣称和开国军队
-		if = {
-			limit = { NOT = { exists = scope:oe_struggle_compromise_founding } }
-			add_pressed_claim = title:h_china
-		}
+		add_pressed_claim = title:h_china
 		# 复国优先、开国兜底（互斥）
 		oe_empire_title_gain_traits_effect = { TITLE = scope:new_title }
-		if = {
-			limit = { NOT = { exists = scope:oe_struggle_compromise_founding } }
-			spawn_army = {
-				uses_supply = no
-				inheritable = no
-				name = mongol_event_troops
-				levies = {
-					value = 5000
-				}
-				men_at_arms = {
-					type = horse_archers
-					stacks = 10
-				}
-				men_at_arms = {
-					type = horse_archers
-					stacks = 10
-				}
-				men_at_arms = {
-					type = light_horsemen
-					stacks = 10
-				}
-				men_at_arms = {
-					type = light_horsemen
-					stacks = 10
-				}
-				men_at_arms = {
-					type = armored_horsemen
-					stacks = 3
-				}
-				men_at_arms = {
-					type = mangonel
-					stacks = 5
-				}
-				location = capital_province
+		spawn_army = {
+			uses_supply = no
+			inheritable = no
+			name = mongol_event_troops
+			levies = {
+				value = 5000
 			}
+			men_at_arms = {
+				type = horse_archers
+				stacks = 10
+			}
+			men_at_arms = {
+				type = horse_archers
+				stacks = 10
+			}
+			men_at_arms = {
+				type = light_horsemen
+				stacks = 10
+			}
+			men_at_arms = {
+				type = light_horsemen
+				stacks = 10
+			}
+			men_at_arms = {
+				type = armored_horsemen
+				stacks = 3
+			}
+			men_at_arms = {
+				type = mangonel
+				stacks = 5
+			}
+			location = capital_province
 		}
 	}
 

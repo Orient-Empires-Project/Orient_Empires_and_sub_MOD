@@ -1,0 +1,61 @@
+﻿# 塞上局势：法理与帝号。建国补偿、中原法理漂移扣回、失去天下、荣誉帝号
+
+# ---- 建国补偿 ----
+
+# 作用域：建国者。新帝国没有法理，封臣税兵大减，二十年内由持有者领一个补偿修正。
+# 帝国头衔上记到哪一年为止，父死子继时按余年补给嗣君（oe_tartaria_new_empire_succession）
+oe_tartaria_new_empire_start_effect = {
+	$TITLE$ = {
+		set_variable = {
+			name = oe_tartaria_new_empire
+			value = {
+				value = current_year
+				add = oe_tartaria_new_empire_years_value
+			}
+		}
+	}
+	add_character_modifier = {
+		modifier = oe_tartaria_new_empire_modifier
+		years = oe_tartaria_new_empire_years_value
+	}
+}
+
+# ---- 法理漂移 ----
+
+# 中原王国不因久占而漂走（每年一次）。原版规则：王国被不持有其法理上级的君主完全控制时，每月 1 点，满 1200 点即改隶，
+# 宰相可再加速；金占中原百年，不必立约就能把整个王国划走。这里把漂向天下之外帝国的进度扣回。
+# 燕云（幽冀、代北）与塞外照常漂移
+oe_tartaria_drift_guard_effect = {
+	title:h_china = {
+		every_in_de_jure_hierarchy = {
+			continue = { tier > tier_kingdom }
+			limit = {
+				tier = tier_kingdom
+				NOR = {
+					this = title:k_youji
+					this = title:k_daibei
+				}
+				exists = title_capital_county.holder.top_liege
+			}
+			save_scope_as = oe_tt_drift_kingdom
+			title_capital_county.holder.top_liege = {
+				every_held_title = {
+					limit = {
+						tier = tier_empire
+						NOT = { target_is_de_jure_liege_or_above = title:h_china }
+					}
+					save_scope_as = oe_tt_drift_empire
+					scope:oe_tt_drift_kingdom = {
+						if = {
+							limit = { de_jure_drifting_towards = scope:oe_tt_drift_empire }
+							change_de_jure_drift_progress = {
+								target = scope:oe_tt_drift_empire
+								value = -100
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
