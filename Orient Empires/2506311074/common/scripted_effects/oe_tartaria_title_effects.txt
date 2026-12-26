@@ -86,7 +86,8 @@ oe_tartaria_china_vacancy_sync_effect = {
 
 # 作用域：旧主。失去天下或中原帝国的当日，只记下是哪个头衔、原叫什么，次日由 oe_struggle.0940 统一结算：
 # 战争收尾时头衔分几批交割，同一天可能接连失去几个帝号，当场判断会错发、叠发。
-# 国号须当日抄下，次日新主可能已改国号：抄在一个无人持有的头衔上，只作存名之用；它若不能过夜，改用家族所记的国号
+# 国号须当日抄下，次日新主可能已改国号：抄在一个无人持有的头衔上，次日或授为荣誉帝号，或只借其名。
+# 引擎不清理无主的动态头衔，所以借完名的记在 oe_tartaria_name_titles 里反复使用，旧主次日已故或已无地的也不会多留一个。它若不能过夜，改用家族所记的国号
 oe_tartaria_note_loss_effect = {
 	if = {
 		limit = {
@@ -110,16 +111,41 @@ oe_tartaria_note_loss_effect = {
 				}
 			}
 			$TITLE$ = { save_scope_as = target }
-			create_dynamic_title = {
-				tier = empire
-				name = TITLE_NAME_FROM_TARGET
-			}
-			scope:new_title = {
+			clear_saved_scope = oe_tt_name_title
+			random_in_global_list = {
+				variable = oe_tartaria_name_titles
+				limit = {
+					NOT = { exists = holder }
+					NOT = { has_variable = oe_tt_name_in_use }
+				}
 				save_scope_as = oe_tt_name_title
-				set_landless_title = yes
-				set_no_automatic_claims = yes
-				set_delete_on_destroy = yes
+			}
+			if = {
+				limit = { NOT = { exists = scope:oe_tt_name_title } }
+				create_dynamic_title = {
+					tier = empire
+					name = TITLE_NAME_FROM_TARGET
+				}
+				scope:new_title = {
+					save_scope_as = oe_tt_name_title
+					set_landless_title = yes
+					set_no_automatic_claims = yes
+					set_delete_on_destroy = yes
+					add_to_global_variable_list = {
+						name = oe_tartaria_name_titles
+						target = this
+					}
+				}
+			}
+			scope:oe_tt_name_title = {
+				# 新建的也再写一次名：动态写入的算自定义名，授为荣誉帝号时原版升格不会拿王国的国号盖掉它
+				set_title_name_dynamic = TITLE_NAME_FROM_TARGET
 				set_coa = scope:target
+				set_variable = {
+					name = oe_tt_name_in_use
+					value = yes
+					days = 5
+				}
 			}
 			set_variable = {
 				name = oe_tartaria_lost_name
@@ -285,25 +311,38 @@ oe_tartaria_honorary_grant_effect = {
 		value = yes
 		days = 2
 	}
-	create_dynamic_title = {
-		tier = empire
-		name = NEW_CREATED_TITLE_NAME
+	# 当日存名的头衔直接授给旧主，国号、旗号都已写好；没有的（开局设置效果）才新建
+	if = {
+		limit = { exists = var:oe_tartaria_lost_name }
+		var:oe_tartaria_lost_name = { save_scope_as = oe_tt_hon_title }
+		remove_list_global_variable = {
+			name = oe_tartaria_name_titles
+			target = scope:oe_tt_hon_title
+		}
 	}
-	# 立即另存：建宗族头衔等也会写 scope:new_title
-	scope:new_title = { save_scope_as = oe_tt_hon_title }
+	else = {
+		create_dynamic_title = {
+			tier = empire
+			name = NEW_CREATED_TITLE_NAME
+		}
+		# 立即另存：建宗族头衔等也会写 scope:new_title
+		scope:new_title = {
+			save_scope_as = oe_tt_hon_title
+			set_landless_title = yes
+			set_no_automatic_claims = yes
+			set_delete_on_destroy = yes
+			set_coa = scope:old_title
+		}
+	}
 	create_title_and_vassal_change = {
 		type = granted
 		save_scope_as = oe_tt_hon_change
 		add_claim_on_loss = no
 	}
 	scope:oe_tt_hon_title = {
-		set_landless_title = yes
-		set_no_automatic_claims = yes
 		set_always_follows_primary_heir = yes
-		set_delete_on_destroy = yes
 		set_can_be_named_after_dynasty = no
 		set_color_from_title = scope:old_title
-		set_coa = scope:old_title
 		set_capital_county = scope:oe_tt_hon_holder.capital_county
 		# 先标记再授予：on_title_gain、on_rank_up 里要认得它
 		set_variable = {
@@ -317,11 +356,10 @@ oe_tartaria_honorary_grant_effect = {
 	}
 	resolve_title_and_vassal_change = scope:oe_tt_hon_change
 	set_primary_title_to = scope:oe_tt_hon_title
-	# 名字与旗号放在授予之后：原版升格时会把原王国的国号搬到新的主头衔上
-	oe_tartaria_name_by_lost_effect = { TITLE = scope:oe_tt_hon_title }
+	# 新建的在授予之后才写名：原版升格时会把原王国的国号搬到新的主头衔上
 	if = {
-		limit = { exists = var:oe_tartaria_lost_name }
-		scope:oe_tt_hon_title = { set_coa = scope:target }
+		limit = { NOT = { exists = var:oe_tartaria_lost_name } }
+		oe_tartaria_name_by_lost_effect = { TITLE = scope:oe_tt_hon_title }
 	}
 	if = {
 		limit = { is_ai = no }
