@@ -150,6 +150,17 @@ oe_tartaria_controls_three_duchies_trigger = {
 	}
 }
 
+# 作用域：郡县持有者。其最高领主属王朝 scope:oe_tt_dynasty，或是该王朝君主的朝贡国
+oe_tartaria_bloc_of_dynasty_trigger = {
+	top_liege = {
+		OR = {
+			dynasty ?= scope:oe_tt_dynasty
+			suzerain ?= { dynasty ?= scope:oe_tt_dynasty }
+			top_suzerain ?= { dynasty ?= scope:oe_tt_dynasty }
+		}
+	}
+}
+
 # ---- 草原称雄 ----
 
 # 作用域：人物。草原大汗：独立、不向人朝贡、帝国级以上、都城在塞上、不属华夏传统、不持有天下
@@ -367,5 +378,116 @@ oe_tartaria_treaty_offer_valid_trigger = {
 		is_alive = yes
 		NOT = { is_at_war_with = root }
 		oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_partner_is_root_trigger }
+	}
+}
+
+# ---- 格局是否仍在（任意作用域，需先有 oe_tartaria_order）----
+
+oe_tartaria_order_holds_trigger = {
+	trigger_if = {
+		limit = { global_var:oe_tartaria_order = flag:unified }
+		oe_tartaria_order_unified_holds_trigger = yes
+	}
+	trigger_else_if = {
+		limit = { global_var:oe_tartaria_order = flag:steppe }
+		oe_tartaria_order_steppe_holds_trigger = yes
+	}
+	trigger_else_if = {
+		limit = { global_var:oe_tartaria_order = flag:treaty }
+		oe_tartaria_treaty_in_force_trigger = yes
+	}
+	trigger_else = { oe_tartaria_order_fusion_holds_trigger = yes }
+}
+
+# 天下仍归结局者的王朝
+oe_tartaria_order_dynasty_holds_china_trigger = {
+	has_global_variable = oe_tartaria_order_dynasty
+	title:h_china.holder ?= { dynasty ?= global_var:oe_tartaria_order_dynasty }
+}
+
+# 混一天下：天下未易主，塞上也没有不向天子朝贡的强主。强主只算直属，免得把同一块地数两遍
+oe_tartaria_order_unified_holds_trigger = {
+	oe_tartaria_order_dynasty_holds_china_trigger = yes
+	NOT = {
+		any_independent_ruler = {
+			highest_held_title_tier >= tier_duchy
+			NOT = { this = title:h_china.holder }
+			NOT = { is_tributary_of_suzerain_or_above = title:h_china.holder }
+			oe_tartaria_region_direct_share_value >= oe_tartaria_share_third_value
+		}
+	}
+}
+
+# 草原称雄：该王朝仍占漠北过半，且没有得天下（得了天下，草原格局便告终，局势重开，才能走到混一天下）
+oe_tartaria_order_steppe_holds_trigger = {
+	has_global_variable = oe_tartaria_order_dynasty
+	global_var:oe_tartaria_order_dynasty = {
+		oe_tartaria_dynasty_mobei_share_value >= oe_tartaria_hegemon_share_value
+	}
+	oe_tartaria_order_dynasty_holds_china_trigger = no
+}
+
+# 胡汉一家：该王朝仍有独立的皇帝，且控制塞上三成
+oe_tartaria_order_fusion_holds_trigger = {
+	has_global_variable = oe_tartaria_order_dynasty
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_empire
+		dynasty ?= global_var:oe_tartaria_order_dynasty
+		oe_tartaria_region_share_value >= oe_tartaria_fusion_hold_share_value
+	}
+}
+
+# ---- 天骄 ----
+
+# 作用域：人物。大汗：独立，持有大蒙古国，或持有在期的众汗之汗头衔。
+# 众汗之汗的故事了结时原版清去 first_gok 而留下头衔变量，所以两个都查；没有草原 DLC 时两者都不存在，只认大蒙古国。
+# 不直接用原版 mpo_has_gok_mongol_empire_trigger：它不分故事是否了结
+oe_tianjiao_khan_trigger = {
+	is_independent_ruler = yes
+	OR = {
+		has_title = title:e_mongol_empire
+		AND = {
+			exists = global_var:first_gok
+			exists = global_var:greatest_of_khans_title
+			any_held_title = { this = global_var:greatest_of_khans_title }
+		}
+	}
+}
+
+# 作用域：人物。新崛起的大汗：都城在塞上，且不是已经记过的王朝（汗位传子不算再起）
+oe_tianjiao_new_khan_trigger = {
+	oe_tianjiao_khan_trigger = yes
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+	exists = dynasty
+	trigger_if = {
+		limit = { has_global_variable = oe_steppe_rises_dynasty }
+		NOT = { dynasty = global_var:oe_steppe_rises_dynasty }
+	}
+}
+
+# 任意作用域。大汗之位仍在：进入天骄时所记头衔由同一王朝的独立君主持有
+oe_tianjiao_throne_stands_trigger = {
+	has_global_variable = oe_tartaria_tianjiao_title
+	has_global_variable = oe_steppe_rises_dynasty
+	global_var:oe_tartaria_tianjiao_title.holder ?= {
+		is_independent_ruler = yes
+		dynasty ?= global_var:oe_steppe_rises_dynasty
+	}
+}
+
+# 任意作用域。大汗的征伐已经收场：原版故事了结（进入天骄之前就已了结的不算），或汗位已失
+oe_tianjiao_ended_trigger = {
+	OR = {
+		oe_tianjiao_throne_stands_trigger = no
+		AND = {
+			has_global_variable = mongol_story_has_ended
+			NOT = { has_global_variable = oe_tartaria_tianjiao_old_story_end }
+		}
+		AND = {
+			has_global_variable = greatest_of_khans_title
+			NOT = { has_global_variable = first_gok }
+			has_global_variable = oe_tartaria_tianjiao_title
+			global_var:oe_tartaria_tianjiao_title = global_var:greatest_of_khans_title
+		}
 	}
 }

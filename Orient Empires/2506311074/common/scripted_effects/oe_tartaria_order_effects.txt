@@ -67,14 +67,17 @@ oe_tartaria_yearly_effect = {
 			value = yes
 		}
 	}
-	# 旧存档迁移（oe_tartaria_migrate_effect）接在这里
+	# 格局、天骄、旧存档见 oe_tartaria_reopen_effects.txt
+	oe_tartaria_migrate_effect = yes
 	oe_tartaria_update_hegemon_effect = yes
+	# 平时在得头衔的次日由 oe_struggle.0941 查过，这里兜底
+	oe_tianjiao_enter_effect = yes
 	if = {
 		limit = { exists = struggle:tartaria_struggle }
 		oe_tartaria_yearly_catalysts_effect = yes
-		# 天骄阶段的出口（oe_tianjiao_check_effect）接在这里
+		oe_tianjiao_check_effect = yes
 	}
-	# 局势不在时查格局（oe_tartaria_order_check_effect）接在这里，用 else
+	else = { oe_tartaria_order_check_effect = yes }
 	# 法理漂移、荣誉帝号的年度检查接在最后
 }
 
@@ -433,3 +436,39 @@ oe_tartaria_outer_dejure_effect = {
 	}
 }
 
+# 记下划界而治因何而破，供重开时选阶段：war 开战、throne 天下换了王朝、dynasty 北方换了王朝或失去独立。
+# 南北议和用的是同一份岁贡约定，所以先查格局
+oe_tartaria_treaty_end_reason_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_tartaria_order
+			global_var:oe_tartaria_order = flag:treaty
+		}
+		set_global_variable = {
+			name = oe_tartaria_treaty_end_reason
+			value = flag:$REASON$
+		}
+	}
+}
+
+# 废约之前判断原因（清除约定时双方王朝的记录也会清掉）。需要 scope:oe_tribute_payer、scope:oe_tribute_receiver
+oe_tartaria_treaty_note_end_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_struggle_compromise_tribute_payer_dynasty
+			NOT = {
+				title:h_china.holder ?= { dynasty ?= global_var:oe_struggle_compromise_tribute_payer_dynasty }
+			}
+		}
+		oe_tartaria_treaty_end_reason_effect = { REASON = throne }
+	}
+	else_if = {
+		limit = {
+			exists = scope:oe_tribute_payer
+			exists = scope:oe_tribute_receiver
+			scope:oe_tribute_payer = { is_at_war_with = scope:oe_tribute_receiver }
+		}
+		oe_tartaria_treaty_end_reason_effect = { REASON = war }
+	}
+	else = { oe_tartaria_treaty_end_reason_effect = { REASON = dynasty } }
+}

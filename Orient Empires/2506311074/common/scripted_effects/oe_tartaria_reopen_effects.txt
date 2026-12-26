@@ -1,0 +1,525 @@
+﻿# 塞上局势：格局的查验、打破与重开，天骄的进出，旧存档迁移。都由年度脉冲（oe_tartaria_yearly_effect，没有 root）与
+# 帝国级头衔易主次日的隐藏事件 oe_struggle.0941 调用，所以一律不读 root。
+#
+# 格局 = 局势以某个结局收场之后的那段时期，记在 oe_tartaria_order（unified 混一天下 / steppe 草原称雄 / treaty 划界而治 / fusion 胡汉一家），
+# 另记结局年份、结局者的头衔、王朝、家族。一律按王朝查，不按人查，父死子继不算破。
+#
+# 何时重开：格局自行衰落的，距结局之年满三十年才重开，其间塞上没有局势；被对手打破的（天下易主、草原易主）立即重开。
+# 不用带时限的全局变量，它在本 MOD 实测走得快一倍，改存年份
+
+# 查格局（局势不在时）：已不成立则打破，到了年份则重开
+oe_tartaria_order_check_effect = {
+	if = {
+		limit = {
+			NOT = { exists = struggle:tartaria_struggle }
+			has_global_variable = oe_tartaria_order
+		}
+		# 历史开局没取到王朝的，补记当前天子的王朝，当年不判破
+		if = {
+			limit = {
+				global_var:oe_tartaria_order = flag:unified
+				NOT = { has_global_variable = oe_tartaria_order_dynasty }
+				exists = title:h_china.holder.dynasty
+			}
+			set_global_variable = {
+				name = oe_tartaria_order_dynasty
+				value = title:h_china.holder.dynasty
+			}
+		}
+		if = {
+			limit = { oe_tartaria_order_holds_trigger = no }
+			oe_tartaria_order_break_effect = yes
+		}
+	}
+	if = {
+		limit = {
+			NOT = { exists = struggle:tartaria_struggle }
+			has_global_variable = oe_tartaria_broken_phase
+			has_global_variable = oe_tartaria_reopen_year
+			current_year >= global_var:oe_tartaria_reopen_year
+		}
+		oe_tartaria_reopen_effect = yes
+	}
+}
+
+# 打破格局：定重开的阶段与年份，通知，撤去格局的一切效果
+oe_tartaria_order_break_effect = {
+	if = {
+		limit = { global_var:oe_tartaria_order = flag:unified }
+		if = {
+			limit = { NOT = { exists = title:h_china.holder } }
+			oe_tartaria_order_reopen_now_effect = { PHASE = compromise }
+		}
+		else_if = {
+			limit = { oe_tartaria_order_dynasty_holds_china_trigger = no }
+			oe_tartaria_order_reopen_now_effect = { PHASE = hostility }
+		}
+		# 塞上另有强主（682 年后突厥复国）
+		else = { oe_tartaria_order_reopen_later_effect = { PHASE = hostility } }
+		oe_tartaria_notify_effect = { TITLE = oe_tartaria_order_broken_msg DESC = oe_tartaria_order_broken_msg_unified_desc }
+	}
+	else_if = {
+		limit = { global_var:oe_tartaria_order = flag:steppe }
+		if = {
+			limit = {
+				OR = {
+					# 本家得了天下（元）：立即重开，才能走到混一天下
+					oe_tartaria_order_dynasty_holds_china_trigger = yes
+					# 漠北换了别家霸主（744 年回纥代突厥）
+					AND = {
+						has_global_variable = oe_tartaria_hegemon_dynasty
+						has_global_variable = oe_tartaria_order_dynasty
+						NOT = { global_var:oe_tartaria_hegemon_dynasty = global_var:oe_tartaria_order_dynasty }
+					}
+				}
+			}
+			oe_tartaria_order_reopen_now_effect = { PHASE = hostility }
+		}
+		# 汗国瓦解，无人接替（840 年回鹘）
+		else = { oe_tartaria_order_reopen_later_effect = { PHASE = opportunity } }
+		oe_tartaria_notify_effect = { TITLE = oe_tartaria_order_broken_msg DESC = oe_tartaria_order_broken_msg_steppe_desc }
+	}
+	else_if = {
+		limit = { global_var:oe_tartaria_order = flag:treaty }
+		if = {
+			limit = {
+				has_global_variable = oe_tartaria_treaty_end_reason
+				global_var:oe_tartaria_treaty_end_reason = flag:war
+			}
+			oe_tartaria_order_reopen_later_effect = { PHASE = hostility }
+		}
+		else_if = {
+			limit = {
+				has_global_variable = oe_tartaria_treaty_end_reason
+				global_var:oe_tartaria_treaty_end_reason = flag:throne
+			}
+			oe_tartaria_order_reopen_now_effect = { PHASE = compromise }
+		}
+		# 北方换了王朝（1125 年辽亡）
+		else = { oe_tartaria_order_reopen_later_effect = { PHASE = compromise } }
+		oe_tartaria_notify_effect = { TITLE = oe_tartaria_order_broken_msg DESC = oe_tartaria_order_broken_msg_treaty_desc }
+	}
+	else = {
+		# 结局者当初以天子身份称胡汉一家，而天下已易主
+		if = {
+			limit = {
+				has_global_variable = oe_tartaria_order_title
+				global_var:oe_tartaria_order_title = title:h_china
+				oe_tartaria_order_dynasty_holds_china_trigger = no
+			}
+			oe_tartaria_order_reopen_now_effect = { PHASE = compromise }
+		}
+		else = { oe_tartaria_order_reopen_later_effect = { PHASE = compromise } }
+		oe_tartaria_notify_effect = { TITLE = oe_tartaria_order_broken_msg DESC = oe_tartaria_order_broken_msg_fusion_desc }
+	}
+	oe_tartaria_order_clear_effect = yes
+}
+
+oe_tartaria_order_reopen_now_effect = {
+	set_global_variable = {
+		name = oe_tartaria_broken_phase
+		value = flag:$PHASE$
+	}
+	set_global_variable = {
+		name = oe_tartaria_reopen_year
+		value = { value = current_year }
+	}
+}
+
+oe_tartaria_order_reopen_later_effect = {
+	set_global_variable = {
+		name = oe_tartaria_broken_phase
+		value = flag:$PHASE$
+	}
+	set_global_variable = {
+		name = oe_tartaria_reopen_year
+		value = oe_tartaria_order_later_year_value
+	}
+}
+
+# 撤去格局：照发放名单撤家族修正（不止结局者一家），解除胡汉一家的规则，清掉记录。
+# 只撤本 MOD 自己的修正键，不碰与伊比利亚局势共用的 fp2_ 键
+oe_tartaria_order_clear_effect = {
+	every_in_global_list = {
+		variable = oe_tartaria_order_houses
+		oe_tartaria_order_strip_house_effect = yes
+	}
+	clear_global_variable_list = oe_tartaria_order_houses
+	clear_global_variable_list = oe_struggle_ending_culture_list
+	oe_tartaria_forget_effect = { NAME = oe_struggle_conciliation_ending }
+	oe_tartaria_forget_effect = { NAME = oe_struggle_conciliation_coexistence }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_order }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_order_year }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_order_title }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_order_dynasty }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_order_house }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_treaty_end_reason }
+}
+
+oe_tartaria_forget_effect = {
+	if = {
+		limit = { has_global_variable = $NAME$ }
+		remove_global_variable = $NAME$
+	}
+}
+
+# 作用域：家族
+oe_tartaria_order_strip_house_effect = {
+	oe_tartaria_order_strip_one_effect = { MODIFIER = oe_struggle_hostility_house_military_modifier }
+	oe_tartaria_order_strip_one_effect = { MODIFIER = oe_struggle_hostility_house_jimi_modifier }
+	oe_tartaria_order_strip_one_effect = { MODIFIER = oe_struggle_hostility_house_combined_modifier }
+	oe_tartaria_order_strip_one_effect = { MODIFIER = oe_struggle_steppe_house_modifier }
+	oe_tartaria_order_strip_one_effect = { MODIFIER = oe_struggle_conciliation_house_reward_modifier }
+}
+
+oe_tartaria_order_strip_one_effect = {
+	if = {
+		limit = { has_house_modifier = $MODIFIER$ }
+		remove_house_modifier = $MODIFIER$
+	}
+}
+
+# 重开局势。start_struggle 的 start_phase 不能写变量，各阶段分写
+oe_tartaria_reopen_effect = {
+	if = {
+		limit = { global_var:oe_tartaria_broken_phase = flag:hostility }
+		oe_tartaria_start_effect = { PHASE = hostility }
+	}
+	else_if = {
+		limit = { global_var:oe_tartaria_broken_phase = flag:compromise }
+		oe_tartaria_start_effect = { PHASE = compromise }
+	}
+	else = { oe_tartaria_start_effect = { PHASE = opportunity } }
+}
+
+oe_tartaria_start_effect = {
+	oe_tartaria_prepare_start_effect = yes
+	start_struggle = {
+		struggle_type = tartaria_struggle
+		start_phase = struggle_tartaria_phase_$PHASE$
+	}
+	oe_tartaria_notify_effect = { TITLE = oe_tartaria_reopen_msg DESC = oe_tartaria_reopen_msg_$PHASE$_desc }
+}
+
+# 重开之前：清掉待重开的记录、上一轮的 AI 倾向，并让玩家能再看到开场事件
+oe_tartaria_prepare_start_effect = {
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_broken_phase }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_reopen_year }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_treaty_end_reason }
+	every_ruler = {
+		limit = {
+			OR = {
+				has_character_flag = agenda_towards_escalation
+				has_character_flag = agenda_towards_deescalation
+			}
+		}
+		remove_character_flag = agenda_towards_escalation
+		remove_character_flag = agenda_towards_deescalation
+	}
+	every_player = {
+		limit = { has_character_flag = oe_struggle_intro_event_flag }
+		remove_character_flag = oe_struggle_intro_event_flag
+	}
+}
+
+# 通知都城在塞上、华夏或东北亚的玩家
+oe_tartaria_notify_effect = {
+	every_player = {
+		limit = { oe_steppe_rises_notify_trigger = yes }
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = $TITLE$
+			desc = $DESC$
+		}
+	}
+}
+
+# ---- 天骄 ----
+
+# 草原再起：大蒙古国或众汗之汗出现，局势立即转入天骄，不走积分；不限铁木真一家，但同一王朝只算一次。
+# 格局在期而大汗出自别家的，格局随之告破，以天骄重开；出自本家的（元）只记下王朝，格局照旧
+oe_tianjiao_enter_effect = {
+	if = {
+		limit = {
+			title:e_mongol_empire.holder ?= { oe_tianjiao_new_khan_trigger = yes }
+		}
+		title:e_mongol_empire.holder = { save_scope_as = oe_steppe_khan }
+		title:e_mongol_empire = { save_scope_as = oe_steppe_khan_title }
+	}
+	else_if = {
+		limit = {
+			exists = global_var:greatest_of_khans_title
+			global_var:greatest_of_khans_title.holder ?= { oe_tianjiao_new_khan_trigger = yes }
+		}
+		global_var:greatest_of_khans_title.holder = { save_scope_as = oe_steppe_khan }
+		global_var:greatest_of_khans_title = { save_scope_as = oe_steppe_khan_title }
+	}
+	if = {
+		limit = { exists = scope:oe_steppe_khan }
+		set_global_variable = {
+			name = oe_steppe_rises_dynasty
+			value = scope:oe_steppe_khan.dynasty
+		}
+		if = {
+			limit = { exists = struggle:tartaria_struggle }
+			oe_tianjiao_record_effect = { TITLE = scope:oe_steppe_khan_title }
+			if = {
+				limit = {
+					struggle:tartaria_struggle = {
+						NOT = { is_struggle_phase = struggle_tartaria_phase_tianjiao }
+					}
+				}
+				struggle:tartaria_struggle = { change_struggle_phase = struggle_tartaria_phase_tianjiao }
+			}
+			oe_tartaria_notify_effect = { TITLE = oe_steppe_rises_msg DESC = oe_steppe_rises_msg_hostility_desc }
+		}
+		else_if = {
+			limit = {
+				NOT = {
+					AND = {
+						has_global_variable = oe_tartaria_order
+						has_global_variable = oe_tartaria_order_dynasty
+						global_var:oe_tartaria_order_dynasty = scope:oe_steppe_khan.dynasty
+					}
+				}
+			}
+			oe_tartaria_order_clear_effect = yes
+			oe_tianjiao_record_effect = { TITLE = scope:oe_steppe_khan_title }
+			oe_tartaria_prepare_start_effect = yes
+			start_struggle = {
+				struggle_type = tartaria_struggle
+				start_phase = struggle_tartaria_phase_tianjiao
+			}
+			oe_tartaria_notify_effect = { TITLE = oe_steppe_rises_msg DESC = oe_steppe_rises_msg_restart_desc }
+		}
+	}
+}
+
+# 记下本次天骄的大汗头衔。原版的分裂、故事了结变量一经设下便不再清除，
+# 所以进入时已有的另行标记，免得第二位大汗一进来就被旧事推出去
+oe_tianjiao_record_effect = {
+	oe_tianjiao_forget_effect = yes
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_tianjiao_exit }
+	set_global_variable = {
+		name = oe_tartaria_tianjiao_title
+		value = $TITLE$
+	}
+	if = {
+		limit = { has_global_variable = mongol_empire_was_broken_up }
+		set_global_variable = {
+			name = oe_tartaria_tianjiao_old_breakup
+			value = yes
+		}
+	}
+	if = {
+		limit = { has_global_variable = mongol_story_has_ended }
+		set_global_variable = {
+			name = oe_tartaria_tianjiao_old_story_end
+			value = yes
+		}
+	}
+}
+
+oe_tianjiao_forget_effect = {
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_tianjiao_title }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_tianjiao_held_steppe }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_tianjiao_old_breakup }
+	oe_tartaria_forget_effect = { NAME = oe_tartaria_tianjiao_old_story_end }
+}
+
+# 开局与旧存档：已有大汗的，记下王朝与头衔，不触发草原再起（1234、1260、1337 年开局）
+oe_tianjiao_record_present_khan_effect = {
+	title:e_mongol_empire.holder ?= {
+		if = {
+			limit = { exists = dynasty }
+			set_global_variable = {
+				name = oe_steppe_rises_dynasty
+				value = dynasty
+			}
+			oe_tianjiao_record_effect = { TITLE = title:e_mongol_empire }
+		}
+	}
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_tartaria_tianjiao_title }
+			exists = global_var:first_gok
+			exists = global_var:greatest_of_khans_title
+			exists = global_var:greatest_of_khans_title.holder.dynasty
+		}
+		set_global_variable = {
+			name = oe_steppe_rises_dynasty
+			value = global_var:greatest_of_khans_title.holder.dynasty
+		}
+		oe_tianjiao_record_effect = { TITLE = global_var:greatest_of_khans_title }
+	}
+}
+
+# 天骄的出口，按序只取第一条，记一次 1000 分的催化剂，由局势自行转阶段；记分后有三个月过渡，用 oe_tartaria_tianjiao_exit 挡住重复。
+# 1260 年开局两汗并立期间不查。大汗得天下而未满八成的继续天骄；满八成宣告混一天下，由决议结束局势
+oe_tianjiao_check_effect = {
+	if = {
+		limit = {
+			oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+			NOT = { has_global_variable = oe_tartaria_tianjiao_exit }
+			NOT = { has_global_variable = oe_toluid_dispute }
+		}
+		# 曾占漠北过半，才谈得上失去：大汗初起时诸部未必已尽归附
+		if = {
+			limit = {
+				NOT = { has_global_variable = oe_tartaria_tianjiao_held_steppe }
+				has_global_variable = oe_steppe_rises_dynasty
+				global_var:oe_steppe_rises_dynasty = {
+					oe_tartaria_dynasty_mobei_share_value >= oe_tartaria_hegemon_share_value
+				}
+			}
+			set_global_variable = {
+				name = oe_tartaria_tianjiao_held_steppe
+				value = yes
+			}
+		}
+		# 一、大汗国分裂。原版在分裂里先设此变量、再了结故事，所以先查
+		if = {
+			limit = {
+				has_global_variable = mongol_empire_was_broken_up
+				NOT = { has_global_variable = oe_tartaria_tianjiao_old_breakup }
+			}
+			oe_tianjiao_exit_effect = { EXIT = sundered }
+		}
+		# 二、大汗仍在而失去漠北（按王朝合计）
+		else_if = {
+			limit = {
+				has_global_variable = oe_tartaria_tianjiao_held_steppe
+				oe_tianjiao_throne_stands_trigger = yes
+				global_var:oe_steppe_rises_dynasty = {
+					oe_tartaria_dynasty_mobei_share_value < oe_tartaria_hegemon_share_value
+				}
+			}
+			oe_tianjiao_exit_effect = { EXIT = steppe_lost }
+		}
+		# 三、征伐收场或汗位已失：漠北仍有霸主的算分裂，没有的算汗统断绝
+		else_if = {
+			limit = { oe_tianjiao_ended_trigger = yes }
+			if = {
+				limit = { has_global_variable = oe_tartaria_hegemon }
+				oe_tianjiao_exit_effect = { EXIT = sundered }
+			}
+			else = { oe_tianjiao_exit_effect = { EXIT = no_heir } }
+		}
+	}
+}
+
+oe_tianjiao_exit_effect = {
+	set_global_variable = {
+		name = oe_tartaria_tianjiao_exit
+		value = yes
+	}
+	oe_tartaria_catalyst_plain_effect = { CATALYST = catalyst_oe_tianjiao_$EXIT$ }
+	oe_tartaria_notify_effect = { TITLE = oe_tianjiao_end_msg DESC = oe_tianjiao_end_msg_$EXIT$_desc }
+	oe_tianjiao_forget_effect = yes
+}
+
+# ---- 旧存档 ----
+
+# 只跑一次；新开局在进入游戏时已设 oe_tartaria_migrated。
+# 旧版结局之后只留下效果、没有格局记录，这里按留下的变量与修正补记，三十年间隔视为已满
+oe_tartaria_migrate_effect = {
+	if = {
+		limit = { NOT = { has_global_variable = oe_tartaria_migrated } }
+		set_global_variable = {
+			name = oe_tartaria_migrated
+			value = yes
+		}
+		oe_tianjiao_record_present_khan_effect = yes
+		if = {
+			limit = {
+				NOT = { exists = struggle:tartaria_struggle }
+				NOT = { has_global_variable = oe_tartaria_order }
+			}
+			oe_tartaria_migrate_order_effect = yes
+		}
+		oe_tartaria_forget_effect = { NAME = oe_steppe_rises_done }
+		oe_tartaria_forget_effect = { NAME = oe_struggle_compromise_ending }
+	}
+}
+
+oe_tartaria_migrate_order_effect = {
+	# 征服结局的三个方略是本 MOD 自己的键，可以按键找回；和解结局的家族修正与伊比利亚局势同键，分不出来，留着不动
+	every_independent_ruler = {
+		limit = {
+			house ?= { oe_struggle_hostility_house_trigger = yes }
+		}
+		oe_tartaria_order_record_house_effect = yes
+	}
+	if = {
+		limit = {
+			title:h_china.holder.house ?= { oe_struggle_hostility_house_trigger = yes }
+		}
+		oe_tartaria_migrate_record_effect = { ORDER = unified TITLE = title:h_china }
+	}
+	else_if = {
+		limit = {
+			has_global_variable = oe_struggle_conciliation_ending
+			exists = title:h_china.holder
+		}
+		oe_tartaria_migrate_record_effect = { ORDER = fusion TITLE = title:h_china }
+	}
+	else_if = {
+		limit = {
+			has_global_variable = oe_struggle_conciliation_ending
+			any_independent_ruler = {
+				highest_held_title_tier >= tier_empire
+				oe_tartaria_region_share_value >= oe_tartaria_fusion_hold_share_value
+			}
+		}
+		ordered_independent_ruler = {
+			limit = { highest_held_title_tier >= tier_empire }
+			order_by = oe_tartaria_region_share_value
+			primary_title = { save_scope_as = oe_tt_fusion_title }
+		}
+		oe_tartaria_migrate_record_effect = { ORDER = fusion TITLE = scope:oe_tt_fusion_title }
+	}
+	# 岁贡也可能出自南北议和，所以放在后面
+	else_if = {
+		limit = { oe_tartaria_treaty_in_force_trigger = yes }
+		oe_tartaria_migrate_record_effect = { ORDER = treaty TITLE = global_var:oe_struggle_compromise_tribute_receiver_title }
+	}
+	# 认不出格局的：撤掉残留效果，当年以迁徙重开
+	else = {
+		oe_tartaria_order_clear_effect = yes
+		oe_tartaria_order_reopen_now_effect = { PHASE = opportunity }
+	}
+}
+
+oe_tartaria_migrate_record_effect = {
+	set_global_variable = {
+		name = oe_tartaria_order
+		value = flag:$ORDER$
+	}
+	set_global_variable = {
+		name = oe_tartaria_order_year
+		value = {
+			value = current_year
+			subtract = oe_tartaria_reopen_years_value
+		}
+	}
+	set_global_variable = {
+		name = oe_tartaria_order_title
+		value = $TITLE$
+	}
+	$TITLE$.holder ?= {
+		if = {
+			limit = { exists = dynasty }
+			set_global_variable = {
+				name = oe_tartaria_order_dynasty
+				value = dynasty
+			}
+		}
+		if = {
+			limit = { exists = house }
+			set_global_variable = {
+				name = oe_tartaria_order_house
+				value = house
+			}
+		}
+	}
+}
