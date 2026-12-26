@@ -491,3 +491,85 @@ oe_tianjiao_ended_trigger = {
 		}
 	}
 }
+
+# ---- 失去天下与荣誉帝号 ----
+
+# 任意作用域。宋元之争与南北并立期间自有收场（灭宋时特意不给旧主宣称），失去天下的结算与直接入对峙都不介入
+oe_tartaria_loss_story_trigger = {
+	OR = {
+		has_global_variable = oe_sy_active
+		has_global_variable = oe_sy_coexist
+	}
+}
+
+# on_title_gain 专用（root 新主，scope:title、scope:previous_holder、scope:transfer_type）：天下或中原五帝国被外姓夺去。
+# 传承、禅让、授予、推选等不算；本 MOD 的同姓让位也写成 usurped，所以再排除同一王朝。
+# 受命于天的战争也写成 created，与乱世后重建天下相同，所以另看此前天下是否无主；中原五帝国的 created 是新建，不算
+oe_tartaria_throne_seized_trigger = {
+	exists = scope:previous_holder
+	NOT = { this = scope:previous_holder }
+	scope:title = {
+		OR = {
+			this = title:h_china
+			this = title:e_zhongyuan
+			this = title:e_yongliang
+			this = title:e_jingyang
+			this = title:e_liangyi
+			this = title:e_lingnan
+		}
+	}
+	NOR = {
+		scope:transfer_type ?= flag:inheritance
+		scope:transfer_type ?= flag:abdication
+		scope:transfer_type ?= flag:stepped_down
+		scope:transfer_type ?= flag:appointment
+		scope:transfer_type ?= flag:appointment_succession
+		scope:transfer_type ?= flag:granted
+		scope:transfer_type ?= flag:election
+		scope:transfer_type ?= flag:term_end
+	}
+	trigger_if = {
+		limit = { scope:transfer_type ?= flag:created }
+		scope:title = title:h_china
+		NOT = { has_global_variable = oe_tartaria_china_vacant }
+	}
+	trigger_if = {
+		limit = { exists = scope:previous_holder.dynasty }
+		NOT = { dynasty ?= scope:previous_holder.dynasty }
+	}
+}
+
+# 作用域：人物。持有荣誉帝号（oe_tartaria_honorary_grant_effect）
+oe_tartaria_has_honorary_trigger = {
+	any_held_title = { has_variable = oe_tartaria_honorary }
+}
+
+# 作用域：人物。没有荣誉帝号以外的帝国级以上头衔
+oe_tartaria_no_real_empire_trigger = {
+	NOT = {
+		any_held_title = {
+			tier >= tier_empire
+			NOT = { has_variable = oe_tartaria_honorary }
+		}
+	}
+}
+
+# 作用域：人物。只凭荣誉帝号称帝
+oe_tartaria_honorary_only_trigger = {
+	oe_tartaria_has_honorary_trigger = yes
+	oe_tartaria_no_real_empire_trigger = yes
+}
+
+# 作用域：人物。荣誉帝号该取消了：称臣（成为他人封臣，或向天下之主朝贡）、失地、重得天下或另有帝国
+oe_tartaria_honorary_void_trigger = {
+	oe_tartaria_has_honorary_trigger = yes
+	OR = {
+		is_independent_ruler = no
+		is_landed = no
+		oe_tartaria_no_real_empire_trigger = no
+		AND = {
+			exists = title:h_china.holder
+			is_tributary_of_suzerain_or_above = title:h_china.holder
+		}
+	}
+}

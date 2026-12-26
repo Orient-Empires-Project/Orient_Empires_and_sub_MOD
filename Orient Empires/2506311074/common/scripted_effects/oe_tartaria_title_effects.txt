@@ -59,3 +59,377 @@ oe_tartaria_drift_guard_effect = {
 		}
 	}
 }
+
+# ---- 失去天下 ----
+
+# 天下此刻有没有主。受命于天的战争与乱世后重建天下，转移方式都写作 created，靠这个变量分辨：
+# 天下无主时设下，有主后次日（oe_struggle.0941）或年度检查时清去，当日的各处判断仍读得到旧值
+oe_tartaria_china_vacancy_sync_effect = {
+	if = {
+		limit = {
+			exists = title:h_china.holder
+			has_global_variable = oe_tartaria_china_vacant
+		}
+		remove_global_variable = oe_tartaria_china_vacant
+	}
+	else_if = {
+		limit = {
+			NOT = { exists = title:h_china.holder }
+			NOT = { has_global_variable = oe_tartaria_china_vacant }
+		}
+		set_global_variable = {
+			name = oe_tartaria_china_vacant
+			value = yes
+		}
+	}
+}
+
+# 作用域：旧主。失去天下或中原帝国的当日，只记下是哪个头衔、原叫什么，次日由 oe_struggle.0940 统一结算：
+# 战争收尾时头衔分几批交割，同一天可能接连失去几个帝号，当场判断会错发、叠发。
+# 国号须当日抄下，次日新主可能已改国号：抄在一个无人持有的头衔上，只作存名之用；它若不能过夜，改用家族所记的国号
+oe_tartaria_note_loss_effect = {
+	if = {
+		limit = {
+			OR = {
+				NOT = { has_variable = oe_tartaria_lost_title }
+				$TITLE$ = title:h_china
+			}
+		}
+		set_variable = {
+			name = oe_tartaria_lost_title
+			value = $TITLE$
+			days = 5
+		}
+		if = {
+			limit = {
+				$TITLE$ = { oe_title_has_guohao_trigger = yes }
+				# 荣誉帝号只给北族；华夏旧主另有帝国头衔的，才用得上旧国号
+				OR = {
+					culture = { NOT = { has_cultural_pillar = heritage_chinese } }
+					any_held_title = { tier = tier_empire }
+				}
+			}
+			$TITLE$ = { save_scope_as = target }
+			create_dynamic_title = {
+				tier = empire
+				name = TITLE_NAME_FROM_TARGET
+			}
+			scope:new_title = {
+				save_scope_as = oe_tt_name_title
+				set_landless_title = yes
+				set_no_automatic_claims = yes
+				set_delete_on_destroy = yes
+				set_coa = scope:target
+			}
+			set_variable = {
+				name = oe_tartaria_lost_name
+				value = scope:oe_tt_name_title
+				days = 5
+			}
+			set_variable = {
+				name = oe_tartaria_lost_guohao
+				value = yes
+				days = 5
+			}
+		}
+		trigger_event = {
+			id = oe_struggle.0940
+			days = 1
+		}
+	}
+}
+
+# 给 TITLE 取所失头衔原来的国号。root 须为旧主（new_realm_title_name_from_var 读 root 的变量）
+oe_tartaria_name_by_lost_effect = {
+	if = {
+		limit = { exists = var:oe_tartaria_lost_name }
+		var:oe_tartaria_lost_name = { save_scope_as = target }
+		$TITLE$ = { set_title_name_dynamic = TITLE_NAME_FROM_TARGET }
+	}
+	else_if = {
+		limit = {
+			house ?= { has_variable = dynn_title }
+		}
+		set_variable = {
+			name = new_realm_title_name
+			value = house.var:dynn_title
+		}
+		$TITLE$ = { set_title_name_dynamic = new_realm_title_name_from_var }
+		remove_variable = new_realm_title_name
+	}
+	else_if = {
+		limit = {
+			dynasty ?= { has_variable = dynn_title }
+		}
+		set_variable = {
+			name = new_realm_title_name
+			value = dynasty.var:dynn_title
+		}
+		$TITLE$ = { set_title_name_dynamic = new_realm_title_name_from_var }
+		remove_variable = new_realm_title_name
+	}
+}
+
+# root = 旧主，失去天下或中原帝国的次日（oe_struggle.0940）。仍独立有地才结算：
+#   失去天下：得对天下的宣称；自有不属天下的帝国头衔的，沿用旧国号（北元仍称大元），并得到他完全控制的塞外王国；
+#             仍据华夏两成以上的，第五天进入南北对峙（oe_struggle.0942）
+#   没有帝号的北族：得同名荣誉帝号
+# 旧主的帝国头衔若都在天下之内，塞外王国不划给他，否则塞外会随之并入天下；也不另立帝国，只给宣称
+oe_tartaria_lose_china_effect = {
+	if = {
+		limit = {
+			has_variable = oe_tartaria_lost_title
+			is_independent_ruler = yes
+			is_landed = yes
+			NOT = { has_title = var:oe_tartaria_lost_title }
+		}
+		if = {
+			limit = { var:oe_tartaria_lost_title = title:h_china }
+			add_pressed_claim = title:h_china
+			if = {
+				limit = {
+					has_variable = oe_tartaria_lost_guohao
+					primary_title = {
+						tier = tier_empire
+						# 都护府另有定名与撤销办法
+						NOR = {
+							has_variable = oe_tartaria_honorary
+							has_variable = oe_protectorate
+						}
+					}
+				}
+				primary_title = { save_scope_as = oe_tt_heir_title }
+				oe_tartaria_name_by_lost_effect = { TITLE = scope:oe_tt_heir_title }
+			}
+			oe_tartaria_pick_outer_empire_effect = yes
+			if = {
+				limit = { exists = scope:oe_tt_outer_empire }
+				oe_tartaria_outer_dejure_effect = { EMPIRE = scope:oe_tt_outer_empire }
+			}
+			if = {
+				limit = { is_ai = no }
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_tartaria_lost_china_msg
+					desc = oe_tartaria_lost_china_msg_desc
+				}
+			}
+			# 等改朝换代的阶段切换先落定
+			if = {
+				limit = { oe_standoff_region_share_value >= oe_standoff_side_share_value }
+				trigger_event = {
+					id = oe_struggle.0942
+					days = 4
+				}
+			}
+		}
+		if = {
+			limit = {
+				oe_tartaria_has_honorary_trigger = no
+				oe_tartaria_no_real_empire_trigger = yes
+				culture = { NOT = { has_cultural_pillar = heritage_chinese } }
+			}
+			oe_tartaria_honorary_grant_effect = yes
+		}
+	}
+	oe_tartaria_forget_own_effect = { NAME = oe_tartaria_lost_title }
+	oe_tartaria_forget_own_effect = { NAME = oe_tartaria_lost_name }
+	oe_tartaria_forget_own_effect = { NAME = oe_tartaria_lost_guohao }
+}
+
+# 作用域：人物。删去可能不存在的变量
+oe_tartaria_forget_own_effect = {
+	if = {
+		limit = { has_variable = $NAME$ }
+		remove_variable = $NAME$
+	}
+}
+
+# 供明朝剧本的开局效果调用：开局时已失天下的旧主（北元），补齐宣称、国号、塞外王国或荣誉帝号，次日生效。
+# 国号按家族所记（dynn_title）。目前没有调用处
+oe_tartaria_lost_china_setup_effect = {
+	$LOSER$ = {
+		set_variable = {
+			name = oe_tartaria_lost_title
+			value = title:h_china
+			days = 5
+		}
+		set_variable = {
+			name = oe_tartaria_lost_guohao
+			value = yes
+			days = 5
+		}
+		trigger_event = {
+			id = oe_struggle.0940
+			days = 1
+		}
+	}
+}
+
+# ---- 荣誉帝号 ----
+# 北族失去天下或中原帝国、又别无帝号的，沿用旧国号称帝（元顺帝北走后仍称大元）。纯属虚号：
+# 不带任何法理，不凭它成立南北对峙，也不妨碍日后正式建国。称臣、失地、重得天下或另有帝国时取消
+
+# root = 受封者，须独立有地；由 oe_tartaria_lose_china_effect 调用
+oe_tartaria_honorary_grant_effect = {
+	save_scope_as = oe_tt_hon_holder
+	primary_title = { save_scope_as = old_title }
+	# 不弹选国号，不发开国、复国君主：他本是失国之君
+	set_variable = {
+		name = oe_guohao_recent
+		value = 99
+		days = 2
+	}
+	set_variable = {
+		name = oe_chaos_no_imperial_award
+		value = yes
+		days = 2
+	}
+	create_dynamic_title = {
+		tier = empire
+		name = NEW_CREATED_TITLE_NAME
+	}
+	# 立即另存：建宗族头衔等也会写 scope:new_title
+	scope:new_title = { save_scope_as = oe_tt_hon_title }
+	create_title_and_vassal_change = {
+		type = granted
+		save_scope_as = oe_tt_hon_change
+		add_claim_on_loss = no
+	}
+	scope:oe_tt_hon_title = {
+		set_landless_title = yes
+		set_no_automatic_claims = yes
+		set_always_follows_primary_heir = yes
+		set_delete_on_destroy = yes
+		set_can_be_named_after_dynasty = no
+		set_color_from_title = scope:old_title
+		set_coa = scope:old_title
+		set_capital_county = scope:oe_tt_hon_holder.capital_county
+		# 先标记再授予：on_title_gain、on_rank_up 里要认得它
+		set_variable = {
+			name = oe_tartaria_honorary
+			value = yes
+		}
+		change_title_holder = {
+			holder = scope:oe_tt_hon_holder
+			change = scope:oe_tt_hon_change
+		}
+	}
+	resolve_title_and_vassal_change = scope:oe_tt_hon_change
+	set_primary_title_to = scope:oe_tt_hon_title
+	# 名字与旗号放在授予之后：原版升格时会把原王国的国号搬到新的主头衔上
+	oe_tartaria_name_by_lost_effect = { TITLE = scope:oe_tt_hon_title }
+	if = {
+		limit = { exists = var:oe_tartaria_lost_name }
+		scope:oe_tt_hon_title = { set_coa = scope:target }
+	}
+	if = {
+		limit = { is_ai = no }
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_tartaria_honorary_gained_msg
+			desc = oe_tartaria_honorary_gained_msg_desc
+			left_icon = scope:oe_tt_hon_title
+		}
+	}
+}
+
+# 作用域：人物。取消荣誉帝号
+oe_tartaria_honorary_remove_effect = {
+	if = {
+		limit = { oe_tartaria_has_honorary_trigger = yes }
+		random_held_title = {
+			limit = { has_variable = oe_tartaria_honorary }
+			save_scope_as = oe_tt_hon_old
+		}
+		# 原版升格时把行政制君主的头衔军团移到了新的主头衔上，取消前移回其余最高的头衔
+		if = {
+			limit = {
+				scope:oe_tt_hon_old = {
+					any_title_maa_regiment = { count >= 1 }
+				}
+				any_held_title = {
+					tier >= tier_duchy
+					is_landless_type_title = no
+				}
+			}
+			ordered_held_title = {
+				limit = {
+					tier >= tier_duchy
+					is_landless_type_title = no
+				}
+				order_by = tier
+				save_scope_as = oe_tt_hon_maa_title
+			}
+			scope:oe_tt_hon_old = { transfer_title_maa_ownership = scope:oe_tt_hon_maa_title }
+		}
+		destroy_title = scope:oe_tt_hon_old
+	}
+}
+
+# 作用域：人物。该取消的取消（oe_struggle.0943 与年度检查）
+oe_tartaria_honorary_check_effect = {
+	if = {
+		limit = { oe_tartaria_honorary_void_trigger = yes }
+		oe_tartaria_honorary_remove_effect = yes
+		if = {
+			limit = { is_ai = no }
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_tartaria_honorary_lost_msg
+				desc = oe_tartaria_honorary_lost_msg_desc
+			}
+		}
+	}
+}
+
+# 作用域：人物。称臣、失地、得帝国的当时只排定次日再查，免得在头衔、封臣交割途中销毁头衔
+oe_tartaria_honorary_schedule_check_effect = {
+	if = {
+		limit = { oe_tartaria_has_honorary_trigger = yes }
+		trigger_event = {
+			id = oe_struggle.0943
+			days = 1
+		}
+	}
+}
+
+# 年度兜底，并扣回漂向荣誉帝号的法理：虚号不带任何法理
+oe_tartaria_honorary_check_all_effect = {
+	every_ruler = {
+		limit = {
+			highest_held_title_tier >= tier_empire
+			oe_tartaria_has_honorary_trigger = yes
+		}
+		random_held_title = {
+			limit = { has_variable = oe_tartaria_honorary }
+			save_scope_as = oe_tt_hon_drift
+		}
+		every_realm_county = {
+			limit = {
+				kingdom ?= { de_jure_drifting_towards = scope:oe_tt_hon_drift }
+			}
+			kingdom = {
+				change_de_jure_drift_progress = {
+					target = scope:oe_tt_hon_drift
+					value = -100
+				}
+			}
+		}
+		oe_tartaria_honorary_check_effect = yes
+	}
+}
+
+# 作用域：建国者。正式建国时承袭荣誉帝号的国号，虚号随即取消。TITLE 为新帝国。
+# 须在授开国、复国君主之前调用，否则虚号会被当成已有的帝号
+oe_tartaria_honorary_succeed_effect = {
+	if = {
+		limit = { oe_tartaria_has_honorary_trigger = yes }
+		random_held_title = {
+			limit = { has_variable = oe_tartaria_honorary }
+			save_scope_as = target
+		}
+		$TITLE$ = { set_title_name_dynamic = TITLE_NAME_FROM_TARGET }
+		oe_tartaria_honorary_remove_effect = yes
+	}
+}
