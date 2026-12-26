@@ -1,18 +1,20 @@
 ﻿namespace = oe_struggle
 
-# Setting AI Intent
+# 塞上局势 AI 倾向：局内君主分为主战（agenda_towards_escalation）与主和（agenda_towards_deescalation）两派。
+# 标记名不能改，原版送礼、监禁、密谋等交互都在读。所有阶段同一套掷法：主战一律用 hostility 修正，主和一律用 conciliation 修正。
+# 掷取前后的计数变量供 oe_struggle_set_ai_agenda_common_modifiers 平衡两派人数，由 oe_struggle_apply_ai_agenda_effect 累加，都挂在 root 上
+
+# 局势开始与换阶段时重分。root 为局势
 oe_struggle.0003 = {
 	hidden = yes
-	scope = none
 	scope = struggle
 
-	trigger = { # Should not need this, but, redundancy check! -h
+	trigger = {
 		exists = struggle:tartaria_struggle
-		struggle:tartaria_struggle = { any_involved_ruler = { count > 0 } } # For when the conflict is ongoing but nobody is left to fight it
+		struggle:tartaria_struggle = { any_involved_ruler = { count > 0 } }
 	}
 
 	immediate = {
-		# prepare needed variables; they will be destroyed at the end of the immediate
 		set_variable = {
 			name = agents_for_escalation
 			value = 0
@@ -22,196 +24,58 @@ oe_struggle.0003 = {
 			value = 0
 		}
 
-		# Go through the characters to distribute them between the potential transitions
+		# 先清掉所有人的旧倾向，否则标记一生不变，换了阶段仍按旧倾向行事；
+		# 清完再掷，免得按亲友的旧倾向取舍
 		struggle:tartaria_struggle = {
-				every_involved_ruler = {
-					limit = { is_alive = yes }
-					#######################
-					# Play cue track
-					######################
-					if = {
-						limit = { is_ai = no }
-						play_music_cue = "mx_Struggle_Opening"
-					}
-
-					#######################
-					# Check existing flags
-					######################
-					if = {
-						limit = { has_character_flag = agenda_towards_escalation }
-
-					root = {
-						change_variable = {
-							name = agents_for_escalation
-							add = 1
-						}
-					}
+			every_involved_ruler = {
+				limit = { is_alive = yes }
+				remove_character_flag = agenda_towards_escalation
+				remove_character_flag = agenda_towards_deescalation
+				if = {
+					limit = { is_ai = no }
+					play_music_cue = "mx_Struggle_Opening"
 				}
-				else_if = {
-					limit = { has_character_flag = agenda_towards_deescalation }
-					root = {
-						change_variable = {
-							name = agents_for_deescalation
-							add = 1
+			}
+			every_involved_ruler = {
+				limit = { is_alive = yes }
+				random_list = {
+					# 主战：推向敌对
+					100 = {
+						oe_struggle_set_ai_agenda_common_modifiers = {
+							PHASE = hostility
+							INTENT = escalation
 						}
+						oe_struggle_apply_ai_agenda_effect = { INTENT = escalation }
 					}
-				}
-				else = { # Set a flag
-					#############################
-					# Current Phase: Opportunity
-					#############################
-					if = {
-						limit = { root = { is_struggle_phase = struggle_tartaria_phase_opportunity } }
-						random_list = {
-							# Working towards Hostility
-							# It should be for characters looking for direct conflicts and domination, with the will and ability to expand their realms
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = hostility
-									INTENT = escalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = escalation
-								}
-							}
-							# Working towards Conciliation
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = conciliation
-									INTENT = deescalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = deescalation
-								}
-							}
+					# 主和：推向涵化
+					100 = {
+						oe_struggle_set_ai_agenda_common_modifiers = {
+							PHASE = conciliation
+							INTENT = deescalation
 						}
-					}
-
-					#############################
-					# Current Phase: Hostility
-					#############################
-					if = {
-						limit = { root = { is_struggle_phase = struggle_tartaria_phase_hostility } }
-						random_list = {
-							# Working towards Hostility: it means that the character wants to stay in
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = hostility
-									INTENT = escalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = escalation
-								}
-							}
-							# Working towards Compromise
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = compromise
-									INTENT = deescalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = deescalation
-								}
-							}
-						}
-					}
-
-					#############################
-					# Current Phase: Compromise
-					#############################
-					if = {
-						limit = { root = { is_struggle_phase = struggle_tartaria_phase_compromise } }
-						random_list = {
-
-							# Working towards Opportunity
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = opportunity
-									INTENT = escalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = escalation
-								}
-							}
-							# Working towards Compromise: they want to stay in the same phase
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = compromise
-									INTENT = deescalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = deescalation
-								}
-							}
-						}
-					}
-
-					#############################
-					# Current Phase: Conciliation
-					#############################
-					if = {
-						limit = { root = { is_struggle_phase = struggle_tartaria_phase_conciliation } }
-						random_list = {
-							# Working towards Compromise
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = compromise
-									INTENT = escalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = escalation
-								}
-							}
-							# Working towards Conciliation: they want to stay in the same phase
-							100 = {
-								# Odds modifiers
-								oe_struggle_set_ai_agenda_common_modifiers = {
-									PHASE = conciliation
-									INTENT = deescalation
-								}
-
-								# Apply effects
-								oe_struggle_apply_ai_agenda_effect = {
-									INTENT = deescalation
-								}
-							}
-						}
+						oe_struggle_apply_ai_agenda_effect = { INTENT = deescalation }
 					}
 				}
 			}
 		}
 
-		# Clean variables
 		remove_variable = agents_for_escalation
 		remove_variable = agents_for_deescalation
 	}
 }
 
-# Set AI Intent on join
+# 新入局的君主，只在还没有倾向时掷。root 为该君主
 oe_struggle.004 = {
 	hidden = yes
 	scope = none
+
+	trigger = {
+		exists = struggle:tartaria_struggle
+		NOR = {
+			has_character_flag = agenda_towards_escalation
+			has_character_flag = agenda_towards_deescalation
+		}
+	}
 
 	immediate = {
 		set_variable = {
@@ -223,205 +87,53 @@ oe_struggle.004 = {
 			value = 0
 		}
 
-		############################
-		# Update the variables
-		############################
+		# 数出现有两派人数
 		struggle:tartaria_struggle = {
 			every_involved_ruler = {
-				limit = { is_alive = yes }
-				if = {
-					limit = { has_character_flag = agenda_towards_escalation }
-					root = {
-						change_variable = {
-							name = agents_for_escalation
-							add = 1
-						}
-					}
+				limit = {
+					is_alive = yes
+					has_character_flag = agenda_towards_escalation
 				}
-				else_if = {
-					limit = { has_character_flag = agenda_towards_deescalation }
-					root = {
-						change_variable = {
-							name = agents_for_deescalation
-							add = 1
-						}
+				root = {
+					change_variable = {
+						name = agents_for_escalation
+						add = 1
 					}
 				}
 			}
-		}
-
-		if = {
-			limit = {
-				NOR = {
-					has_character_flag = agenda_towards_escalation
+			every_involved_ruler = {
+				limit = {
+					is_alive = yes
 					has_character_flag = agenda_towards_deescalation
 				}
-			}
-
-			#############################
-			# Current Phase: Opportunity
-			#############################
-			if = {
-				limit = {
-					any_character_struggle = {
-						is_struggle_type = tartaria_struggle
-						is_struggle_phase = struggle_tartaria_phase_opportunity
-					}
-				}
-				random_list = {
-					# Working towards Hostility
-					# It should be for characters looking for direct conflicts and domination, with the will and ability to expand their realms
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = hostility
-							INTENT = escalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = escalation
-						}
-					}
-					# Working towards Conciliation
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = conciliation
-							INTENT = deescalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = deescalation
-						}
-					}
-				}
-			}
-
-			#############################
-			# Current Phase: Hostility
-			#############################
-			if = {
-				limit = { 
-					any_character_struggle = {
-						is_struggle_type = tartaria_struggle
-						is_struggle_phase = struggle_tartaria_phase_hostility
-					}
-				}
-				random_list = {
-					# Working towards Hostility: it means that the character wants to stay in
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = hostility
-							INTENT = escalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = escalation
-						}
-					}
-					# Working towards Compromise
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = compromise
-							INTENT = deescalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = deescalation
-						}
-					}
-				}
-			}
-
-			#############################
-			# Current Phase: Compromise
-			#############################
-			if = {
-				limit = {
-					any_character_struggle = {
-						is_struggle_type = tartaria_struggle
-						is_struggle_phase = struggle_tartaria_phase_compromise
-					}
-				}
-				random_list = {
-
-					# Working towards Opportunity
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = opportunity
-							INTENT = escalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = escalation
-						}
-					}
-					# Working towards Compromise: they want to stay in the same phase
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = compromise
-							INTENT = deescalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = deescalation
-						}
-					}
-				}
-			}
-
-			#############################
-			# Current Phase: Conciliation
-			#############################
-			if = {
-				limit = {
-					any_character_struggle = {
-						is_struggle_type = tartaria_struggle
-						is_struggle_phase = struggle_tartaria_phase_conciliation
-					}
-				}
-				random_list = {
-					# Working towards Compromise
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = compromise
-							INTENT = escalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = escalation
-						}
-					}
-					# Working towards Conciliation: they want to stay in the same phase
-					100 = {
-						# Odds modifiers
-						oe_struggle_set_ai_agenda_common_modifiers = {
-							PHASE = conciliation
-							INTENT = deescalation
-						}
-
-						# Apply effects
-						oe_struggle_apply_ai_agenda_effect = {
-							INTENT = deescalation
-						}
+				root = {
+					change_variable = {
+						name = agents_for_deescalation
+						add = 1
 					}
 				}
 			}
 		}
 
-		# Clean variables
+		random_list = {
+			# 主战：推向敌对
+			100 = {
+				oe_struggle_set_ai_agenda_common_modifiers = {
+					PHASE = hostility
+					INTENT = escalation
+				}
+				oe_struggle_apply_ai_agenda_effect = { INTENT = escalation }
+			}
+			# 主和：推向涵化
+			100 = {
+				oe_struggle_set_ai_agenda_common_modifiers = {
+					PHASE = conciliation
+					INTENT = deescalation
+				}
+				oe_struggle_apply_ai_agenda_effect = { INTENT = deescalation }
+			}
+		}
+
 		remove_variable = agents_for_escalation
 		remove_variable = agents_for_deescalation
 	}
