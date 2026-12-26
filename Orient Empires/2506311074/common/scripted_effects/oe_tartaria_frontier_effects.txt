@@ -255,3 +255,88 @@ oe_tartaria_border_trade_effect = {
 		}
 	}
 }
+
+# ---- 天骄阶段各方选项 ----
+
+# 遣使大汗，纳币缓兵。需要 scope:oe_khan_payer（纳贡者）、scope:oe_khan（大汗）。
+# 双方停战五年：原版大汗挑选征伐对象时跳过停战与结盟者（mongol_war_target_evaluation_and_declaration_effect、gok_war_target_evaluation_and_declaration_effect），
+# 所以停战、联姻结盟都能缓兵
+oe_tianjiao_tribute_accept_effect = {
+	scope:oe_khan_payer = {
+		pay_treasury_or_gold = {
+			target = scope:oe_khan
+			value = major_treasury_or_gold_value
+		}
+		add_truce_both_ways = {
+			character = scope:oe_khan
+			days = oe_tianjiao_tribute_truce_days_value
+			name = OE_TRUCE_TARTARIA_KHAN
+		}
+		if = {
+			limit = { is_ai = no }
+			send_interface_toast = {
+				type = event_toast_effect_good
+				title = oe_tianjiao_tribute_accepted_toast
+				left_icon = scope:oe_khan
+				custom_tooltip = oe_tianjiao_tribute_accepted_tt
+			}
+		}
+	}
+	scope:oe_khan = {
+		add_prestige = medium_prestige_gain
+		add_opinion = {
+			target = scope:oe_khan_payer
+			modifier = pleased_opinion
+			opinion = 15
+		}
+	}
+}
+
+# 作用域：迁都者。选定新都：境内塞上以外最繁荣的一郡，自领的优先
+oe_tianjiao_pick_refuge_effect = {
+	save_scope_as = oe_refuge_lord
+	ordered_realm_county = {
+		limit = { oe_tianjiao_refuge_county_trigger = yes }
+		order_by = {
+			value = prosperity_level
+			if = {
+				limit = { holder = scope:oe_refuge_lord }
+				add = 10
+			}
+		}
+		save_scope_as = oe_refuge_capital
+	}
+}
+
+# 作用域：发起人。与至多三位邻近的草原君主结盟
+oe_tianjiao_league_effect = {
+	save_scope_as = oe_league_leader
+	ordered_neighboring_top_liege_realm_owner = {
+		limit = { oe_tianjiao_league_candidate_trigger = yes }
+		order_by = max_military_strength
+		max = 3
+		check_range_bounds = no
+		save_scope_as = oe_league_ally
+		scope:oe_league_leader = {
+			create_alliance = {
+				target = scope:oe_league_ally
+				allied_through_owner = scope:oe_league_leader
+				allied_through_target = scope:oe_league_ally
+			}
+		}
+		oe_tianjiao_league_modifier_effect = yes
+	}
+	oe_tianjiao_league_modifier_effect = yes
+}
+
+# 作用域：人物
+oe_tianjiao_league_modifier_effect = {
+	if = {
+		limit = { has_character_modifier = oe_tartaria_league_modifier }
+		remove_character_modifier = oe_tartaria_league_modifier
+	}
+	add_character_modifier = {
+		modifier = oe_tartaria_league_modifier
+		years = 10
+	}
+}
