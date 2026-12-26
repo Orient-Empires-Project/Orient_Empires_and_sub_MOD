@@ -5,6 +5,11 @@ oe_standoff_update_rival_effect = {
 	situation:dynastic_cycle ?= {
 		if = {
 			limit = { has_variable = oe_standoff_rival }
+			# 先存下旧对手再清：oe_standoff_rival_trigger 要认它，免得只有荣誉帝号的旧对手一跌破两成就被除名
+			if = {
+				limit = { exists = var:oe_standoff_rival }
+				var:oe_standoff_rival = { save_scope_as = oe_standoff_old_rival }
+			}
 			remove_variable = oe_standoff_rival
 		}
 	}
@@ -52,7 +57,8 @@ oe_standoff_notify_effect = {
 }
 
 # 任意作用域。议和成立：天命局势在危世、新朝征服时直接进入南北对峙，其余阶段无事发生。
-# 南北对峙不在任何阶段的积分去向里（仿原版的新朝征服），只由这里进入：南北议和、塞上局势“划界而治”结局（oe_struggle.0901）；历史上的 1141 年绍兴和议在历史文件里直接切换
+# 南北对峙不在任何阶段的积分去向里（仿原版的新朝征服），只由这里（南北议和）与 oe_standoff_enter_by_loss_effect（丢天下）进入；
+# 历史上的 1141 年绍兴和议在历史文件里直接切换
 oe_standoff_enter_by_treaty_effect = {
 	if = {
 		limit = { oe_standoff_enter_phase_trigger = yes }
@@ -62,6 +68,30 @@ oe_standoff_enter_by_treaty_effect = {
 				situation_top_sub_region = {
 					change_phase = { phase = situation_dynastic_cycle_phase_standoff }
 				}
+			}
+		}
+	}
+}
+
+# 作用域：失去天下的旧主（oe_struggle.0942）。仍独立称帝、与新天子接壤、据华夏两成以上，即成南北对峙。
+# 不查合计六成与两倍之差：那是平时议和的门槛，这里已是既成之势；日后维持不住，由每年的均势破裂推回危世。
+# 对手与通知由阶段的 on_start 处理。乱世没有天子，不适用
+oe_standoff_enter_by_loss_effect = {
+	if = {
+		limit = {
+			oe_tartaria_loss_story_trigger = no
+			oe_standoff_rival_trigger = yes
+			oe_standoff_region_share_value >= oe_standoff_side_share_value
+			situation:dynastic_cycle ?= {
+				NOR = {
+					situation_current_phase = situation_dynastic_cycle_phase_chaos
+					situation_current_phase = situation_dynastic_cycle_phase_standoff
+				}
+			}
+		}
+		situation:dynastic_cycle = {
+			situation_top_sub_region = {
+				change_phase = { phase = situation_dynastic_cycle_phase_standoff }
 			}
 		}
 	}
@@ -338,7 +368,7 @@ oe_standoff_peace_treaty_effect = {
 			value = scope:oe_peace_rival
 		}
 	}
-	# 对手受天子称臣：得正统，并获授其已控制过半的天下内帝国头衔（与塞上局势“划界而治”结局同一做法）。须在换地之后
+	# 对手受天子称臣：得正统，并获授其已控制过半的天下内帝国头衔。须在换地之后
 	if = {
 		limit = {
 			NOT = { exists = scope:oe_peace_victory }

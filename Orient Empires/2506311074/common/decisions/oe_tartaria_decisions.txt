@@ -1,0 +1,464 @@
+﻿# 塞上局势的决议（四个结局在 03_east_struggle_decisions.txt）。
+# 说明里引的史事须早于开局，否则在早期剧本里成了后事，所以按 game_start_date 分写，_early 为早期所用
+
+# 收回燕云：华夏天子完全控制燕云、又没有生效的和约时，把燕云改隶天下（1368 年明军入大都）。
+# 幽冀归中原帝国，即 1005 年澶渊立约以前的归属。云朔在本 MOD 里自始隶代北（代北属安东，不在天下），收回时改隶河东。
+# 限华夏文化：元帝定都幽州，谈不上收回。幽冀须确已割出天下才显示：751 至 975 年各开局幽冀仍在天下。
+# 幽冀由本决议收回、云朔后来才得的，可再用一次（oe_tartaria_youji_reclaimed）
+oe_tartaria_reclaim_yanyun_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/oe_decision_reclaim_yanyun.dds"
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { game_start_date >= 937.1.1 }
+				desc = oe_tartaria_reclaim_yanyun_decision_desc
+			}
+			desc = oe_tartaria_reclaim_yanyun_decision_desc_early
+		}
+	}
+	decision_group_type = imperial
+
+	is_shown = {
+		has_title = title:h_china
+		culture = { has_cultural_pillar = heritage_chinese }
+		oe_tartaria_loss_story_trigger = no
+		OR = {
+			title:k_youji = {
+				NOT = { target_is_de_jure_liege_or_above = title:h_china }
+			}
+			AND = {
+				has_global_variable = oe_tartaria_youji_reclaimed
+				title:d_yunshuo = {
+					NOT = { target_is_de_jure_liege_or_above = title:h_china }
+				}
+			}
+		}
+	}
+
+	is_valid = {
+		completely_controls = title:k_youji
+		trigger_if = {
+			limit = {
+				title:k_youji = { target_is_de_jure_liege_or_above = title:h_china }
+			}
+			completely_controls = title:d_yunshuo
+		}
+		custom_tooltip = {
+			text = oe_tartaria_reclaim_yanyun_treaty_tt
+			oe_tartaria_treaty_in_force_trigger = no
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+	}
+
+	effect = {
+		if = {
+			limit = {
+				title:k_youji = {
+					NOT = { target_is_de_jure_liege_or_above = title:h_china }
+				}
+			}
+			custom_tooltip = oe_tartaria_reclaim_youji_tt
+			hidden_effect = {
+				title:k_youji = { set_de_jure_liege_title = title:e_zhongyuan }
+				set_global_variable = {
+					name = oe_tartaria_youji_reclaimed
+					value = yes
+				}
+			}
+		}
+		if = {
+			limit = {
+				completely_controls = title:d_yunshuo
+				title:d_yunshuo = {
+					NOT = { target_is_de_jure_liege_or_above = title:h_china }
+				}
+			}
+			custom_tooltip = oe_tartaria_reclaim_yunshuo_tt
+			hidden_effect = {
+				title:d_yunshuo = { set_de_jure_liege_title = title:k_hedong }
+			}
+		}
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 0
+		empire = 0
+		hegemony = 12
+	}
+
+	ai_potential = {
+		always = yes
+	}
+
+	ai_will_do = {
+		base = 100
+	}
+}
+# 北面受援：塞上军镇向北方强权称臣或许以州郡，换援兵与声势。敌对、鼎革、天骄阶段可用
+oe_tartaria_northern_aid_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { game_start_date >= 937.1.1 }
+				desc = oe_tartaria_northern_aid_decision_desc
+			}
+			triggered_desc = {
+				trigger = { game_start_date >= 629.1.1 }
+				desc = oe_tartaria_northern_aid_decision_desc_tang
+			}
+			desc = oe_tartaria_northern_aid_decision_desc_early
+		}
+	}
+	decision_group_type = struggle
+	sort_order = 60
+
+	is_shown = {
+		oe_tartaria_aid_phase_trigger = yes
+		oe_tartaria_aid_asker_trigger = yes
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_tartaria_aid_cooldown_tt
+			NOT = { has_variable = oe_tartaria_aid_cooldown }
+		}
+		custom_tooltip = {
+			text = oe_tartaria_aid_lord_war_tt
+			oe_tartaria_aid_at_war_with_lord_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_tartaria_aid_giver_tt
+			oe_tartaria_aid_available_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+		is_imprisoned = no
+	}
+
+	effect = {
+		custom_tooltip = oe_tartaria_northern_aid_effect_tt
+		hidden_effect = {
+			oe_tartaria_aid_scopes_effect = yes
+			if = {
+				limit = { exists = scope:oe_aid_giver }
+				trigger_event = oe_struggle.0960
+			}
+		}
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 24
+		kingdom = 24
+		empire = 0
+		hegemony = 0
+	}
+
+	# 封臣：旧主失德或王朝已衰才起异心；已自立的，有战事才求援。宋金、宋元的故事进行中，边将去就由故事决定。
+	# 先查阶段与身份：查故事要遍历独立君主，放在最后
+	ai_potential = {
+		oe_tartaria_aid_phase_trigger = yes
+		oe_tartaria_aid_asker_trigger = yes
+		NOT = { has_trait = loyal }
+		trigger_if = {
+			limit = { is_independent_ruler = yes }
+			is_at_war = yes
+		}
+		trigger_else = {
+			NOT = { dynasty ?= top_liege.dynasty }
+			OR = {
+				opinion = {
+					target = top_liege
+					value <= -30
+				}
+				situation:dynastic_cycle ?= {
+					OR = {
+						situation_current_phase = situation_dynastic_cycle_phase_instability
+						situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+						situation_current_phase = situation_dynastic_cycle_phase_chaos
+					}
+				}
+			}
+		}
+		oe_tartaria_treaty_story_trigger = no
+	}
+
+	ai_will_do = {
+		base = 5
+		modifier = {
+			add = 10
+			is_independent_ruler = no
+			opinion = {
+				target = top_liege
+				value <= -30
+			}
+		}
+		modifier = {
+			factor = 0.25
+			ai_honor >= 50
+		}
+	}
+}
+
+# ---- 天骄阶段各方选项 ----
+# 草原诸部归附大汗沿用原版“臣服大汗”（submit_to_the_great_khan_decision）；公国级以下的游牧、部落君主联合抵抗沿用原版部落联盟（call_for_confederation_decision）。
+# 1234、1260 年开局有意不设 mongol_empire_has_spawned，原版归附决议不出现。
+# 三条的 ai_potential 都再查一遍 oe_tianjiao_options_trigger，照原版归附决议：不能指望引擎先算 is_shown，大汗的头衔变量可能不存在
+
+# 遣使大汗：纳币缓兵，双方停战五年（1214 年金宣宗以岐国公主与金帛请和）。和亲走原有的联姻
+oe_tianjiao_tribute_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_kowtow.dds"
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { game_start_date >= 1215.1.1 }
+				desc = oe_tianjiao_tribute_decision_desc
+			}
+			desc = oe_tianjiao_tribute_decision_desc_early
+		}
+	}
+	decision_group_type = struggle
+	sort_order = 62
+	cooldown = { years = 10 }
+
+	is_shown = {
+		oe_tianjiao_options_trigger = yes
+		oe_tianjiao_outsider_trigger = yes
+		highest_held_title_tier >= tier_kingdom
+		oe_tianjiao_borders_khan_trigger = yes
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_tianjiao_tribute_war_tt
+			NOT = { is_at_war_with = global_var:oe_tartaria_tianjiao_title.holder }
+		}
+		custom_tooltip = {
+			text = oe_tianjiao_tribute_truce_tt
+			NOT = { has_truce = global_var:oe_tartaria_tianjiao_title.holder }
+		}
+		treasury_or_gold >= major_treasury_or_gold_value
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+		is_imprisoned = no
+	}
+
+	# 大汗是玩家的由其作答（oe_struggle.0962），AI 一律收下
+	effect = {
+		save_scope_as = oe_khan_payer
+		global_var:oe_tartaria_tianjiao_title.holder = { save_scope_as = oe_khan }
+		custom_tooltip = oe_tianjiao_tribute_effect_tt
+		custom_tooltip = oe_tianjiao_tribute_heqin_tt
+		hidden_effect = {
+			if = {
+				limit = {
+					scope:oe_khan = { is_ai = yes }
+				}
+				oe_tianjiao_tribute_accept_effect = yes
+			}
+			else = {
+				scope:oe_khan = { trigger_event = oe_struggle.0962 }
+			}
+		}
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 24
+		empire = 24
+		hegemony = 24
+	}
+
+	ai_potential = {
+		oe_tianjiao_options_trigger = yes
+		max_military_strength < oe_tianjiao_khan_half_strength_value
+	}
+
+	ai_will_do = {
+		base = 40
+		modifier = {
+			add = 40
+			has_trait = craven
+		}
+		modifier = {
+			factor = 0.25
+			OR = {
+				has_trait = brave
+				has_trait = arrogant
+			}
+		}
+	}
+}
+
+# 迁都避兵：都城在塞上的皇帝迁到内地（1214 年金自中都迁汴）
+oe_tianjiao_move_capital_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/tgp_great_wall.dds"
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { game_start_date >= 1215.1.1 }
+				desc = oe_tianjiao_move_capital_decision_desc
+			}
+			desc = oe_tianjiao_move_capital_decision_desc_early
+		}
+	}
+	decision_group_type = struggle
+	sort_order = 61
+
+	is_shown = {
+		oe_tianjiao_options_trigger = yes
+		oe_tianjiao_outsider_trigger = yes
+		highest_held_title_tier >= tier_empire
+		NOT = { government_has_flag = government_is_nomadic }
+		capital_province ?= { geographical_region = world_struggle_tartaria }
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_tianjiao_move_capital_threat_tt
+			OR = {
+				is_at_war_with = global_var:oe_tartaria_tianjiao_title.holder
+				oe_tianjiao_borders_khan_trigger = yes
+			}
+		}
+		custom_tooltip = {
+			text = oe_tianjiao_move_capital_refuge_tt
+			oe_tianjiao_has_refuge_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+		is_imprisoned = no
+	}
+
+	# 收取新都与定都沿用宋金故事的迁都效果，它认 scope:oe_sj_moving_emperor
+	effect = {
+		save_scope_as = oe_sj_moving_emperor
+		oe_tianjiao_pick_refuge_effect = yes
+		custom_tooltip = oe_tianjiao_move_capital_effect_tt
+		hidden_effect = {
+			if = {
+				limit = { exists = scope:oe_refuge_capital }
+				oe_sj_take_capital_effect = { COUNTY = scope:oe_refuge_capital }
+				domicile ?= { move_domicile = scope:oe_refuge_capital.title_province }
+			}
+		}
+		add_prestige = medium_prestige_loss
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 0
+		empire = 6
+		hegemony = 6
+	}
+
+	ai_potential = {
+		oe_tianjiao_options_trigger = yes
+		is_at_war_with = global_var:oe_tartaria_tianjiao_title.holder
+		max_military_strength < global_var:oe_tartaria_tianjiao_title.holder.max_military_strength
+	}
+
+	ai_will_do = {
+		base = 100
+	}
+}
+
+# 诸部合纵：草原上未附大汗的王国级以上君主，与邻近诸君结盟自保（1204 年乃蛮太阳汗遣使约汪古而不得，与蔑儿乞等部共拒铁木真）。
+# 公国级以下用原版部落联盟，此处不重复
+oe_tianjiao_league_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_confederation.dds"
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { game_start_date >= 1206.1.1 }
+				desc = oe_tianjiao_league_decision_desc
+			}
+			desc = oe_tianjiao_league_decision_desc_early
+		}
+	}
+	decision_group_type = struggle
+	sort_order = 60
+	cooldown = { years = 10 }
+
+	is_shown = {
+		oe_tianjiao_options_trigger = yes
+		oe_tianjiao_outsider_trigger = yes
+		highest_held_title_tier >= tier_kingdom
+		oe_tartaria_north_ruler_trigger = yes
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_tianjiao_league_khan_tt
+			NOT = { is_allied_to = global_var:oe_tartaria_tianjiao_title.holder }
+		}
+		custom_tooltip = {
+			text = oe_tianjiao_league_candidate_tt
+			oe_tianjiao_league_available_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+		is_imprisoned = no
+	}
+
+	effect = {
+		custom_tooltip = oe_tianjiao_league_effect_tt
+		hidden_effect = { oe_tianjiao_league_effect = yes }
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 12
+		empire = 12
+		hegemony = 0
+	}
+
+	ai_potential = {
+		oe_tianjiao_options_trigger = yes
+		oe_tianjiao_borders_khan_trigger = yes
+	}
+
+	ai_will_do = {
+		base = 30
+		modifier = {
+			add = 40
+			has_trait = brave
+		}
+		modifier = {
+			factor = 0.25
+			has_trait = craven
+		}
+	}
+}

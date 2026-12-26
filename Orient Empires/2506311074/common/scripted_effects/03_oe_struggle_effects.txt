@@ -16,6 +16,8 @@ oe_struggle_apply_ai_agenda_effect = {
 
 # Add all Involved cultures with counties to a list
 oe_struggle_ending_culture_list_effect = {
+	# 局势可以重开、再次结局，先清掉上一次的名单
+	clear_global_variable_list = oe_struggle_ending_culture_list
 	every_culture_global = {		
 		limit = {
 			#TODO_CD_FP2 (JP) check if this can be more performant, every_struggle_culture would be better
@@ -132,171 +134,66 @@ oe_struggle_hostility_cultural_acceptance_half_effect = {
 }
 
 
-### Compromise
-
-# Create new de jure empires from relevant kingdoms
-
-# Add house modifiers to Involved rulers; Didn't rename the key for localization cost reasons
-oe_struggle_compromise_modifier_rewards_effect = {
-	struggle:tartaria_struggle = {
-		show_as_tooltip = {
-			every_involved_ruler = {
-				limit = { this = root }
-				custom = oe_struggle_compromise_house_rewards_tt
-				oe_struggle_compromise_modifier_rewards_personal_house_effect = yes
-			}
-			every_involved_ruler = {
-				limit = { this = root }
-				custom = oe_struggle_compromise_defensive_rewards_tt
-				oe_struggle_compromise_modifier_rewards_personal_county_effect = yes
-			}
-		}
-		hidden_effect = {
-			every_involved_ruler = {
-				limit = {
-					top_liege = this
-					primary_title = { is_mercenary_company = no }
-					exists = house
-					NOT = {
-						house = { has_house_modifier = fp2_struggle_compromise_house_reward_modifier }
-					}
-				}
-				oe_struggle_compromise_modifier_rewards_personal_house_effect = yes
-			}
-			every_involved_ruler = {
-				limit = {
-					top_liege = this
-					primary_title = { is_mercenary_company = no }
-				}
-				oe_struggle_compromise_modifier_rewards_personal_county_effect = yes
-			}
-		}
-	}
-}
-
-# Add house modifiers to a single character (used in tooltips);
-oe_struggle_compromise_modifier_rewards_personal_house_effect = {
-	house = {
-		custom_tooltip = oe_struggle_compromise_house_enforce_truce_rewards_tt
-		add_house_modifier = {
-			modifier = fp2_struggle_compromise_house_reward_modifier
-		}
-	}
-}
-
-# Add county modifiers to a single character (used in tooltips)
-oe_struggle_compromise_modifier_rewards_personal_county_effect = {
-	capital_county = {
-		add_county_modifier = { #TODO_CD_FP2 (JP) check this is the right scope
-			modifier = fp2_struggle_compromise_defensive_reward_modifier
-		}
-	}
-}
-
-# Add truces between all Involved rulers
-oe_struggle_compromise_truce_effect = {
-	hidden_effect = {
-		if = {
-			limit = {
-				struggle:tartaria_struggle = {
-					any_involved_ruler = {
-						count > 1
-						top_liege = this
-						primary_title = { is_mercenary_company = no }
-					}
-				}
-			}
-			struggle:tartaria_struggle = {
-				every_involved_ruler = {
-					limit = {
-						top_liege = this
-						primary_title = { is_mercenary_company = no }
-					}
-					add_to_list = oe_struggle_compromise_truce_list
-				}
-			}
-			while = {
-				limit = {
-					any_in_list = {
-						list = oe_struggle_compromise_truce_list
-						NOT = { has_variable = fp2_struggle_compromise_flag }
-					}
-				}
-				ordered_in_list = {
-					list = oe_struggle_compromise_truce_list
-					limit = {
-						NOT = { has_variable = fp2_struggle_compromise_flag }
-					}
-					order_by = realm_size
-					save_scope_as = realm_scope
-					set_variable = fp2_struggle_compromise_flag # variable ensures truces are set only once per couple
-				}
-				every_in_list = {
-					list = oe_struggle_compromise_truce_list
-					limit = {
-						NOR = {
-							has_variable = fp2_struggle_compromise_flag
-							this = scope:realm_scope
-							has_truce = scope:realm_scope
-						}
-					}
-					add_truce_both_ways = {
-						character = scope:realm_scope
-						days = 3650
-						name = TRUCE_OE_STRUGGLE_COMPROMISE
-					}
-				}
-			}
-			every_in_list = {
-				list = oe_struggle_compromise_truce_list
-				remove_variable = fp2_struggle_compromise_flag
-			}
-		}
-	}
-}
-
 ### Conciliation
 
-# Add House modifiers to all Involved rulers
+# 胡汉一家：结局者与各独立局内君主的家族得修正（root = 结局者）。
+# 结局者可能都城在塞上之外而不算局内人，所以单独补上。修正用本 MOD 自己的键，格局打破时按名单撤除，不与伊比利亚局势相混
 oe_struggle_conciliation_modifier_rewards_effect = {
-	struggle:tartaria_struggle = {
-		every_involved_ruler = {
-			limit = { this = root }
-			custom = oe_struggle_compromise_house_rewards_tt
-			show_as_tooltip = { fp2_struggle_conciliation_modifier_rewards_personal_effect = yes }
-		}
-		every_involved_ruler = {
-			limit = {
-				top_liege = this
-				primary_title = { is_mercenary_company = no }
-				exists = house
-				NOT = {
-					house = { has_house_modifier = fp2_struggle_conciliation_house_reward_modifier }
+	if = {
+		limit = { exists = house }
+		custom_tooltip = oe_struggle_compromise_house_rewards_tt
+		show_as_tooltip = {
+			house = {
+				add_house_modifier = {
+					modifier = oe_struggle_conciliation_house_reward_modifier
 				}
 			}
-			hidden_effect = { fp2_struggle_conciliation_modifier_rewards_personal_effect = yes }
+		}
+	}
+	hidden_effect = {
+		oe_struggle_conciliation_personal_house_effect = yes
+		struggle:tartaria_struggle = {
+			every_involved_ruler = {
+				limit = {
+					top_liege = this
+					primary_title = { is_mercenary_company = no }
+				}
+				oe_struggle_conciliation_personal_house_effect = yes
+			}
 		}
 	}
 }
 
-# Add cultural acceptance between Involved cultures
+# 作用域：人物
+oe_struggle_conciliation_personal_house_effect = {
+	if = {
+		limit = {
+			exists = house
+			NOT = {
+				house = { has_house_modifier = oe_struggle_conciliation_house_reward_modifier }
+			}
+		}
+		house = {
+			add_house_modifier = {
+				modifier = oe_struggle_conciliation_house_reward_modifier
+			}
+		}
+		oe_tartaria_order_record_house_effect = yes
+	}
+}
 
 oe_struggle_conciliation_ender_effect = {
 	give_nickname = nick_the_equitable
 	dynasty = { add_dynasty_prestige = 10000 }
 }
 
+# 格局存续期间的规则，打破时一并失效（oe_tartaria_order_clear_effect）
 oe_struggle_conciliation_tooltip_effect = {
-	# Hispania is available!
-	#custom_tooltip = oe_struggle_can_create_empire_of_cathay_tt
-	# All Involved cultures gain acceptance of each other
 	custom_tooltip = oe_struggle_conciliation_culture_tt
-	# Interfaith marriage unlocked for Involved cultures
 	custom_tooltip = oe_struggle_conciliation_marriage_unlocked_tt
-	# Declaring holy wars is perma-disabled for locals in the region
-	custom_tooltip = oe_struggle_conciliation_holy_war_disabled_tt 
-	# Involved cultures/faiths can offer to join defensive wars with outsiders targetting Iberia
+	custom_tooltip = oe_struggle_conciliation_holy_war_disabled_tt
 	custom_tooltip = oe_struggle_conciliation_join_war_tt
+	custom_tooltip = oe_struggle_conciliation_coexist_hybrid_tt
 }
 
 # Add cultural acceptance between Involved cultures
@@ -341,63 +238,13 @@ oe_struggle_conciliation_cultural_acceptance_effect = {
 }
 
 # ==================================================================
-# 划界而治（绍兴和议式）：法理定界、授予帝国、岁贡、榷场
+# 岁贡与榷场：划界而治（澶渊式）、南北议和（绍兴式）、历史开局共用
 # ==================================================================
 
-# 法理定界：每位独立的局内皇帝（主头衔为帝国级，天下之主除外）把自己完全控制、
-# 首府在塞上地区且不属天下（h_china）法理的塞外王国并入主头衔的法理范围。
-# 天下内的王国一律不动：塞上横跨多个法理帝国（不像伊比利亚只有一个），全并进去北方皇帝的法理帝国会过大，
-# 天子收复故土时也得先把法理改回来。在结局事件 oe_struggle.0901 中调用（root = 结局发起人）
-oe_struggle_compromise_de_jure_effect = {
-	struggle:tartaria_struggle = {
-		every_involved_ruler = {
-			limit = {
-				is_independent_ruler = yes
-				primary_title.tier = tier_empire
-				primary_title = { is_mercenary_company = no }
-			}
-			save_temporary_scope_as = oe_de_jure_emperor
-			primary_title = { save_temporary_scope_as = oe_de_jure_empire }
-			every_realm_county = {
-				limit = {
-					exists = kingdom
-					kingdom = {
-						NOT = { is_in_list = oe_compromise_de_jure_kingdoms }
-						NOT = { empire ?= scope:oe_de_jure_empire }
-						# 只动天下之外的塞外王国（见上方说明）
-						NOT = { target_is_de_jure_liege_or_above = title:h_china }
-						title_capital_county.title_province = { geographical_region = world_struggle_tartaria }
-						save_temporary_scope_as = oe_test_kingdom
-					}
-					scope:oe_de_jure_emperor = { completely_controls = scope:oe_test_kingdom }
-				}
-				kingdom = {
-					add_to_list = oe_compromise_de_jure_kingdoms
-					set_de_jure_liege_title = scope:oe_de_jure_empire
-				}
-			}
-		}
-	}
-}
-
-# 授予帝国：每位独立的局内皇帝（天下之主除外），对天下内无人持有、且自己控制其至少一半法理郡的帝国头衔，直接获得该头衔。
+# 授予帝国：对天下内无人持有、且自己控制其至少一半法理郡的帝国头衔，直接获得该头衔。
 # 法理不变（仍在天下，天子收复不受影响），只是让其成为当地封臣的合法领主：否则 AI 不建帝国、又把王国分封出去时，
 # 这些封臣交的税和兵会减半。用 granted 方式授予，不算建号（不触发开国君主等庙号）；授完把主头衔设回原来的，保住原国号。
-# 在结局事件 oe_struggle.0901 中、法理定界之后调用；南北议和只对对手一人调用下面的 _ruler_effect（oe_standoff_peace_treaty_effect）
-oe_struggle_compromise_empire_grant_effect = {
-	struggle:tartaria_struggle = {
-		every_involved_ruler = {
-			limit = {
-				is_independent_ruler = yes
-				primary_title.tier = tier_empire
-				primary_title = { is_mercenary_company = no }
-				NOT = { title:h_china.holder ?= this }
-			}
-			oe_struggle_compromise_empire_grant_ruler_effect = yes
-		}
-	}
-}
-
+# 只有南北议和对对手调用（oe_standoff_peace_treaty_effect）；划界而治的北方只得燕云，不占中原，不授
 # 作用域：受授的皇帝（主头衔为帝国级、不是天下之主）
 oe_struggle_compromise_empire_grant_ruler_effect = {
 	save_temporary_scope_as = oe_grant_emperor
@@ -442,48 +289,6 @@ oe_struggle_compromise_empire_grant_one_effect = {
 	}
 }
 
-# 岁贡开始：纳贡方为天下（h_china）之主；受贡方为结局发起人，
-# 若发起人自己就是天下之主，则取与其接壤、军力最强的另一位独立局内皇帝。
-# 用全局变量记下受贡方的主头衔（同一王朝内换代，约定延续）与双方王朝（任一方换了王朝即约废），每年在 oe_struggle_compromise_tribute_pulse 结算
-oe_struggle_compromise_tribute_start_effect = {
-	if = {
-		limit = {
-			exists = title:h_china.holder
-			title:h_china.holder = { is_independent_ruler = yes }
-		}
-		title:h_china.holder = { save_scope_as = oe_tribute_payer }
-		if = {
-			limit = {
-				NOT = { root = scope:oe_tribute_payer }
-				root = { oe_struggle_compromise_tribute_receiver_candidate_trigger = yes }
-			}
-			root = { save_scope_as = oe_tribute_receiver }
-		}
-		else_if = {
-			limit = { root = scope:oe_tribute_payer }
-			struggle:tartaria_struggle = {
-				every_involved_ruler = {
-					limit = {
-						NOT = { this = scope:oe_tribute_payer }
-						highest_held_title_tier >= tier_empire
-						oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
-					}
-					add_to_temporary_list = oe_tribute_receiver_candidates
-				}
-			}
-			ordered_in_list = {
-				list = oe_tribute_receiver_candidates
-				order_by = max_military_strength
-				save_scope_as = oe_tribute_receiver
-			}
-		}
-		if = {
-			limit = { exists = scope:oe_tribute_receiver }
-			oe_struggle_compromise_tribute_set_effect = yes
-		}
-	}
-}
-
 # 立约（需要 scope:oe_tribute_payer、scope:oe_tribute_receiver）：记下受贡方主头衔与双方王朝，铺设榷场。
 # 划界而治、南北议和、历史开局共用
 oe_struggle_compromise_tribute_set_effect = {
@@ -493,6 +298,11 @@ oe_struggle_compromise_tribute_set_effect = {
 	}
 	oe_struggle_compromise_tribute_record_dynasties_effect = yes
 	oe_struggle_compromise_border_market_refresh_effect = yes
+	# 立约推动塞上局势（历史立约在开局之前，不计）。划界而治本身就结束局势，不再计分
+	if = {
+		limit = { NOT = { exists = scope:oe_treaty_asker } }
+		oe_tartaria_catalyst_effect = { CATALYST = catalyst_oe_treaty_signed CHAR = scope:oe_tribute_receiver }
+	}
 }
 
 # 记下岁贡双方当前的王朝（需要 scope:oe_tribute_payer、scope:oe_tribute_receiver）
@@ -513,7 +323,8 @@ oe_struggle_compromise_tribute_record_dynasties_effect = {
 	}
 }
 
-# 历史开局的岁贡（tgp_dynastic_cycle_history.txt）：天下之主向完颜氏中与其接壤的最大独立帝国级君主纳岁贡。
+# 历史开局的岁贡（tartaria_struggle_history.txt、tgp_dynastic_cycle_history.txt）：天下之主向所给王朝（DYNASTY）中与其接壤的最大独立帝国级君主纳岁贡。
+# 1005.1.1 澶渊之盟，宋输辽（1000102400 耶律氏）；1120.1.1 海上之盟废约。以下为宋输金（1051112 完颜氏）：
 # 1141.12.1 绍兴和议立约；1161.9.1 完颜亮南征时废约（oe_struggle_compromise_tribute_clear_effect）；1164.12.1 隆兴和议重新立约，岁贡减为八成。
 # 受贡方按王朝认定、不看头衔：各剧本里金国所持的帝国头衔不同（金、安东或拓跋），开局后头衔也可能易手
 oe_struggle_compromise_tribute_history_effect = {
@@ -521,10 +332,10 @@ oe_struggle_compromise_tribute_history_effect = {
 		limit = {
 			NOT = { has_global_variable = oe_struggle_compromise_tribute_receiver_title }
 			exists = title:h_china.holder
-			exists = dynasty:1051112
+			exists = dynasty:$DYNASTY$
 		}
 		title:h_china.holder = { save_scope_as = oe_tribute_payer }
-		dynasty:1051112 = { oe_struggle_compromise_tribute_resolve_receiver_effect = yes }
+		dynasty:$DYNASTY$ = { oe_struggle_compromise_tribute_resolve_receiver_effect = yes }
 		if = {
 			limit = {
 				exists = scope:oe_tribute_receiver
@@ -614,8 +425,10 @@ oe_struggle_compromise_tribute_yearly_effect = {
 			}
 		}
 		oe_struggle_compromise_border_market_refresh_effect = yes
+		oe_tartaria_catalyst_plain_effect = { CATALYST = catalyst_oe_treaty_yearly }
 	}
 	else = {
+		oe_tartaria_treaty_note_end_effect = yes
 		oe_struggle_compromise_tribute_end_effect = yes
 	}
 }
@@ -648,6 +461,7 @@ oe_struggle_compromise_tribute_title_gain_effect = {
 					}
 				}
 			}
+			oe_tartaria_treaty_note_end_effect = yes
 			oe_struggle_compromise_tribute_end_effect = yes
 		}
 	}
@@ -671,7 +485,11 @@ oe_struggle_compromise_tribute_war_check_effect = {
 				}
 			}
 		}
+		oe_tartaria_catalyst_effect = { CATALYST = catalyst_oe_treaty_broken CHAR = scope:attacker }
+		oe_tartaria_treaty_end_reason_effect = { REASON = war }
 		oe_struggle_compromise_tribute_end_effect = yes
+		# 划界而治的格局随之告破，当天结算
+		oe_tartaria_order_check_effect = yes
 	}
 }
 
@@ -754,64 +572,3 @@ oe_struggle_compromise_border_market_clear_effect = {
 	clear_global_variable_list = oe_struggle_compromise_market_counties
 }
 
-# 草原再起（oe_steppe_rises_pulse，每年检查，全局只触发一次）：
-# 大蒙古国或众汗之汗的头衔出现、且持有者主都城在塞上时，塞上局势已结束则以敌对阶段重开，仍在进行则直接转入敌对阶段
-oe_steppe_rises_effect = {
-	if = {
-		limit = {
-			exists = title:e_mongol_empire.holder
-			title:e_mongol_empire.holder = { oe_steppe_rises_khan_trigger = yes }
-		}
-		title:e_mongol_empire.holder = { save_scope_as = oe_steppe_khan }
-	}
-	else_if = {
-		limit = {
-			exists = global_var:greatest_of_khans_title
-			exists = global_var:greatest_of_khans_title.holder
-			global_var:greatest_of_khans_title.holder = { oe_steppe_rises_khan_trigger = yes }
-		}
-		global_var:greatest_of_khans_title.holder = { save_scope_as = oe_steppe_khan }
-	}
-	if = {
-		limit = { exists = scope:oe_steppe_khan }
-		set_global_variable = {
-			name = oe_steppe_rises_done
-			value = yes
-		}
-		if = {
-			limit = { exists = struggle:tartaria_struggle }
-			struggle:tartaria_struggle = {
-				if = {
-					limit = {
-						NOT = { is_struggle_phase = struggle_tartaria_phase_hostility }
-					}
-					change_struggle_phase = struggle_tartaria_phase_hostility
-				}
-			}
-			every_player = {
-				limit = { oe_steppe_rises_notify_trigger = yes }
-				send_interface_message = {
-					type = event_generic_neutral_text
-					title = oe_steppe_rises_msg
-					desc = oe_steppe_rises_msg_hostility_desc
-					left_icon = scope:oe_steppe_khan
-				}
-			}
-		}
-		else = {
-			start_struggle = {
-				struggle_type = tartaria_struggle
-				start_phase = struggle_tartaria_phase_hostility
-			}
-			every_player = {
-				limit = { oe_steppe_rises_notify_trigger = yes }
-				send_interface_message = {
-					type = event_generic_neutral_text
-					title = oe_steppe_rises_msg
-					desc = oe_steppe_rises_msg_restart_desc
-					left_icon = scope:oe_steppe_khan
-				}
-			}
-		}
-	}
-}

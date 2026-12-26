@@ -52,73 +52,9 @@ oe_tartaria_reclamation_vassalize_vassal_trigger = {
 	}
 }
 
-fp2_struggle_secure_tartaria_foothold_tartaria_kingdom_trigger = {
-	tier = tier_kingdom
-	target_is_de_jure_liege_or_above = title:h_china
-	root = { completely_controls = prev }
-	save_temporary_scope_as = tartaria_kingdom_temp
-}
-
-fp2_struggle_secure_tartaria_foothold_outsider_kingdom_trigger = {
-	any_de_jure_county = {
-		any_title_to_title_neighboring_and_across_water_county = {
-			NOT = { target_is_de_jure_liege_or_above = title:h_china }
-			kingdom.holder = root
-		}
-	}
-}
-
 ##### Struggle Ending #####
 
 ### Common
-
-# Checks a de jure kingdom of Hispania is completely controlled
-oe_struggle_ending_hold_de_jure_kingdom_trigger = {
-	title:h_china ?= {
-		any_in_de_jure_hierarchy = {
-			tier = tier_kingdom
-			any_in_de_jure_hierarchy = {
-				tier = tier_county
-			}
-			holder = root
-			root = {
-				completely_controls = prev
-			}
-		}
-	}
-}
-
-# Checks more than half of Iberia owned
-oe_struggle_ending_percent_tartaria_trigger = {
-	any_county_in_region = {
-		region = world_struggle_tartaria
-		percent > oe_struggle_compromise_owned_percent_decimal_value
-		holder.top_liege = root
-	}
-}
-
-# Checks no more than half of Iberia is owned by another
-oe_struggle_ending_other_percent_tartaria_trigger = {
-	struggle:tartaria_struggle = {
-		NOT = {
-			any_involved_ruler = {
-				exists = primary_title # Max figured out that is_independent_ruler causes errors if you are unlanded
-				this != root
-				top_liege = this
-				primary_title = { is_mercenary_company = no }
-				any_county_in_region = {
-					region = world_struggle_tartaria
-					percent > fp2_struggle_compromise_involved_percent_decimal_value
-					holder.top_liege = prev
-				}
-			}
-		}
-	}
-}
-
-fp2_struggle_secure_tartaria_foothold_faith_trigger = {
-	fp2_struggle_secure_tartaria_foothold_faith_percent_value >= 50
-}
 
 oe_does_this_player_care_about_the_fate_of_tartaria = {
 	this != root
@@ -129,7 +65,7 @@ oe_does_this_player_care_about_the_fate_of_tartaria = {
 				geographical_region = world_asia_china
 			}
 		}
-		struggle:tartaria_struggle = { is_culture_involved_in_struggle = culture }
+		struggle:tartaria_struggle ?= { is_culture_involved_in_struggle = culture }
 	}
 }
 
@@ -183,31 +119,6 @@ oe_struggle_compromise_tribute_valid_trigger = {
 	scope:oe_tribute_receiver = { is_independent_ruler = yes }
 }
 
-# 划界而治决议提示用：结局时能否缔结岁贡（root = 结局发起人；发起人若还不是皇帝，会在结局时建国）
-oe_struggle_compromise_tribute_possible_trigger = {
-	exists = title:h_china.holder
-	title:h_china.holder = {
-		is_independent_ruler = yes
-		save_temporary_scope_as = oe_tribute_payer
-	}
-	OR = {
-		AND = {
-			NOT = { this = scope:oe_tribute_payer }
-			oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
-		}
-		AND = {
-			this = scope:oe_tribute_payer
-			struggle:tartaria_struggle = {
-				any_involved_ruler = {
-					NOT = { this = scope:oe_tribute_payer }
-					highest_held_title_tier >= tier_empire
-					oe_struggle_compromise_tribute_receiver_candidate_trigger = yes
-				}
-			}
-		}
-	}
-}
-
 # 岁贡双方仍是立约时的王朝：任一方换了王朝即约废，需重新议和
 # （需要 scope:oe_tribute_payer、scope:oe_tribute_receiver；旧存档没记王朝的不查）
 oe_struggle_compromise_tribute_same_dynasty_trigger = {
@@ -221,13 +132,7 @@ oe_struggle_compromise_tribute_same_dynasty_trigger = {
 	}
 }
 
-# 草原再起：可以重开塞上局势的草原大汗（大蒙古国或众汗之汗头衔的持有者，主都城在塞上）
-oe_steppe_rises_khan_trigger = {
-	is_independent_ruler = yes
-	capital_province ?= { geographical_region = world_struggle_tartaria }
-}
-
-# 草原再起：需要通知的玩家（都城在塞上、华夏或东北亚）
+# 格局打破、局势重开、草原再起：需要通知的玩家（都城在塞上、华夏或东北亚）
 oe_steppe_rises_notify_trigger = {
 	capital_province ?= {
 		OR = {
@@ -244,7 +149,7 @@ oe_struggle_tartaria_phase_trigger = {
 	struggle:tartaria_struggle = { is_struggle_phase = $PHASE$ }
 }
 
-# 塞上局势结局的发起方：局内人；或在塞上有领地的天下之主。
+# 塞上局势结局的发起方：局内人；或在塞上有领地的天下之主、独立皇帝（迁都洛阳的北魏、迁都中原的金都在局外）。
 # 宋的都城在塞上之外，引擎不会把它算作局内人；收复燕云等塞上领地后，它在局势界面里是介入者（interloper），也能看到结局
 oe_struggle_ending_party_trigger = {
 	OR = {
@@ -253,7 +158,11 @@ oe_struggle_ending_party_trigger = {
 			is_struggle_type = tartaria_struggle
 		}
 		AND = {
-			has_title = title:h_china
+			is_independent_ruler = yes
+			OR = {
+				has_title = title:h_china
+				highest_held_title_tier >= tier_empire
+			}
 			any_realm_county = {
 				title_province = { geographical_region = world_struggle_tartaria }
 			}
@@ -267,26 +176,6 @@ oe_struggle_ending_root_bloc_trigger = {
 		OR = {
 			this = root
 			is_tributary_of_suzerain_or_above = root
-		}
-	}
-}
-
-# 作用域：另一位君主。与 root 和亲：双方本人或双方近亲之间有婚姻（和解结局）
-oe_struggle_heqin_with_root_trigger = {
-	OR = {
-		any_spouse = {
-			OR = {
-				this = root
-				is_close_family_of = root
-			}
-		}
-		any_close_family_member = {
-			any_spouse = {
-				OR = {
-					this = root
-					is_close_family_of = root
-				}
-			}
 		}
 	}
 }

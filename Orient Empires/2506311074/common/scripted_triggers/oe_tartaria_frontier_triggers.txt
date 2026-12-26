@@ -1,0 +1,200 @@
+﻿# 塞上局势：边镇受援与天骄阶段各方选项的触发器（决议见 common/decisions/oe_tartaria_decisions.txt）
+
+# ---- 北面受援 ----
+# 发起的边镇存为 scope:oe_aid_asker，施援的北方强权存为 scope:oe_aid_giver
+
+# 任意作用域。敌对、鼎革、天骄三阶段可用
+oe_tartaria_aid_phase_trigger = {
+	OR = {
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_compromise }
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+	}
+}
+
+# 作用域：人物。塞上的军镇，公国级、王国级。封臣（936 年石敬瑭）与已自立者（617 年刘武周、梁师都）都算
+oe_tartaria_aid_asker_trigger = {
+	is_landed = yes
+	highest_held_title_tier >= tier_duchy
+	highest_held_title_tier <= tier_kingdom
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+	is_legion_government_trigger = yes
+	oe_tianjiao_khan_trigger = no
+}
+
+# 作用域：人物。正与自己的上级交战时不能改换门庭：脱离会打断那场战争
+oe_tartaria_aid_at_war_with_lord_trigger = {
+	is_independent_ruler = no
+	OR = {
+		is_at_war_with = liege
+		is_at_war_with = top_liege
+	}
+}
+
+# 作用域：候选的施援者（需要 scope:oe_aid_asker）。都城在草原的北方君主或大汗，王国级以上。
+# 帝国级的不比军力：617 年始毕可汗自领之兵与刘武周相当，而刘武周正是求援于他；王国级的须强于发起人
+oe_tartaria_aid_giver_trigger = {
+	save_temporary_scope_as = oe_tt_aid_candidate
+	NOT = { this = scope:oe_aid_asker }
+	NOT = { this = scope:oe_aid_asker.top_liege }
+	highest_held_title_tier >= tier_kingdom
+	is_imprisoned = no
+	OR = {
+		oe_tartaria_north_ruler_trigger = yes
+		oe_tianjiao_khan_trigger = yes
+	}
+	can_have_tributaries_trigger = yes
+	OR = {
+		highest_held_title_tier >= tier_empire
+		max_military_strength > scope:oe_aid_asker.max_military_strength
+	}
+	NOT = { is_at_war_with = scope:oe_aid_asker }
+	# 南朝的朝贡国不收留南朝的叛将；已向其朝贡的不必再求
+	NOT = { is_tributary_of_suzerain_or_above = scope:oe_aid_asker.top_liege }
+	scope:oe_aid_asker = {
+		NOT = { is_tributary_of_suzerain_or_above = scope:oe_tt_aid_candidate }
+	}
+	# 岁贡和约在期，受贡的北方不收天子的边将
+	trigger_if = {
+		limit = {
+			oe_tartaria_treaty_in_force_trigger = yes
+			scope:oe_aid_asker.top_liege = { has_title = title:h_china }
+		}
+		NOT = {
+			any_held_title = { this = global_var:oe_struggle_compromise_tribute_receiver_title }
+		}
+	}
+}
+
+# 作用域：候选的施援者（需要 scope:oe_aid_asker）。不接壤而在外交距离内的草原帝国：617 年梁师都与突厥之间隔着小部，仍受其册命
+oe_tartaria_aid_far_giver_trigger = {
+	highest_held_title_tier >= tier_empire
+	in_diplomatic_range = scope:oe_aid_asker
+	oe_tartaria_aid_giver_trigger = yes
+}
+
+# 作用域：发起人。所属之国的邻邦，或外交距离内的草原帝国，有肯施援的
+oe_tartaria_aid_available_trigger = {
+	save_temporary_scope_as = oe_aid_asker
+	OR = {
+		top_liege = {
+			any_neighboring_top_liege_realm_owner = { oe_tartaria_aid_giver_trigger = yes }
+		}
+		any_independent_ruler = { oe_tartaria_aid_far_giver_trigger = yes }
+	}
+}
+
+# 任意作用域。事件作答时情势未变
+oe_tartaria_aid_still_valid_trigger = {
+	oe_tartaria_aid_phase_trigger = yes
+	scope:oe_aid_asker ?= {
+		is_alive = yes
+		oe_tartaria_aid_asker_trigger = yes
+		oe_tartaria_aid_at_war_with_lord_trigger = no
+	}
+	scope:oe_aid_giver ?= {
+		is_alive = yes
+		oe_tartaria_aid_giver_trigger = yes
+	}
+}
+
+# 任意作用域。天骄阶段与大汗接壤、位分低于大汗的，归附为世侯（严实、张柔），成为其封臣；其余称臣而为朝贡国
+oe_tartaria_aid_fealty_trigger = {
+	oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+	scope:oe_aid_giver = { oe_tianjiao_khan_trigger = yes }
+	scope:oe_aid_asker = {
+		highest_held_title_tier < scope:oe_aid_giver.highest_held_title_tier
+		primary_title ?= { is_neighbor_to_realm = scope:oe_aid_giver }
+	}
+}
+
+# 作用域：郡（发起人自领）。可以许给施援者：在塞上，不是都城，与施援者的疆土相接，免得成飞地
+oe_tartaria_aid_county_trigger = {
+	NOT = { this = scope:oe_aid_asker.capital_county }
+	title_province = { geographical_region = world_struggle_tartaria }
+	any_neighboring_county = { holder.top_liege ?= scope:oe_aid_giver }
+}
+
+# 任意作用域。发起人有这样的郡
+oe_tartaria_aid_can_cede_trigger = {
+	scope:oe_aid_asker = {
+		any_held_county = { oe_tartaria_aid_county_trigger = yes }
+	}
+}
+
+# ---- 天骄阶段各方选项 ----
+# 大汗 = 进入天骄时所记头衔（oe_tartaria_tianjiao_title）的持有者
+
+# 任意作用域。天骄阶段，大汗在位。1260 年开局的两汗并立、宋元之争期间，和战由各自的故事决定，不列这些选项
+oe_tianjiao_options_trigger = {
+	oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_tianjiao }
+	has_global_variable = oe_tartaria_tianjiao_title
+	exists = global_var:oe_tartaria_tianjiao_title.holder
+	NOR = {
+		has_global_variable = oe_toluid_dispute
+		has_global_variable = oe_sy_active
+		has_global_variable = oe_sy_coexist
+	}
+}
+
+# 作用域：人物。大汗之外的独立君主：不是他的朝贡国，也不与他同王朝。需先满足 oe_tianjiao_options_trigger
+oe_tianjiao_outsider_trigger = {
+	is_landed = yes
+	is_independent_ruler = yes
+	NOT = { this = global_var:oe_tartaria_tianjiao_title.holder }
+	NOT = { is_tributary_of_suzerain_or_above = global_var:oe_tartaria_tianjiao_title.holder }
+	NOT = { dynasty ?= global_var:oe_tartaria_tianjiao_title.holder.dynasty }
+}
+
+# 作用域：人物。与大汗接壤
+oe_tianjiao_borders_khan_trigger = {
+	any_neighboring_top_liege_realm_owner = { this = global_var:oe_tartaria_tianjiao_title.holder }
+}
+
+# 作用域：郡。可以迁都的去处（需要 scope:oe_refuge_lord）：境内、塞上与草原以外、未被占领；
+# 由封臣持有的，须他另有别郡，免得收走后无地
+oe_tianjiao_refuge_county_trigger = {
+	holder ?= {
+		top_liege = scope:oe_refuge_lord
+		OR = {
+			this = scope:oe_refuge_lord
+			any_held_county = { count >= 2 }
+		}
+	}
+	title_province = {
+		NOT = { geographical_region = world_struggle_tartaria }
+		NOT = { geographical_region = oe_tartaria_steppe }
+		is_occupied = no
+	}
+}
+
+# 作用域：人物。有可以迁都的去处
+oe_tianjiao_has_refuge_trigger = {
+	save_temporary_scope_as = oe_refuge_lord
+	any_realm_county = { oe_tianjiao_refuge_county_trigger = yes }
+}
+
+# 作用域：候选的盟友（需要 scope:oe_league_leader）。都城在草原、不附大汗的独立君主，与发起人不为敌、不失和。
+# 只邀 AI：结盟不能替玩家作主，玩家可自己发起
+oe_tianjiao_league_candidate_trigger = {
+	is_ai = yes
+	NOT = { this = scope:oe_league_leader }
+	highest_held_title_tier >= tier_duchy
+	oe_tartaria_north_ruler_trigger = yes
+	oe_tianjiao_outsider_trigger = yes
+	NOR = {
+		is_at_war_with = scope:oe_league_leader
+		is_allied_to = scope:oe_league_leader
+		is_allied_to = global_var:oe_tartaria_tianjiao_title.holder
+	}
+	opinion = {
+		target = scope:oe_league_leader
+		value >= 0
+	}
+}
+
+# 作用域：发起人。邻邦中有可结盟者
+oe_tianjiao_league_available_trigger = {
+	save_temporary_scope_as = oe_league_leader
+	any_neighboring_top_liege_realm_owner = { oe_tianjiao_league_candidate_trigger = yes }
+}

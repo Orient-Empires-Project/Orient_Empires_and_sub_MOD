@@ -1,0 +1,575 @@
+﻿# 塞上局势公用触发器
+
+# 作用域：郡县持有者。其最高领主是 scope:oe_tt_subject 或其（多级）朝贡国
+oe_tartaria_bloc_of_subject_trigger = {
+	top_liege = {
+		OR = {
+			this = scope:oe_tt_subject
+			is_tributary_of_suzerain_or_above = scope:oe_tt_subject
+		}
+	}
+}
+
+# “北”：独立，都城在草原（oe_tartaria_steppe）
+oe_tartaria_north_ruler_trigger = {
+	is_independent_ruler = yes
+	capital_province ?= { geographical_region = oe_tartaria_steppe }
+}
+
+# “南”：独立，持有天下或帝国级以上，都城不在草原。北魏平城、唐长安都算南
+oe_tartaria_south_ruler_trigger = {
+	is_independent_ruler = yes
+	OR = {
+		has_title = title:h_china
+		highest_held_title_tier >= tier_empire
+	}
+	NOT = { capital_province ?= { geographical_region = oe_tartaria_steppe } }
+}
+
+# 两人分属南北，A、B 用绝对作用域。只看都城与位分，不看文化：北魏与柔然、周齐与突厥都算
+oe_tartaria_pair_trigger = {
+	exists = $A$.top_liege
+	exists = $B$.top_liege
+	NOT = { $A$.top_liege = $B$.top_liege }
+	OR = {
+		AND = {
+			$A$.top_liege = { oe_tartaria_north_ruler_trigger = yes }
+			$B$.top_liege = { oe_tartaria_south_ruler_trigger = yes }
+		}
+		AND = {
+			$A$.top_liege = { oe_tartaria_south_ruler_trigger = yes }
+			$B$.top_liege = { oe_tartaria_north_ruler_trigger = yes }
+		}
+	}
+}
+
+# 南北大国交战，A、B 用绝对作用域：双方都是帝国级以上，至少一方都城在塞上，至少一方持有天下或都城在草原
+oe_tartaria_great_war_pair_trigger = {
+	exists = $A$.top_liege
+	exists = $B$.top_liege
+	NOT = { $A$.top_liege = $B$.top_liege }
+	$A$.top_liege = { highest_held_title_tier >= tier_empire }
+	$B$.top_liege = { highest_held_title_tier >= tier_empire }
+	OR = {
+		$A$.top_liege = { capital_province ?= { geographical_region = world_struggle_tartaria } }
+		$B$.top_liege = { capital_province ?= { geographical_region = world_struggle_tartaria } }
+	}
+	OR = {
+		$A$.top_liege = { oe_tartaria_great_war_side_trigger = yes }
+		$B$.top_liege = { oe_tartaria_great_war_side_trigger = yes }
+	}
+}
+
+oe_tartaria_great_war_side_trigger = {
+	OR = {
+		has_title = title:h_china
+		capital_province ?= { geographical_region = oe_tartaria_steppe }
+	}
+}
+
+# 羁縻：宗主是南方君主，朝贡国都城在塞上或草原。SUZERAIN、TRIBUTARY 用绝对作用域
+oe_tartaria_jimi_trigger = {
+	$SUZERAIN$ = { oe_tartaria_south_ruler_trigger = yes }
+	$TRIBUTARY$ = {
+		capital_province ?= {
+			OR = {
+				geographical_region = world_struggle_tartaria
+				geographical_region = oe_tartaria_steppe
+			}
+		}
+	}
+}
+
+# 和亲（on_marriage，作用域为婚姻一方，另一方是 scope:spouse）：两边各有一位君主（本人或近亲），且分属南北。
+# 出嫁的一方成婚后可能已改居对方宫廷，所以按君主而不按成婚者所在宫廷判断
+oe_tartaria_heqin_trigger = {
+	exists = scope:spouse
+	OR = {
+		AND = {
+			is_ruler = yes
+			save_temporary_scope_as = oe_tt_heqin_a
+			oe_tartaria_heqin_spouse_side_trigger = yes
+		}
+		any_close_family_member = {
+			is_ruler = yes
+			save_temporary_scope_as = oe_tt_heqin_a
+			oe_tartaria_heqin_spouse_side_trigger = yes
+		}
+	}
+}
+
+oe_tartaria_heqin_spouse_side_trigger = {
+	scope:spouse = {
+		OR = {
+			AND = {
+				is_ruler = yes
+				save_temporary_scope_as = oe_tt_heqin_b
+				oe_tartaria_pair_trigger = { A = scope:oe_tt_heqin_a B = scope:oe_tt_heqin_b }
+			}
+			any_close_family_member = {
+				is_ruler = yes
+				save_temporary_scope_as = oe_tt_heqin_b
+				oe_tartaria_pair_trigger = { A = scope:oe_tt_heqin_a B = scope:oe_tt_heqin_b }
+			}
+		}
+	}
+}
+
+# 任意作用域。有生效的和约（划界而治与南北议和共用同一份岁贡约定）
+oe_tartaria_treaty_in_force_trigger = {
+	has_global_variable = oe_struggle_compromise_tribute_receiver_title
+}
+
+# 任意作用域。草原无主：没有和约，没有独立君主占漠北三分之一以上，也没有人占整个塞上三分之一以上
+oe_tartaria_steppe_scattered_trigger = {
+	oe_tartaria_treaty_in_force_trigger = no
+	NOT = {
+		any_independent_ruler = {
+			highest_held_title_tier >= tier_duchy
+			oe_tartaria_mobei_share_value >= oe_tartaria_share_third_value
+		}
+	}
+	NOT = {
+		any_independent_ruler = {
+			highest_held_title_tier >= tier_kingdom
+			oe_tartaria_region_share_value >= oe_tartaria_share_third_value
+		}
+	}
+}
+
+# 作用域：人物。完全控制塞上三个以上公国（每个公国只在其首府所在郡数一次）
+oe_tartaria_controls_three_duchies_trigger = {
+	save_temporary_scope_as = oe_tt_subject
+	any_sub_realm_county = {
+		count >= 3
+		title_province = { geographical_region = world_struggle_tartaria }
+		exists = duchy.title_capital_county
+		this = duchy.title_capital_county
+		save_temporary_scope_as = oe_tt_county
+		scope:oe_tt_subject = { completely_controls = scope:oe_tt_county.duchy }
+	}
+}
+
+# 作用域：郡县持有者。其最高领主属王朝 scope:oe_tt_dynasty，或是该王朝君主的朝贡国
+oe_tartaria_bloc_of_dynasty_trigger = {
+	top_liege = {
+		OR = {
+			dynasty ?= scope:oe_tt_dynasty
+			suzerain ?= { dynasty ?= scope:oe_tt_dynasty }
+			top_suzerain ?= { dynasty ?= scope:oe_tt_dynasty }
+		}
+	}
+}
+
+# ---- 草原称雄 ----
+
+# 作用域：人物。草原大汗：独立、不向人朝贡、帝国级以上、都城在塞上、不属华夏传统、不持有天下
+oe_tartaria_steppe_ender_trigger = {
+	is_independent_ruler = yes
+	is_tributary = no
+	highest_held_title_tier >= tier_empire
+	NOT = { has_title = title:h_china }
+	culture = { NOT = { has_cultural_pillar = heritage_chinese } }
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+}
+
+# 作用域：人物。漠北有别家独立君主与之相抗（含其朝贡国）；自己的朝贡国不算
+oe_tartaria_steppe_rival_exists_trigger = {
+	save_temporary_scope_as = oe_tt_steppe_ender
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_duchy
+		NOT = { this = scope:oe_tt_steppe_ender }
+		NOT = { is_tributary_of_suzerain_or_above = scope:oe_tt_steppe_ender }
+		oe_tartaria_mobei_share_value >= oe_tartaria_steppe_rival_share_value
+	}
+}
+
+# 作用域：人物。都城在漠北三王国的独立君主
+oe_tartaria_mobei_lord_trigger = {
+	is_landed = yes
+	is_independent_ruler = yes
+	primary_title ?= { is_mercenary_company = no }
+	capital_county ?= {
+		OR = {
+			target_is_de_jure_liege_or_above = title:k_otuken
+			target_is_de_jure_liege_or_above = title:k_gobi
+			target_is_de_jure_liege_or_above = title:k_naimania
+		}
+	}
+}
+
+# 作用域：人物。蒙古帝国头衔（e_mongolia）无人持有，且本人控制其过半法理郡。
+# 1260 年线会把它名下的王国改挂大蒙古国，那时它没有法理郡，不授
+oe_tartaria_mongolia_grantable_trigger = {
+	save_temporary_scope_as = oe_tt_subject
+	NOT = { exists = title:e_mongolia.holder }
+	title:e_mongolia = {
+		any_de_jure_county = { count >= 1 }
+		any_de_jure_county = {
+			percent >= oe_struggle_compromise_empire_grant_share_value
+			holder ?= { top_liege = scope:oe_tt_subject }
+		}
+	}
+}
+
+# ---- 划界而治 ----
+# 南方为独立的天下之主，北方为占有燕云的皇帝，任一方都可发起。发起人存为 scope:oe_treaty_asker
+
+# 作用域：头衔。可以承受塞外法理的帝国头衔：不在天下法理之内，也不是荣誉帝号。
+# 若划给天下之内的帝国，塞外就会随之并入天下
+oe_tartaria_outer_empire_trigger = {
+	tier = tier_empire
+	NOT = { has_variable = oe_tartaria_honorary }
+	NOT = { target_is_de_jure_liege_or_above = title:h_china }
+}
+
+# 作用域：人物。北方皇帝：独立、不向人朝贡、持有荣誉帝号以外的帝国级头衔、都城在塞上、不持有天下
+oe_tartaria_north_emperor_trigger = {
+	is_independent_ruler = yes
+	is_tributary = no
+	any_held_title = {
+		tier = tier_empire
+		NOT = { has_variable = oe_tartaria_honorary }
+	}
+	NOT = { has_title = title:h_china }
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+}
+
+oe_tartaria_treaty_yanyun_trigger = {
+	oe_tartaria_north_emperor_trigger = yes
+	oe_tartaria_yanyun_share_value >= oe_tartaria_treaty_yanyun_min_value
+}
+
+# 作用域：人物。合格的北方：占燕云八成，连同朝贡国占塞上三成
+oe_tartaria_treaty_north_trigger = {
+	oe_tartaria_treaty_yanyun_trigger = yes
+	oe_tartaria_region_share_value >= oe_tartaria_treaty_region_min_value
+}
+
+# 任意作用域。有北方皇帝满足 CHECK（触发器名）。
+# 占燕云八成的人至多缺两三郡，幽州公国有六郡以上，必有其地，所以只在幽州各郡的最高领主里找
+oe_tartaria_treaty_any_north_trigger = {
+	title:d_youzhou = {
+		any_de_jure_county = {
+			holder.top_liege ?= { $CHECK$ = yes }
+		}
+	}
+}
+
+# 作用域：发起人。有合格的对方，且对方满足 CHECK（触发器名，作用域为对方，可读 scope:oe_treaty_asker）
+oe_tartaria_treaty_partner_trigger = {
+	save_temporary_scope_as = oe_treaty_asker
+	is_independent_ruler = yes
+	OR = {
+		AND = {
+			has_title = title:h_china
+			title:d_youzhou = {
+				any_de_jure_county = {
+					holder.top_liege ?= {
+						oe_tartaria_treaty_north_trigger = yes
+						$CHECK$ = yes
+					}
+				}
+			}
+		}
+		AND = {
+			oe_tartaria_treaty_north_trigger = yes
+			title:h_china.holder ?= {
+				is_independent_ruler = yes
+				$CHECK$ = yes
+			}
+		}
+	}
+}
+
+# 以下供 CHECK 使用，作用域为对方
+oe_tartaria_treaty_at_war_trigger = {
+	is_at_war_with = scope:oe_treaty_asker
+}
+
+# 北方已占华夏两成以上，成南北对峙之势：改走南北议和。没有天下 DLC 时没有南北议和，不受此限
+oe_tartaria_treaty_standoff_trigger = {
+	has_tgp_dlc_trigger = yes
+	OR = {
+		oe_standoff_posture_trigger = yes
+		scope:oe_treaty_asker = { oe_standoff_posture_trigger = yes }
+	}
+}
+
+# 对方肯不肯立约。玩家由事件 oe_struggle.0903 作答，拒绝后五年内不再提；
+# AI 须自己较弱，或与发起人交好，或身为天子而近十年攻燕云不成（宋太宗两度北伐失利，至澶渊而和）
+oe_tartaria_treaty_consent_trigger = {
+	trigger_if = {
+		limit = { is_ai = no }
+		NOT = { has_variable = oe_tartaria_treaty_refused }
+	}
+	trigger_else = {
+		OR = {
+			max_military_strength < scope:oe_treaty_asker.max_military_strength
+			opinion = {
+				target = scope:oe_treaty_asker
+				value >= oe_tartaria_treaty_consent_opinion_value
+			}
+			AND = {
+				has_title = title:h_china
+				has_variable = oe_tt_yanyun_failed
+			}
+		}
+	}
+}
+
+oe_tartaria_treaty_partner_stronger_trigger = {
+	max_military_strength > scope:oe_treaty_asker.max_military_strength
+}
+
+oe_tartaria_treaty_partner_overmatched_trigger = {
+	oe_tartaria_treaty_overmatch_value <= scope:oe_treaty_asker.max_military_strength
+}
+
+# 事件 oe_struggle.0903 的 root 就是对方
+oe_tartaria_treaty_partner_is_root_trigger = {
+	this = root
+}
+
+oe_tartaria_treaty_phase_trigger = {
+	OR = {
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_compromise }
+		oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_conciliation }
+	}
+}
+
+# 任意作用域。南北之间有第三方：既非天子、也非合格的北方，连同朝贡国占塞上二成半以上
+oe_tartaria_treaty_third_party_trigger = {
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_kingdom
+		is_tributary = no
+		capital_province ?= {
+			OR = {
+				geographical_region = world_struggle_tartaria
+				geographical_region = oe_tartaria_steppe
+			}
+		}
+		NOT = { has_title = title:h_china }
+		oe_tartaria_region_share_value >= oe_tartaria_treaty_third_party_value
+		oe_tartaria_treaty_north_trigger = no
+	}
+}
+
+# 任意作用域。宋金战局（1121、1134 年开局）或宋元之争（1260 年开局）进行中：和战由各自的故事决定。
+# 岁贡约定全局只有一份，此时立约会挡住宋金议和，也与海上之盟相反
+oe_tartaria_treaty_story_trigger = {
+	OR = {
+		has_global_variable = oe_sj_active
+		has_global_variable = oe_sy_active
+		has_global_variable = oe_sy_coexist
+		oe_sj_peace_date_locked_trigger = yes
+		any_independent_ruler = {
+			any_owned_story = { story_type = oe_story_jurchen_southern_invasion }
+		}
+	}
+}
+
+# 作用域：对方（事件 oe_struggle.0903 的 root）。玩家作答时，约还能不能立；需要 scope:oe_treaty_asker
+oe_tartaria_treaty_offer_valid_trigger = {
+	oe_tartaria_treaty_phase_trigger = yes
+	oe_tartaria_treaty_in_force_trigger = no
+	oe_tartaria_treaty_story_trigger = no
+	scope:oe_treaty_asker ?= {
+		is_alive = yes
+		NOT = { is_at_war_with = root }
+		oe_tartaria_treaty_partner_trigger = { CHECK = oe_tartaria_treaty_partner_is_root_trigger }
+	}
+}
+
+# ---- 格局是否仍在（任意作用域，需先有 oe_tartaria_order）----
+
+oe_tartaria_order_holds_trigger = {
+	trigger_if = {
+		limit = { global_var:oe_tartaria_order = flag:unified }
+		oe_tartaria_order_unified_holds_trigger = yes
+	}
+	trigger_else_if = {
+		limit = { global_var:oe_tartaria_order = flag:steppe }
+		oe_tartaria_order_steppe_holds_trigger = yes
+	}
+	trigger_else_if = {
+		limit = { global_var:oe_tartaria_order = flag:treaty }
+		oe_tartaria_treaty_in_force_trigger = yes
+	}
+	trigger_else = { oe_tartaria_order_fusion_holds_trigger = yes }
+}
+
+# 天下仍归结局者的王朝
+oe_tartaria_order_dynasty_holds_china_trigger = {
+	has_global_variable = oe_tartaria_order_dynasty
+	title:h_china.holder ?= { dynasty ?= global_var:oe_tartaria_order_dynasty }
+}
+
+# 混一天下：天下未易主，塞上也没有不向天子朝贡的强主。强主只算直属，免得把同一块地数两遍
+oe_tartaria_order_unified_holds_trigger = {
+	oe_tartaria_order_dynasty_holds_china_trigger = yes
+	NOT = {
+		any_independent_ruler = {
+			highest_held_title_tier >= tier_duchy
+			NOT = { this = title:h_china.holder }
+			NOT = { is_tributary_of_suzerain_or_above = title:h_china.holder }
+			oe_tartaria_region_direct_share_value >= oe_tartaria_share_third_value
+		}
+	}
+}
+
+# 草原称雄：该王朝仍占漠北过半，且没有得天下（得了天下，草原格局便告终，局势重开，才能走到混一天下）
+oe_tartaria_order_steppe_holds_trigger = {
+	has_global_variable = oe_tartaria_order_dynasty
+	global_var:oe_tartaria_order_dynasty = {
+		oe_tartaria_dynasty_mobei_share_value >= oe_tartaria_hegemon_share_value
+	}
+	oe_tartaria_order_dynasty_holds_china_trigger = no
+}
+
+# 胡汉一家：该王朝仍有独立的皇帝，且控制塞上三成
+oe_tartaria_order_fusion_holds_trigger = {
+	has_global_variable = oe_tartaria_order_dynasty
+	any_independent_ruler = {
+		highest_held_title_tier >= tier_empire
+		dynasty ?= global_var:oe_tartaria_order_dynasty
+		oe_tartaria_region_share_value >= oe_tartaria_fusion_hold_share_value
+	}
+}
+
+# ---- 天骄 ----
+
+# 作用域：人物。大汗：独立，持有大蒙古国，或持有在期的众汗之汗头衔。
+# 众汗之汗的故事了结时原版清去 first_gok 而留下头衔变量，所以两个都查；没有草原 DLC 时两者都不存在，只认大蒙古国。
+# 不直接用原版 mpo_has_gok_mongol_empire_trigger：它不分故事是否了结
+oe_tianjiao_khan_trigger = {
+	is_independent_ruler = yes
+	OR = {
+		has_title = title:e_mongol_empire
+		AND = {
+			exists = global_var:first_gok
+			exists = global_var:greatest_of_khans_title
+			any_held_title = { this = global_var:greatest_of_khans_title }
+		}
+	}
+}
+
+# 作用域：人物。新崛起的大汗：都城在塞上，且不是已经记过的王朝（汗位传子不算再起）
+oe_tianjiao_new_khan_trigger = {
+	oe_tianjiao_khan_trigger = yes
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+	exists = dynasty
+	trigger_if = {
+		limit = { has_global_variable = oe_steppe_rises_dynasty }
+		NOT = { dynasty = global_var:oe_steppe_rises_dynasty }
+	}
+}
+
+# 任意作用域。大汗之位仍在：进入天骄时所记头衔由同一王朝的独立君主持有
+oe_tianjiao_throne_stands_trigger = {
+	has_global_variable = oe_tartaria_tianjiao_title
+	has_global_variable = oe_steppe_rises_dynasty
+	global_var:oe_tartaria_tianjiao_title.holder ?= {
+		is_independent_ruler = yes
+		dynasty ?= global_var:oe_steppe_rises_dynasty
+	}
+}
+
+# 任意作用域。大汗的征伐已经收场：原版故事了结（进入天骄之前就已了结的不算），或汗位已失
+oe_tianjiao_ended_trigger = {
+	OR = {
+		oe_tianjiao_throne_stands_trigger = no
+		AND = {
+			has_global_variable = mongol_story_has_ended
+			NOT = { has_global_variable = oe_tartaria_tianjiao_old_story_end }
+		}
+		AND = {
+			has_global_variable = greatest_of_khans_title
+			NOT = { has_global_variable = first_gok }
+			has_global_variable = oe_tartaria_tianjiao_title
+			global_var:oe_tartaria_tianjiao_title = global_var:greatest_of_khans_title
+		}
+	}
+}
+
+# ---- 失去天下与荣誉帝号 ----
+
+# 任意作用域。宋元之争与南北并立期间自有收场（灭宋时特意不给旧主宣称），失去天下的结算与直接入对峙都不介入
+oe_tartaria_loss_story_trigger = {
+	OR = {
+		has_global_variable = oe_sy_active
+		has_global_variable = oe_sy_coexist
+	}
+}
+
+# on_title_gain 专用（root 新主，scope:title、scope:previous_holder、scope:transfer_type）：天下或中原五帝国被外姓夺去。
+# 传承、禅让、授予、推选等不算；本 MOD 的同姓让位也写成 usurped，所以再排除同一王朝。
+# 受命于天的战争也写成 created，与乱世后重建天下相同，所以另看此前天下是否无主；中原五帝国的 created 是新建，不算
+oe_tartaria_throne_seized_trigger = {
+	exists = scope:previous_holder
+	NOT = { this = scope:previous_holder }
+	scope:title = {
+		OR = {
+			this = title:h_china
+			this = title:e_zhongyuan
+			this = title:e_yongliang
+			this = title:e_jingyang
+			this = title:e_liangyi
+			this = title:e_lingnan
+		}
+	}
+	NOR = {
+		scope:transfer_type ?= flag:inheritance
+		scope:transfer_type ?= flag:abdication
+		scope:transfer_type ?= flag:stepped_down
+		scope:transfer_type ?= flag:appointment
+		scope:transfer_type ?= flag:appointment_succession
+		scope:transfer_type ?= flag:granted
+		scope:transfer_type ?= flag:election
+		scope:transfer_type ?= flag:term_end
+	}
+	trigger_if = {
+		limit = { scope:transfer_type ?= flag:created }
+		scope:title = title:h_china
+		NOT = { has_global_variable = oe_tartaria_china_vacant }
+	}
+	trigger_if = {
+		limit = { exists = scope:previous_holder.dynasty }
+		NOT = { dynasty ?= scope:previous_holder.dynasty }
+	}
+}
+
+# 作用域：人物。持有荣誉帝号（oe_tartaria_honorary_grant_effect）
+oe_tartaria_has_honorary_trigger = {
+	any_held_title = { has_variable = oe_tartaria_honorary }
+}
+
+# 作用域：人物。没有荣誉帝号以外的帝国级以上头衔
+oe_tartaria_no_real_empire_trigger = {
+	NOT = {
+		any_held_title = {
+			tier >= tier_empire
+			NOT = { has_variable = oe_tartaria_honorary }
+		}
+	}
+}
+
+# 作用域：人物。只凭荣誉帝号称帝
+oe_tartaria_honorary_only_trigger = {
+	oe_tartaria_has_honorary_trigger = yes
+	oe_tartaria_no_real_empire_trigger = yes
+}
+
+# 作用域：人物。荣誉帝号该取消了：称臣（成为他人封臣，或向天下之主朝贡）、失地、重得天下或另有帝国
+oe_tartaria_honorary_void_trigger = {
+	oe_tartaria_has_honorary_trigger = yes
+	OR = {
+		is_independent_ruler = no
+		is_landed = no
+		oe_tartaria_no_real_empire_trigger = no
+		AND = {
+			exists = title:h_china.holder
+			is_tributary_of_suzerain_or_above = title:h_china.holder
+		}
+	}
+}

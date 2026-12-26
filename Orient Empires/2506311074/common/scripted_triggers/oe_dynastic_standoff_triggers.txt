@@ -1,12 +1,14 @@
 ﻿# [OE] 南北对峙（天命局势新阶段）判定
 #   对峙态势 = 天子与一位接壤的独立帝国级君主各占华夏地区 ≥20%、合计 ≥60%，且对手不到天子的两倍（天子占优不设上限）
-#   进入南北对峙 = 危世、新朝征服时议和成立（南北议和、塞上局势“划界而治”），直接切换阶段，不走积分（仿原版的新朝征服）
+#   进入南北对峙 = 危世、新朝征服时议和成立（南北议和），或失去天下的旧主仍据华夏两成以上；都是直接切换阶段，不走积分（仿原版的新朝征服）
 #   对峙维持 = 双方各占 ≥12%、合计 ≥60%，且势均力敌；天子占优（达到对手两倍）而对手仍占 ≥20% 时也算维持
 #   国势中兴 = 天子持有天下法理郡 ≥50%，对手占 <20%（尚未重归一统）
 #   重归一统 = 天子持有天下法理郡 ≥50%，且没有接壤的统治者占华夏地区 ≥12%
 # 对手存于 situation:dynastic_cycle 的 var:oe_standoff_rival，每年由 oe_standoff_update_rival_effect 更新
 
-# 作用域：角色。与天子接壤、帝国级的独立君主
+# 作用域：角色。与天子接壤、帝国级的独立君主。
+# 只凭荣誉帝号称帝的，占华夏两成以上才算；本已是对手的（oe_standoff_update_rival_effect 存下的旧对手，或同王朝的嗣君）不受此限，
+# 占比跌破两成后仍照“对峙维持”的一成二来论
 oe_standoff_rival_trigger = {
 	exists = title:h_china.holder
 	NOT = { title:h_china.holder = this }
@@ -16,6 +18,17 @@ oe_standoff_rival_trigger = {
 	highest_held_title_tier >= tier_empire
 	any_neighboring_top_liege_realm_owner = {
 		this = title:h_china.holder
+	}
+	trigger_if = {
+		limit = { oe_tartaria_honorary_only_trigger = yes }
+		OR = {
+			scope:oe_standoff_old_rival ?= this
+			AND = {
+				exists = scope:oe_standoff_old_rival.dynasty
+				dynasty ?= scope:oe_standoff_old_rival.dynasty
+			}
+			oe_standoff_region_share_value >= oe_standoff_side_share_value
+		}
 	}
 }
 
