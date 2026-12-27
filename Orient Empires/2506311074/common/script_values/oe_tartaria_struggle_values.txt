@@ -461,10 +461,12 @@ struggle_tartaria_ending_conciliation_decision_alliance_counter_value = {
 				top_liege = this
 				primary_title = { is_holy_order = no }
 				primary_title = { is_mercenary_company = no }
-				# 与决议条件一致：结盟或为你的朝贡国都计入
+				# 与决议条件一致：结盟、为你的朝贡国或与你和亲都计入
 				OR = {
 					is_allied_to = root
 					is_tributary_of = root
+					is_tributary_of_suzerain_or_above = root
+					oe_struggle_heqin_with_root_trigger = yes
 				}
 			}
 			add = 1
@@ -541,7 +543,7 @@ oe_expel_interloper_ai_targeting_value = {
 
 # Uses above to plug in to script as a decimal
 oe_struggle_compromise_owned_percent_decimal_value = { 
-	value = 70
+	value = 50	# 和解结局：控制塞上的最低比例（名称沿用，现只有和解结局使用）
 	divide = 100
 	max = 1
 }
@@ -549,10 +551,15 @@ oe_struggle_compromise_owned_percent_decimal_value = {
 # 征服结局“恩威并施”：参与文化之间的接受度损失减半
 oe_struggle_hostility_culture_acceptance_half_value = -25
 
-# 划界而治岁贡：纳贡方每年缴纳两个月的收入，至少 10
+# 划界而治岁贡：纳贡方每年缴纳两个月的收入，至少 10。
+# 南北议和另有比例 global_var:oe_struggle_compromise_tribute_ratio（隆兴式 0.8，迎还前代天子再乘 1.25）
 oe_struggle_compromise_tribute_gold_value = {
 	value = monthly_character_income
 	multiply = 2
+	if = {
+		limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+		multiply = global_var:oe_struggle_compromise_tribute_ratio
+	}
 	min = 10
 }
 
@@ -612,5 +619,48 @@ struggle_tartaria_ending_compromise_decision_war_counter_value = {
 				}
 			}
 		}
+	}
+}
+
+# 划界而治：控制天下内某个无人持有的帝国至少这个比例的法理郡，即获授该帝国头衔（oe_struggle_compromise_empire_grant_effect）
+oe_struggle_compromise_empire_grant_share_value = 0.5
+
+# 敌对结局（天可汗 / 混一天下）门槛；要地数量写在决议的 calc_true_if 里（七处要地取三）
+oe_struggle_hostility_china_share_value = 0.8		# 天下法理郡县中由你或你的朝贡国控制的最低比例
+oe_struggle_hostility_tartaria_share_value = 0.8	# 塞上郡县中由你或你的朝贡国控制的最低比例
+
+# 作用域：角色（root）。天下法理郡县中由其本人或其（多级）朝贡国控制的比例
+oe_struggle_hostility_china_owned_value = {
+	value = 0
+	title:h_china = {
+		every_de_jure_county = {
+			limit = {
+				holder ?= { oe_struggle_ending_root_bloc_trigger = yes }
+			}
+			add = 1
+		}
+	}
+	divide = {
+		value = 0
+		title:h_china = {
+			every_de_jure_county = { add = 1 }
+		}
+		min = 1
+	}
+}
+
+# 作用域：角色（root）。塞上郡县中由其本人或其（多级）朝贡国控制的比例
+oe_struggle_hostility_tartaria_owned_value = {
+	value = 0
+	every_county_in_region = {
+		region = world_struggle_tartaria
+		limit = {
+			holder ?= { oe_struggle_ending_root_bloc_trigger = yes }
+		}
+		add = 1
+	}
+	divide = {
+		value = struggle_tartaria_ending_ending_decision_region_total_value
+		min = 1
 	}
 }

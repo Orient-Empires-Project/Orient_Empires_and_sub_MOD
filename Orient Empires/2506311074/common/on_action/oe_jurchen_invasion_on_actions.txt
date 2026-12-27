@@ -1,0 +1,67 @@
+﻿# [OE] 宋金战局（金方故事 oe_story_jurchen_southern_invasion，即原先的女真南侵故事）的建立：开局时，之后每年检查一次。
+# 首轮：有完颜氏皇帝、有天子、天命局势不在南北对峙时建立。1121、1134 开局时即建立，更早的开局要等完颜氏称帝（如“建立金国”决议）。
+# 重开：上一轮以进入南北对峙收场（oe_sj_last_end）、对峙已瓦解、金帝仍与天子接壤时再建一轮“南北再战”。1161、1178 开局在对峙中，瓦解时才建首轮。
+# 原先限 1100 至 1143 年、每局一次，现已去掉年限。
+# 南北对峙期另有两国的精简面板（oe_story_song_jin_standoff.txt）：战局以议和收场时接着建，开局已在对峙中或旧存档则由这里的 oe_sj_standoff_story_check 补建
+# 用 on_game_start_after_lobby 而不用 on_game_start：后者在选定人物以前触发，那时还没有玩家，建立故事时按玩家判断的部分（如前线将帅面板）都会落空
+on_game_start_after_lobby = {
+	on_actions = {
+		oe_sj_standoff_seen_check
+		oe_jurchen_invasion_story_check
+		oe_sj_standoff_story_check
+	}
+}
+
+yearly_global_pulse = {
+	on_actions = {
+		oe_sj_standoff_seen_check
+		oe_jurchen_invasion_story_check
+		oe_sj_standoff_story_check
+	}
+}
+
+# 出现过南北对峙：此后建立的轮次算“南北再战”（1161、1178 开局即在对峙中）
+oe_sj_standoff_seen_check = {
+	trigger = {
+		NOT = { has_global_variable = oe_sj_standoff_seen }
+		oe_jurchen_invasion_standoff_trigger = yes
+	}
+	effect = {
+		set_global_variable = {
+			name = oe_sj_standoff_seen
+			value = yes
+		}
+	}
+}
+
+oe_jurchen_invasion_story_check = {
+	trigger = {
+		NOT = { has_global_variable = oe_sj_active }
+		exists = title:h_china.holder
+		oe_jurchen_invasion_standoff_trigger = no
+		OR = {
+			NOT = { has_global_variable = oe_jurchen_invasion_story_started }
+			AND = {
+				has_global_variable = oe_sj_last_end
+				global_var:oe_sj_last_end = flag:standoff
+			}
+		}
+	}
+	# 条件与人选见 oe_sj_try_open_round_effect（对峙面板结束时也调用它，不必等到下一年）
+	effect = {
+		oe_sj_try_open_round_effect = yes
+	}
+}
+
+# 南北对峙期的面板：天命局势在南北对峙，战局与对峙面板都不在时建（条件与人选见 oe_sj_try_open_standoff_effect）
+oe_sj_standoff_story_check = {
+	trigger = {
+		oe_jurchen_invasion_standoff_trigger = yes
+		NOT = { has_global_variable = oe_sj_active }
+		NOT = { has_global_variable = oe_sj_standoff_active }
+		exists = title:h_china.holder
+	}
+	effect = {
+		oe_sj_try_open_standoff_effect = yes
+	}
+}

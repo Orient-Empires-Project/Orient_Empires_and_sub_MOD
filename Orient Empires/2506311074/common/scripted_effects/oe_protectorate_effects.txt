@@ -1,0 +1,52 @@
+﻿# OE：重建四方都护府——以现成帝国设都护府（2026-12 改造）
+# 原先每个都护府新建专用的荣誉帝国头衔（WT_other_titles.txt 的 e_*_protectorate），把控制的王国划入其法理，再挂到天下之下。
+# 现改用现成帝国改名设府，不动法理：安北 e_mongolia、安东 e_andong、安南 e_kambuja、条支 e_persia、拂林 e_byzantium。
+# 旧的 5 个专用头衔保留定义（旧存档已建的不受影响），决议不再创建。
+# 头衔变量：
+#   oe_protectorate          该帝国现为都护府（值为 flag:anbei 等）
+#   oe_protectorate_maturing 设府后 20 年内存在；过期即“设都护府满 20 年”（内附门槛，见 oe_protectorate_decisions.txt）
+# 名字：e_persia、e_byzantium 是 definite_form，只显示名字本身，故直接用“条支都护府”“拂林都护府”；
+#   其余三个用“安北”等，天子授予都护府契约后由原版名号显示为“安北大都护府”。
+
+# 角色作用域，root = 决议发起人。EMPIRE = 帝国头衔；NAME = 新名字的本地化键；KEY = 都护府代号
+oe_set_up_protectorate_effect = {
+	if = {
+		limit = { NOT = { exists = title:$EMPIRE$.holder } }
+		# 保险：授予帝国属于升格，先压住选国号（同 replace_celestia_empire_effect 的做法）
+		set_variable = {
+			name = oe_guohao_recent
+			value = 99
+			days = 2
+		}
+		create_title_and_vassal_change = {
+			type = created
+			save_scope_as = change
+			add_claim_on_loss = no
+		}
+		title:$EMPIRE$ = {
+			change_title_holder = {
+				holder = root
+				change = scope:change
+			}
+		}
+		resolve_title_and_vassal_change = scope:change
+	}
+	title:$EMPIRE$ = {
+		set_title_name = $NAME$
+		set_variable = {
+			name = oe_protectorate
+			value = flag:$KEY$
+		}
+		set_variable = {
+			name = oe_protectorate_maturing
+			years = 20
+		}
+	}
+}
+
+# 头衔作用域：撤销都护府（或内附后不再是都护府），恢复原名并清掉标记
+oe_protectorate_lapse_effect = {
+	reset_title_name = yes
+	remove_variable = oe_protectorate
+	remove_variable = oe_protectorate_maturing
+}

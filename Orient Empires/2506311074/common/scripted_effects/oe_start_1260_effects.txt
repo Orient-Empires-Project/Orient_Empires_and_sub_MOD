@@ -41,6 +41,36 @@ oe_start_1260_linan_capital_effect = {
 	}
 }
 
+# 史天泽：主头衔定为河南，都城定在汴梁，剧本页据此列他为“河南经略使”
+# 他兼持河北、河南两个王国级头衔，不指定时引擎取河北为主头衔（测试存档如此）。1260 年 6 月他的职任是河南路经略使，五月乙未（1260.7.8）才改河南宣抚使；
+# 经略司在汴：“立經略司於汴，以忙哥、史天澤、楊惟中、趙璧為使”（元史卷4）。真定早已让与侄史楫（元史卷147），卫州五城是他的分邑（元史卷155）
+# 放在进大厅之前，选人时看到的就是河南；先换主头衔再定都
+oe_start_1260_shi_tianze_henan_effect = {
+	character:han_13682 ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				has_title = title:k_henan
+				has_title = title:c_bianzhou
+			}
+			if = {
+				limit = { NOT = { has_primary_title = title:k_henan } }
+				set_primary_title_to = title:k_henan
+			}
+			if = {
+				limit = { NOT = { capital_county ?= title:c_bianzhou } }
+				set_realm_capital = title:c_bianzhou
+			}
+			# 写法同原版 on_realm_capital_change
+			if = {
+				limit = { location != default_location }
+				set_location_to_default = yes
+			}
+			domicile ?= { move_domicile = title:c_bianzhou.title_province }
+		}
+	}
+}
+
 # 复国台账：播种脚本按 1259.8.11 把天下与安东记作忽必烈一族曾有，1260 年开局并非如此，去掉
 oe_start_1260_ledger_fix_effect = {
 	character:217266 ?= {
@@ -67,6 +97,27 @@ oe_start_1260_ledger_fix_effect = {
 	}
 }
 
+# 十字军：1269.1.1 以前教宗不发动大圣战（不看作用域）
+# 不设则原版在开局头一个月内就由教宗发起，一年至一年半后开战，对象是占有耶路撒冷的旭烈兀，忽必烈又以盟友被召去
+# 史实：1260 年阿卡的法兰克人在蒙古与马木留克之间守中立；路易九世 1267.3.25 受十字，1270 年 7 月才从艾格莫尔特出海
+# 原版筹备期为 365 至 545 日，冷却到 1269.1.1（3134 日），开战约在 1270 年上半年
+# 用原版自己的冷却变量，教宗颁诏与决议也查它；原版十字军阶段开始时会清除此变量，所以要在进大厅之后再设
+oe_start_1260_crusade_cooldown_effect = {
+	faith:catholic = {
+		if = {
+			limit = {
+				NOT = { exists = var:variable_ghw_cooldown }
+				NOT = { exists = great_holy_war }
+			}
+			set_variable = {
+				name = variable_ghw_cooldown
+				value = yes
+				days = 3134
+			}
+		}
+	}
+}
+
 # 宋蒙停战七年（1260.6.1 至 1267.6.1）
 oe_start_1260_ezhou_truce_effect = {
 	if = {
@@ -75,10 +126,14 @@ oe_start_1260_ezhou_truce_effect = {
 			exists = title:e_mongol_empire.holder
 			NOT = { title:h_china.holder = title:e_mongol_empire.holder }
 		}
+		# 期满由 oe_start_1260.0080 去掉。不写 years = 7：全局变量自带的时限实测走得快一倍，三年半就没了
 		set_global_variable = {
 			name = oe_ezhou_truce
 			value = yes
-			years = 7
+		}
+		trigger_event = {
+			id = oe_start_1260.0080
+			days = 2555
 		}
 		title:h_china.holder = {
 			add_truce_both_ways = {
@@ -196,6 +251,8 @@ oe_start_1260_tributary_setup_effect = {
 	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_xiyuan SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 特磨道
 	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_viet SUZERAIN_TITLE = title:h_china CONTRACT = tributary_civilized } # 大越
 	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:k_champa SUZERAIN_TITLE = title:k_viet CONTRACT = tributary_mandala } # 占婆
+	# 朝贡于信诃沙里
+	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:c_JAV_madura SUZERAIN_TITLE = title:d_JAV_mataram CONTRACT = tributary_mandala } # 马都拉
 	# 朝贡于别儿哥
 	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_perm SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 彼尔姆
 	oe_start_1260_tributary_one_effect = { SUBJECT_TITLE = title:d_konda SUZERAIN_TITLE = title:e_golden_horde CONTRACT = tributary_settled } # 孔达
@@ -385,6 +442,34 @@ oe_start_1260_sizhou_heir_effect = {
 			}
 			adopt = character:zangke0130
 			set_designated_heir = character:zangke0130
+		}
+	}
+}
+
+# 泉州蒲氏：族长定为持商会头衔的蒲寿庚。兄寿宬年长且在世，引擎自定的族长未必是寿庚；原版开局只为世族与共和制家族核对族长，商会没有这一步
+oe_start_1260_pu_house_head_effect = {
+	character:bedouin_pu_3 ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				is_house_head = no
+				has_title = title:c_merchant_oe1260_pu
+			}
+			house ?= { set_house_head = character:bedouin_pu_3 }
+		}
+	}
+}
+
+# 爪哇：必阇耶的营地设在杜马班（信诃沙里王都，省 11358）。营地头衔的首府只能写到郡，营地应会落在郡治布兰邦岸，即爪哇岛最东端（推断，未进游戏核对），故另行移过去
+oe_start_1260_wijaya_camp_effect = {
+	character:oe1260_id_wijaya ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				is_landless_adventurer = yes
+				has_title = title:d_laamp_oe1260_wijaya
+			}
+			domicile ?= { move_domicile = title:b_JAV_Tumapel.title_province }
 		}
 	}
 }
@@ -588,6 +673,14 @@ oe_start_1260_japan_setup_effect = {
 				set_realm_capital = title:c_sagami
 				title:e_japan = { set_capital_county = title:c_sagami }
 			}
+			# 得宗的领地随家督归一人。原版没有写明武家开局用哪种继承法，测试存档里的武家封臣都是诸子均分；均分时骏河可能分给时宗的弟弟
+			# 诸子次序以时宗为首，弘长元年（1261）正月已定，见 oe1260_J1.txt 时辅一条
+			if = {
+				limit = {
+					NOT = { has_realm_law = single_heir_succession_law }
+				}
+				add_realm_law_skip_effects = single_heir_succession_law
+			}
 			set_global_variable = {
 				name = oe_shikken_established
 				value = yes
@@ -675,8 +768,53 @@ oe_start_1260_shikken_sync_effect = {
 	}
 }
 
+# 得宗即位定都（人物作用域）。继承人原有封地的，引擎仍以原封地为都城：时宗会留在伊豆；
+# 而原版规定持扶桑的武家不能自行迁都（japan_feudal_government 的 can_move_realm_capital），留下就再也改不了
+# 写法同原版 00_mongol_invasion_effects.txt 立四汗国的几段。庄园随世族头衔走，本来就在镰仓，不必迁
+oe_start_1260_tokuso_capital_effect = {
+	if = {
+		limit = {
+			has_title = title:e_japan
+			has_character_flag = oe_tokuso_flag
+			has_title = title:e_japan.title_capital_county
+			NOT = { capital_county ?= title:e_japan.title_capital_county }
+		}
+		set_realm_capital = title:e_japan.title_capital_county
+		if = {
+			limit = {
+				location != default_location
+				should_in_default_location_trigger = yes
+			}
+			set_location_to_default = yes
+		}
+	}
+}
+
+# 时宗幼年嗣立，由现任执权摄政（人物作用域）。长时本是“家督は幼稚の程の眼代なり”（吾妻镜康元元年十一月廿二日条），政村也是待时宗成年的中继
+# 不写则沿用时宗在伊豆时的摄政，或由原版按亲疏另选，多半不是执权。权力天平取原版摄政自然趋向的 50
+oe_start_1260_shikken_regent_effect = {
+	if = {
+		limit = {
+			this = character:oe1260_jp_tokimune
+			is_adult = no
+		}
+		if = {
+			limit = {
+				character:oe1260_jp_nagatoki ?= { has_character_flag = oe_shikken_flag }
+			}
+			oe_start_1260_regent_effect = { RULER = oe1260_jp_tokimune REGENT = oe1260_jp_nagatoki SWING = 50 }
+		}
+		else_if = {
+			limit = {
+				character:oe1260_jp_masamura ?= { has_character_flag = oe_shikken_flag }
+			}
+			oe_start_1260_regent_effect = { RULER = oe1260_jp_tokimune REGENT = oe1260_jp_masamura SWING = 50 }
+		}
+	}
+}
+
 # 日本庄园。原版开局把武家庄园迁到各自首府，公家庄园一律迁到 e_japan 持有者的首府，但不动持有者本人的，也管不到没有封地的将军
-# 得宗与将军的居所都在镰仓；公家庄园迁回山城。将军未必有庄园（见 zz_oe_1260_J1_offices.txt 文件头），没有时跳过
+# 得宗与将军的居所都在镰仓；公家庄园迁回山城。得宗的世族头衔 c_nf_taira_hojo 在原版以伊豆为首府，伊豆归嗣子时宗，不迁则时赖的庄园可能留在时宗的封地。将军未必有庄园（见 zz_oe_1260_J1_offices.txt 文件头），没有时跳过
 oe_start_1260_japan_manor_effect = {
 	title:e_japan.holder ?= {
 		if = {

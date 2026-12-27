@@ -1,0 +1,2189 @@
+﻿namespace = oe_song_jin
+
+# [OE] 宋金战局（宋金故事链）的事件
+
+# 和战之议：主和当道。玩家君主进入这一档时弹一次说明（两年内不重复）。由 oe_sj_apply_court_tier_effect 触发
+oe_song_jin.0001 = {
+	type = character_event
+	title = oe_song_jin.0001.t
+	desc = oe_song_jin.0001.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+
+	trigger = {
+		oe_sj_engaged_trigger = yes
+	}
+
+	option = {
+		name = oe_song_jin.0001.a
+		custom_tooltip = oe_sj_court_dove_dominant_tt
+	}
+}
+
+# 和战之议：主战当道。同上
+oe_song_jin.0002 = {
+	type = character_event
+	title = oe_song_jin.0002.t
+	desc = oe_song_jin.0002.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = personality_bold
+	}
+
+	trigger = {
+		oe_sj_engaged_trigger = yes
+	}
+
+	option = {
+		name = oe_song_jin.0002.a
+		custom_tooltip = oe_sj_court_hawk_dominant_tt
+	}
+}
+
+# 受命北伐：天子（AI 议定，或玩家用决议“命将北伐”）点中的领兵将帅是玩家时，由其决定是否受命。由 oe_sj_launch_expedition_effect 触发
+# root 为将帅，需要 scope:oe_sj_song_ruler（天子）、scope:oe_sj_jin_ruler（金帝）
+oe_song_jin.0010 = {
+	type = character_event
+	title = oe_song_jin.0010.t
+	desc = oe_song_jin.0010.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = personality_bold
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = personality_rational
+	}
+
+	# 送达时与作答时都重新核验（已开战、已停战、易主、不再是前线将帅等），不成立则作罢
+	trigger = {
+		oe_sj_expedition_order_valid_trigger = yes
+	}
+
+	option = { # 受命
+		name = oe_song_jin.0010.a
+		if = {
+			limit = { oe_sj_expedition_order_valid_trigger = yes }
+			custom_tooltip = oe_song_jin.0010.a.tt
+			hidden_effect = { oe_sj_expedition_declare_effect = yes }
+		}
+		else = {
+			custom_tooltip = oe_sj_expedition_order_expired_tt
+		}
+		stress_impact = {
+			craven = minor_stress_impact_gain
+			brave = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 辞
+		name = oe_song_jin.0010.b
+		reverse_add_opinion = {
+			target = scope:oe_sj_song_ruler
+			modifier = disappointed_opinion
+			opinion = -15
+		}
+		stress_impact = {
+			brave = minor_stress_impact_gain
+			ambitious = minor_stress_impact_gain
+			wrathful = minor_stress_impact_gain
+			craven = minor_stress_impact_loss
+			content = minor_stress_impact_loss
+		}
+	}
+}
+
+# ---- 靖康（第三批）----
+
+# 靖康（隐藏）：金方占了天子的都城，一天后在金帝身上结算。届时都城已不在金方手里，或那场战争（scope:oe_sj_jingkang_war）已了则作罢。由 on_county_occupied 触发（oe_song_jin_on_actions.txt）
+oe_song_jin.0100 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		oe_sj_jingkang_valid_trigger = yes
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+		scope:oe_sj_song_ruler = { save_scope_as = oe_sj_old_emperor }
+		# 金帝是玩家时由其决定怎么处置（oe_song_jin.0101，设计 7.3 J5）；AI 金帝押其君臣北去，
+		# 天子的廷臣里有合适的人选时，有一定机会在此之外另立异姓为傀儡（不会选“纵掠而还”）
+		if = {
+			limit = { is_ai = no }
+			trigger_event = oe_song_jin.0101
+		}
+		else = {
+			if = {
+				limit = {
+					scope:oe_sj_old_emperor = {
+						OR = {
+							any_courtier = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+							any_councillor = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+						}
+					}
+				}
+				random = {
+					chance = oe_sj_jingkang_ai_puppet_chance_value
+					save_scope_value_as = {
+						name = oe_sj_jingkang_puppet
+						value = yes
+					}
+				}
+			}
+			oe_sj_jingkang_effect = yes
+		}
+	}
+}
+
+# 靖康：金帝（玩家）决定怎么处置（设计 7.3 J5）：押其君臣北去、另立异姓为傀儡、纵掠而还。作答时重新核验，都城已失或战争已了则作罢。
+# 需要 scope:oe_sj_old_emperor、scope:oe_sj_jingkang_war
+oe_song_jin.0101 = {
+	type = character_event
+	title = oe_song_jin.0101.t
+	desc = oe_song_jin.0101.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = personality_bold
+	}
+	right_portrait = {
+		character = scope:oe_sj_old_emperor
+		animation = shame
+	}
+
+	option = { # 押其君臣北去
+		name = oe_song_jin.0101.a
+		custom_tooltip = oe_song_jin.0101.a.tt
+		hidden_effect = {
+			if = {
+				limit = { oe_sj_jingkang_valid_trigger = yes }
+				oe_sj_save_rulers_effect = yes
+				oe_sj_jingkang_effect = yes
+			}
+		}
+	}
+
+	option = { # 另立异姓为傀儡
+		name = oe_song_jin.0101.b
+		trigger = {
+			scope:oe_sj_old_emperor = {
+				OR = {
+					any_courtier = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+					any_councillor = { oe_sj_jingkang_puppet_candidate_trigger = yes }
+				}
+			}
+		}
+		custom_tooltip = oe_song_jin.0101.b.tt
+		hidden_effect = {
+			if = {
+				limit = { oe_sj_jingkang_valid_trigger = yes }
+				oe_sj_save_rulers_effect = yes
+				save_scope_value_as = {
+					name = oe_sj_jingkang_puppet
+					value = yes
+				}
+				oe_sj_jingkang_effect = yes
+			}
+		}
+	}
+
+	option = { # 纵掠而还
+		name = oe_song_jin.0101.c
+		custom_tooltip = oe_song_jin.0101.c.tt
+		hidden_effect = {
+			if = {
+				limit = { oe_sj_jingkang_valid_trigger = yes }
+				oe_sj_save_rulers_effect = yes
+				save_scope_value_as = {
+					name = oe_sj_jingkang_loot
+					value = yes
+				}
+				oe_sj_jingkang_effect = yes
+			}
+		}
+		stress_impact = {
+			greedy = minor_stress_impact_loss
+			ambitious = minor_stress_impact_gain
+		}
+	}
+}
+
+# 靖康：被俘的天子是玩家。宗室另立新君，玩家改为扮演新君（用户 2026-12-12 定：直接废立，不留“留在故君身上”一项）。
+# 另立在选项里执行：先交接头衔，再切换人物。需要 scope:oe_sj_new_emperor、scope:oe_sj_old_emperor（即 root）、scope:oe_sj_jin_ruler
+oe_song_jin.0102 = {
+	type = character_event
+	title = oe_song_jin.0102.t
+	desc = oe_song_jin.0102.desc
+	theme = prison
+	left_portrait = {
+		character = root
+		animation = shame
+	}
+	right_portrait = {
+		character = scope:oe_sj_new_emperor
+		animation = worry
+	}
+
+	option = {
+		name = oe_song_jin.0102.a
+		custom_tooltip = oe_song_jin.0102.a.tt
+		hidden_effect = {
+			if = {
+				limit = {
+					scope:oe_sj_new_emperor = {
+						is_alive = yes
+						is_imprisoned = no
+					}
+				}
+				# 先交接头衔，新君成了有地的君主再切换人物（原版都是先让对方可玩再 set_player_character，如 easteregg_decisions.txt）；
+				# 两步在同一次执行里完成。另立效果里发即位事件时新君还是 AI，所以在这里补发
+				oe_sj_jingkang_enthrone_effect = yes
+				if = {
+					limit = {
+						scope:oe_sj_new_emperor = { has_title = title:h_china }
+					}
+					set_player_character = scope:oe_sj_new_emperor
+					scope:oe_sj_new_emperor = { trigger_event = oe_song_jin.0103 }
+				}
+			}
+		}
+	}
+}
+
+# 靖康：被拥立的新君是玩家（设计 7.2 E7；被俘的故君是玩家时，玩家已在 oe_song_jin.0102 里换到新君身上，也会收到）。即位时定下国是：誓复中原、驻跸东南或先安人心。
+# 需要 scope:oe_sj_old_emperor、scope:oe_sj_jin_ruler
+oe_song_jin.0103 = {
+	type = character_event
+	title = oe_song_jin.0103.t
+	desc = oe_song_jin.0103.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_old_emperor
+		animation = sadness
+	}
+
+	option = { # 誓复中原
+		name = oe_song_jin.0103.a
+		custom_tooltip = oe_song_jin.0103.tt
+		custom_tooltip = oe_song_jin.0103.a.tt
+		add_prestige = minor_prestige_gain
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = 15 }
+		}
+		stress_impact = {
+			craven = medium_stress_impact_gain
+			content = minor_stress_impact_gain
+			brave = minor_stress_impact_loss
+			wrathful = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 驻跸东南，徐图后举
+		name = oe_song_jin.0103.b
+		custom_tooltip = oe_song_jin.0103.tt
+		custom_tooltip = oe_song_jin.0103.b.tt
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = -15 }
+		}
+		stress_impact = {
+			brave = minor_stress_impact_gain
+			wrathful = minor_stress_impact_gain
+			craven = minor_stress_impact_loss
+			content = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 先安人心
+		name = oe_song_jin.0103.c
+		custom_tooltip = oe_song_jin.0103.tt
+		add_legitimacy = minor_legitimacy_gain
+	}
+}
+
+# 救回被俘君臣：宋方攻占金帝都城，天子（玩家）得报。上皇在其中时显示在右侧
+oe_song_jin.0110 = {
+	type = character_event
+	title = oe_song_jin.0110.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { exists = scope:oe_sj_rescued_emperor }
+				desc = oe_song_jin.0110.desc.emperor
+			}
+			desc = oe_song_jin.0110.desc
+		}
+	}
+	theme = war
+	left_portrait = {
+		character = root
+		animation = happiness
+	}
+	right_portrait = {
+		character = scope:oe_sj_rescued_emperor
+		trigger = { exists = scope:oe_sj_rescued_emperor }
+		animation = sadness
+	}
+
+	option = {
+		name = oe_song_jin.0110.a
+		custom_tooltip = oe_song_jin.0110.a.tt
+	}
+}
+
+# ---- 被俘朝臣南归（第三批）----
+
+# 纵俘南归：金帝（玩家）决定是否放 scope:oe_sj_returnee 回去（设计 6.3、7.3 J6）。需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler（即 root）
+oe_song_jin.0120 = {
+	type = character_event
+	title = oe_song_jin.0120.t
+	desc = oe_song_jin.0120.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_returnee
+		animation = personality_cynical
+	}
+
+	option = { # 纵其南归
+		name = oe_song_jin.0120.a
+		custom_tooltip = oe_song_jin.0120.a.tt
+		hidden_effect = { oe_sj_returnee_release_effect = yes }
+	}
+
+	option = { # 继续羁押
+		name = oe_song_jin.0120.b
+	}
+}
+
+# 被俘朝臣南归：天子（玩家）得报。需要 scope:oe_sj_returnee
+oe_song_jin.0121 = {
+	type = character_event
+	title = oe_song_jin.0121.t
+	desc = oe_song_jin.0121.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_returnee
+		animation = personality_cynical
+	}
+
+	option = {
+		name = oe_song_jin.0121.a
+	}
+
+	# 擢为宰执（史实秦桧南归次年拜相）
+	option = {
+		name = oe_song_jin.0121.b
+		trigger = {
+			scope:oe_sj_returnee = {
+				is_alive = yes
+				is_imprisoned = no
+				can_be_chancellor_trigger = { COURT_OWNER = root }
+			}
+		}
+		assign_councillor_type = {
+			type = councillor_chancellor
+			target = scope:oe_sj_returnee
+			remove_existing_councillor = yes
+		}
+		custom_tooltip = oe_song_jin.0121.b.tt
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = -10 }
+		}
+	}
+}
+
+# ---- 人物线（第四批）：进言、请战、召还 ----
+
+# 主和权臣进言（设计 7.2 E1）：局势不利时主和权臣劝天子（玩家）遣使议和。由 oe_sj_song_pulse_effect 触发；需要 scope:oe_sj_minister、scope:oe_sj_jin_ruler
+oe_song_jin.0201 = {
+	type = character_event
+	title = oe_song_jin.0201.t
+	desc = oe_song_jin.0201.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_minister
+		animation = personality_cynical
+	}
+
+	option = { # 依议遣使：按南北议和决议执行
+		name = oe_song_jin.0201.a
+		trigger = {
+			custom_tooltip = {
+				text = oe_song_jin.0201.a.unavailable_tt
+				can_execute_decision = oe_standoff_peace_treaty_decision
+			}
+		}
+		show_as_unavailable = {
+			always = yes
+		}
+		custom_tooltip = oe_song_jin.0201.a.tt
+		execute_decision = oe_standoff_peace_treaty_decision
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = -15 }
+		}
+		stress_impact = {
+			arrogant = medium_stress_impact_gain
+			brave = minor_stress_impact_gain
+			wrathful = minor_stress_impact_gain
+			craven = minor_stress_impact_loss
+			content = minor_stress_impact_loss
+			calm = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 且战且看
+		name = oe_song_jin.0201.b
+		stress_impact = {
+			craven = medium_stress_impact_gain
+			content = minor_stress_impact_gain
+			lazy = minor_stress_impact_gain
+			brave = minor_stress_impact_loss
+			wrathful = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 斥退，罢其相位
+		name = oe_song_jin.0201.c
+		custom_tooltip = oe_song_jin.0201.c.tt
+		if = {
+			limit = {
+				scope:oe_sj_minister = { is_councillor_of = root }
+			}
+			fire_councillor = scope:oe_sj_minister
+		}
+		reverse_add_opinion = {
+			target = scope:oe_sj_minister
+			modifier = oe_sj_dismissed_minister_opinion
+		}
+		hidden_effect = {
+			every_vassal = {
+				limit = {
+					oe_sj_song_frontier_general_trigger = yes
+					oe_sj_hawk_trigger = yes
+				}
+				add_opinion = {
+					target = root
+					modifier = oe_sj_hawks_pleased_opinion
+				}
+			}
+			oe_sj_court_change_effect = { SIDE = song VALUE = 20 }
+		}
+		stress_impact = {
+			craven = minor_stress_impact_gain
+			brave = minor_stress_impact_loss
+		}
+	}
+}
+
+# 将帅请战（设计 7.2 E2）：主战的 AI 前线将帅向天子（玩家）请命北伐。由 oe_sj_song_pulse_effect 触发；需要 scope:oe_sj_petitioner、scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_song_jin.0202 = {
+	type = character_event
+	title = oe_song_jin.0202.t
+	desc = oe_song_jin.0202.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_petitioner
+		animation = personality_bold
+	}
+
+	option = { # 准其北伐
+		name = oe_song_jin.0202.a
+		trigger = {
+			scope:oe_sj_petitioner = { oe_sj_expedition_order_valid_trigger = yes }
+		}
+		custom_tooltip = oe_song_jin.0202.a.tt
+		hidden_effect = {
+			scope:oe_sj_petitioner = { oe_sj_expedition_declare_effect = yes }
+			oe_sj_court_change_effect = { SIDE = song VALUE = 5 }
+		}
+	}
+
+	option = { # 不准
+		name = oe_song_jin.0202.b
+		custom_tooltip = oe_song_jin.0202.b.tt
+		reverse_add_opinion = {
+			target = scope:oe_sj_petitioner
+			modifier = disappointed_opinion
+			opinion = -10
+		}
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = song VALUE = -5 }
+		}
+	}
+
+	option = { # 令其待机
+		name = oe_song_jin.0202.c
+	}
+}
+
+# 将帅功高（设计 7.2 E3）：将帅领兵的北伐节节得胜，天子（玩家）决定是否召还。由 oe_sj_merit_check_effect 触发；
+# 需要 scope:oe_sj_recall_war、scope:oe_sj_recall_leader、scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_song_jin.0203 = {
+	type = character_event
+	title = oe_song_jin.0203.t
+	desc = oe_song_jin.0203.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_recall_leader
+		animation = personality_bold
+	}
+
+	option = { # 金牌召还
+		name = oe_song_jin.0203.a
+		custom_tooltip = oe_sj_recall_decision_effect_tt
+		hidden_effect = {
+			oe_sj_recall_start_effect = yes
+		}
+		stress_impact = {
+			brave = minor_stress_impact_gain
+			ambitious = minor_stress_impact_gain
+			arrogant = minor_stress_impact_gain
+			paranoid = minor_stress_impact_loss
+			craven = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 任其进取
+		name = oe_song_jin.0203.b
+		stress_impact = {
+			paranoid = medium_stress_impact_gain
+			trusting = minor_stress_impact_loss
+		}
+	}
+
+	option = { # 加官笼络
+		name = oe_song_jin.0203.c
+		remove_short_term_gold = medium_gold_value
+		reverse_add_opinion = {
+			target = scope:oe_sj_recall_leader
+			modifier = grateful_opinion
+			opinion = 20
+		}
+	}
+}
+
+# 召还（设计 7.4 G2）：诏书到了领兵北伐的将帅（玩家或 AI）手里。一道诏书、再诏、金牌三次递进（变量 oe_sj_recall_count），三次抗旨后天子得到囚禁和收回头衔的理由。
+# 由 oe_sj_recall_start_effect、oe_sj_recall_defy_effect 触发；需要 scope:oe_sj_recall_war、scope:oe_sj_recall_leader（即 root）、scope:oe_sj_song_ruler
+oe_song_jin.0210 = {
+	type = character_event
+	title = oe_song_jin.0210.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { var:oe_sj_recall_count >= 3 }
+				desc = oe_song_jin.0210.desc.third
+			}
+			triggered_desc = {
+				trigger = { var:oe_sj_recall_count = 2 }
+				desc = oe_song_jin.0210.desc.second
+			}
+			desc = oe_song_jin.0210.desc.first
+		}
+	}
+	theme = war
+	left_portrait = {
+		character = root
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = dismissal
+	}
+
+	trigger = {
+		has_variable = oe_sj_recall_count
+		exists = scope:oe_sj_recall_war
+		exists = scope:oe_sj_song_ruler
+		scope:oe_sj_song_ruler = { is_alive = yes }
+		scope:oe_sj_recall_war = { primary_attacker = root }
+	}
+
+	option = { # 奉诏班师
+		name = oe_song_jin.0210.a
+		custom_tooltip = oe_song_jin.0210.a.tt
+		hidden_effect = {
+			oe_sj_recall_obey_effect = yes
+		}
+		stress_impact = {
+			wrathful = minor_stress_impact_gain
+			ambitious = minor_stress_impact_gain
+			brave = minor_stress_impact_gain
+			loyal = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 60
+			modifier = {
+				add = 60
+				has_trait = loyal
+			}
+			modifier = {
+				add = 30
+				var:oe_sj_recall_count >= 3
+			}
+			modifier = {
+				add = -20
+				has_trait = ambitious
+			}
+			modifier = {
+				add = -20
+				has_trait = arrogant
+			}
+			# 史实偏向：岳飞奉诏班师
+			modifier = {
+				add = 500
+				this = character:tangyin_yue_014
+			}
+		}
+	}
+
+	option = { # 抗旨
+		name = oe_song_jin.0210.b
+		if = {
+			limit = { var:oe_sj_recall_count >= 3 }
+			custom_tooltip = oe_song_jin.0210.b.final_tt
+		}
+		else = {
+			custom_tooltip = oe_song_jin.0210.b.tt
+		}
+		hidden_effect = {
+			oe_sj_recall_defy_effect = yes
+		}
+		stress_impact = {
+			loyal = major_stress_impact_gain
+			just = minor_stress_impact_gain
+			honest = minor_stress_impact_gain
+			ambitious = minor_stress_impact_loss
+			arrogant = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 20
+			modifier = {
+				add = 20
+				has_trait = ambitious
+			}
+			modifier = {
+				add = 20
+				has_trait = arrogant
+			}
+			modifier = {
+				add = 30
+				has_trait = disloyal
+			}
+			modifier = {
+				factor = 0
+				has_trait = loyal
+			}
+			modifier = {
+				factor = 0
+				this = character:tangyin_yue_014
+			}
+		}
+	}
+}
+
+# 抗旨不还：将帅三次抗旨，天子（玩家）得报。需要 scope:oe_sj_recall_leader
+oe_song_jin.0211 = {
+	type = character_event
+	title = oe_song_jin.0211.t
+	desc = oe_song_jin.0211.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_sj_recall_leader
+		animation = personality_bold
+	}
+
+	option = {
+		name = oe_song_jin.0211.a
+		custom_tooltip = oe_song_jin.0211.a.tt
+	}
+}
+
+# ---- 人物线（第四批）：议和之后 ----
+
+# 索杀名将（设计 7.2 E4、7.3 J4）：议和一两个月后，金帝（玩家或 AI）决定是否向宋索杀战功最大的将帅。由 oe_sj_post_peace_effect 触发；
+# 需要 scope:oe_sj_demanded_general、scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler（即 root）
+oe_song_jin.0220 = {
+	type = character_event
+	title = oe_song_jin.0220.t
+	desc = oe_song_jin.0220.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_demanded_general
+		animation = personality_bold
+	}
+
+	trigger = {
+		exists = scope:oe_sj_demanded_general
+		exists = scope:oe_sj_song_ruler
+		scope:oe_sj_song_ruler = {
+			is_alive = yes
+			has_title = title:h_china
+		}
+		scope:oe_sj_demanded_general = {
+			is_alive = yes
+			is_imprisoned = no
+			top_liege = scope:oe_sj_song_ruler
+		}
+	}
+
+	option = { # 索杀
+		name = oe_song_jin.0220.a
+		custom_tooltip = oe_song_jin.0220.a.tt
+		hidden_effect = {
+			scope:oe_sj_song_ruler = { trigger_event = oe_song_jin.0221 }
+		}
+		ai_chance = {
+			base = 30
+			modifier = {
+				add = 30
+				has_trait = vengeful
+			}
+			modifier = {
+				add = 20
+				has_trait = wrathful
+			}
+			# 史实偏向：兀术在朝
+			modifier = {
+				add = 40
+				character:jurchen112 ?= {
+					is_alive = yes
+					top_liege = root
+				}
+			}
+		}
+	}
+
+	option = { # 不必
+		name = oe_song_jin.0220.b
+		ai_chance = {
+			base = 50
+			modifier = {
+				add = 30
+				has_trait = forgiving
+			}
+			modifier = {
+				add = 20
+				has_trait = compassionate
+			}
+		}
+	}
+}
+
+# 金使索杀名将（E4）：天子（玩家或 AI）作答。需要 scope:oe_sj_demanded_general、scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler（即 root）
+oe_song_jin.0221 = {
+	type = character_event
+	title = oe_song_jin.0221.t
+	desc = oe_song_jin.0221.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_demanded_general
+		animation = personality_bold
+	}
+
+	trigger = {
+		scope:oe_sj_demanded_general = {
+			is_alive = yes
+			is_imprisoned = no
+			top_liege = root
+		}
+	}
+
+	option = { # 从之
+		name = oe_song_jin.0221.a
+		custom_tooltip = oe_song_jin.0221.a.tt
+		hidden_effect = {
+			scope:oe_sj_demanded_general = { trigger_event = oe_song_jin.0222 }
+		}
+		stress_impact = {
+			just = major_stress_impact_gain
+			compassionate = major_stress_impact_gain
+			honest = medium_stress_impact_gain
+			trusting = medium_stress_impact_gain
+			forgiving = medium_stress_impact_gain
+			paranoid = minor_stress_impact_loss
+			sadistic = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 20
+			modifier = {
+				add = 20
+				has_trait = paranoid
+			}
+			modifier = {
+				add = 20
+				has_trait = craven
+			}
+			# 议政会里有人暗通金人，从旁劝成
+			modifier = {
+				add = 30
+				any_councillor = {
+					any_secret = { secret_type = oe_secret_jin_collaborator }
+				}
+			}
+			# 史实偏向：赵构；秦桧在议政会
+			modifier = {
+				add = 60
+				this = character:zhuojun_zhao_292
+			}
+			modifier = {
+				add = 20
+				character:jiangning_qin_006 ?= { is_councillor_of = root }
+			}
+			modifier = {
+				factor = 0.5
+				has_trait = just
+			}
+			modifier = {
+				factor = 0.5
+				has_trait = compassionate
+			}
+		}
+	}
+
+	option = { # 拒之
+		name = oe_song_jin.0221.b
+		oe_sj_demand_refused_effect = yes
+		stress_impact = {
+			craven = minor_stress_impact_gain
+			paranoid = minor_stress_impact_gain
+			just = minor_stress_impact_loss
+			compassionate = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 20
+				has_trait = just
+			}
+			modifier = {
+				add = 20
+				has_trait = brave
+			}
+		}
+	}
+
+	option = { # 只罢其兵权：金人未必答应
+		name = oe_song_jin.0221.c
+		random_list = {
+			50 = {
+				desc = oe_song_jin.0221.c.accepted
+				show_chance = yes
+				custom_tooltip = oe_song_jin.0221.c.accepted_tt
+				hidden_effect = {
+					scope:oe_sj_demanded_general = { oe_sj_strip_command_effect = yes }
+				}
+			}
+			50 = {
+				desc = oe_song_jin.0221.c.rejected
+				show_chance = yes
+				oe_sj_demand_refused_effect = yes
+			}
+		}
+		ai_chance = {
+			base = 40
+		}
+	}
+}
+
+# 下狱（设计 7.4 G4）：天子答应处死，诏狱的使者到了被索之将（玩家或 AI）面前。需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler、scope:oe_sj_demanded_general（即 root）
+oe_song_jin.0222 = {
+	type = character_event
+	title = oe_song_jin.0222.t
+	desc = oe_song_jin.0222.desc
+	theme = prison
+	left_portrait = {
+		character = root
+		animation = shock
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = dismissal
+	}
+
+	option = { # 束手就缚
+		name = oe_song_jin.0222.a
+		custom_tooltip = oe_song_jin.0222.a.tt
+		hidden_effect = {
+			scope:oe_sj_song_ruler = {
+				imprison = {
+					target = scope:oe_sj_demanded_general
+					type = dungeon
+				}
+				trigger_event = {
+					id = oe_song_jin.0223
+					days = { 20 40 }
+				}
+			}
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 60
+				has_trait = loyal
+			}
+			modifier = {
+				add = 20
+				has_trait = just
+			}
+			# 史实偏向：岳飞
+			modifier = {
+				add = 500
+				this = character:tangyin_yue_014
+			}
+		}
+	}
+
+	option = { # 起兵抗命
+		name = oe_song_jin.0222.b
+		trigger = {
+			is_landed = yes
+			liege ?= scope:oe_sj_song_ruler
+		}
+		custom_tooltip = oe_song_jin.0222.b.tt
+		if = {
+			limit = { has_trait = loyal }
+			remove_trait = loyal
+			add_trait = disloyal
+		}
+		hidden_effect = {
+			start_war = {
+				cb = independence_war
+				target = scope:oe_sj_song_ruler
+			}
+		}
+		stress_impact = {
+			loyal = massive_stress_impact_gain
+			just = medium_stress_impact_gain
+			honest = medium_stress_impact_gain
+			vengeful = minor_stress_impact_loss
+			wrathful = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 10
+			modifier = {
+				add = 30
+				has_trait = ambitious
+			}
+			modifier = {
+				add = 20
+				has_trait = wrathful
+			}
+			modifier = {
+				add = 20
+				has_trait = vengeful
+			}
+			modifier = {
+				add = 30
+				has_trait = disloyal
+			}
+			modifier = {
+				factor = 0
+				OR = {
+					has_trait = loyal
+					this = character:tangyin_yue_014
+					this = character:yanan_han_004
+				}
+			}
+		}
+	}
+
+	option = { # 解甲归田
+		name = oe_song_jin.0222.c
+		trigger = {
+			is_landed = yes
+			exists = primary_heir
+		}
+		custom_tooltip = oe_song_jin.0222.c.tt
+		hidden_effect = {
+			depose = yes
+		}
+		stress_impact = {
+			ambitious = medium_stress_impact_gain
+			brave = minor_stress_impact_gain
+			content = medium_stress_impact_loss
+			humble = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 30
+			modifier = {
+				add = 40
+				has_trait = content
+			}
+			modifier = {
+				add = 30
+				has_trait = humble
+			}
+			modifier = {
+				add = 20
+				has_trait = craven
+			}
+			# 史实偏向：韩世忠
+			modifier = {
+				add = 500
+				this = character:yanan_han_004
+			}
+			modifier = {
+				factor = 0
+				this = character:tangyin_yue_014
+			}
+		}
+	}
+}
+
+# 处死（隐藏）：下狱二十到四十天后行刑；其间已获释、越狱或换了人看押则作罢。需要 scope:oe_sj_demanded_general
+oe_song_jin.0223 = {
+	type = character_event
+	hidden = yes
+
+	trigger = {
+		exists = scope:oe_sj_demanded_general
+		scope:oe_sj_demanded_general = {
+			is_alive = yes
+			is_imprisoned_by = root
+		}
+	}
+
+	immediate = {
+		oe_sj_execution_effect = yes
+	}
+}
+
+# 收兵权（设计 7.4 G3）：天子收兵权的诏书到了参与过北伐的将帅（玩家或 AI）手里。由决议 oe_sj_strip_command_decision 触发；需要 scope:oe_sj_song_ruler
+oe_song_jin.0224 = {
+	type = character_event
+	title = oe_song_jin.0224.t
+	desc = oe_song_jin.0224.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = dismissal
+	}
+
+	trigger = {
+		exists = scope:oe_sj_song_ruler
+		liege ?= scope:oe_sj_song_ruler
+	}
+
+	option = { # 交出兵权
+		name = oe_song_jin.0224.a
+		custom_tooltip = oe_song_jin.0224.a.tt
+		hidden_effect = {
+			oe_sj_strip_command_effect = yes
+		}
+		stress_impact = {
+			ambitious = medium_stress_impact_gain
+			arrogant = minor_stress_impact_gain
+			content = minor_stress_impact_loss
+			humble = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 70
+			modifier = {
+				add = 30
+				has_trait = loyal
+			}
+		}
+	}
+
+	option = { # 托病辞职
+		name = oe_song_jin.0224.b
+		trigger = {
+			is_landed = yes
+			exists = primary_heir
+		}
+		custom_tooltip = oe_song_jin.0222.c.tt
+		hidden_effect = {
+			depose = yes
+		}
+		stress_impact = {
+			ambitious = medium_stress_impact_gain
+			brave = minor_stress_impact_gain
+			content = medium_stress_impact_loss
+			humble = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 10
+			modifier = {
+				add = 20
+				has_trait = content
+			}
+			# 史实偏向：韩世忠
+			modifier = {
+				add = 200
+				this = character:yanan_han_004
+			}
+		}
+	}
+
+	option = { # 拒交：同抗旨
+		name = oe_song_jin.0224.c
+		custom_tooltip = oe_song_jin.0224.c.tt
+		hidden_effect = {
+			save_scope_as = oe_sj_recall_leader
+			scope:oe_sj_song_ruler = {
+				add_opinion = {
+					target = scope:oe_sj_recall_leader
+					modifier = oe_standoff_disobeyed_recall_opinion
+				}
+				if = {
+					limit = { is_ai = no }
+					trigger_event = oe_song_jin.0211
+				}
+			}
+		}
+		stress_impact = {
+			loyal = major_stress_impact_gain
+			just = minor_stress_impact_gain
+			honest = minor_stress_impact_gain
+			ambitious = minor_stress_impact_loss
+			arrogant = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 10
+			modifier = {
+				add = 20
+				has_trait = ambitious
+			}
+			modifier = {
+				add = 20
+				has_trait = arrogant
+			}
+			modifier = {
+				factor = 0
+				OR = {
+					has_trait = loyal
+					this = character:tangyin_yue_014
+				}
+			}
+		}
+	}
+}
+
+# 昭雪（设计 7.2 E6）：处死名将的天子死后，同王朝的继位者（玩家或 AI）在位头五年里决定是否为其昭雪。每局一次，由每年的 oe_sj_rehabilitation_pulse 触发；需要 scope:oe_sj_wronged_general
+oe_song_jin.0230 = {
+	type = character_event
+	title = oe_song_jin.0230.t
+	desc = oe_song_jin.0230.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+
+	option = { # 昭雪追封
+		name = oe_song_jin.0230.a
+		custom_tooltip = oe_song_jin.0230.a.tt
+		add_legitimacy = medium_legitimacy_gain
+		add_prestige = medium_prestige_gain
+		hidden_effect = {
+			every_vassal = {
+				limit = { has_character_flag = oe_sj_expedition_general }
+				add_opinion = {
+					target = root
+					modifier = oe_sj_rehabilitated_opinion
+				}
+			}
+			if = {
+				limit = { has_global_variable = oe_sj_hawks_silenced_song }
+				remove_global_variable = oe_sj_hawks_silenced_song
+			}
+			oe_sj_court_change_effect = { SIDE = song VALUE = 30 }
+		}
+		ai_chance = {
+			base = 50
+			modifier = {
+				add = 30
+				has_trait = just
+			}
+			modifier = {
+				add = 20
+				has_trait = compassionate
+			}
+			modifier = {
+				add = -20
+				has_trait = craven
+			}
+		}
+	}
+
+	option = { # 不提
+		name = oe_song_jin.0230.b
+		stress_impact = {
+			just = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 50
+		}
+	}
+}
+
+# ---- 人物线（第四批）：金方 ----
+
+# 主战主和之争（设计 7.5 K2）：金方主战的前线将帅（玩家或 AI）决定是否弹劾主和权臣。由 oe_sj_jin_pulse_effect 触发；需要 scope:oe_sj_minister、scope:oe_sj_jin_ruler
+oe_song_jin.0240 = {
+	type = character_event
+	title = oe_song_jin.0240.t
+	desc = oe_song_jin.0240.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_sj_minister
+		animation = personality_cynical
+	}
+
+	option = { # 联合主战派弹劾
+		name = oe_song_jin.0240.a
+		custom_tooltip = oe_song_jin.0240.a.tt
+		hidden_effect = {
+			save_scope_as = oe_sj_accuser
+			scope:oe_sj_jin_ruler = { trigger_event = oe_song_jin.0243 }
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 20
+				has_trait = ambitious
+			}
+			modifier = {
+				add = 20
+				has_trait = wrathful
+			}
+			# 史实偏向：兀术
+			modifier = {
+				add = 200
+				this = character:jurchen112
+			}
+		}
+	}
+
+	option = { # 隐忍
+		name = oe_song_jin.0240.b
+		stress_impact = {
+			wrathful = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 60
+		}
+	}
+}
+
+# 主战派请南征（设计 7.3 J1）：金帝（玩家）作答。需要 scope:oe_sj_petitioner
+oe_song_jin.0241 = {
+	type = character_event
+	title = oe_song_jin.0241.t
+	desc = oe_song_jin.0241.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_petitioner
+		animation = personality_bold
+	}
+
+	option = { # 准
+		name = oe_song_jin.0241.a
+		trigger = {
+			can_execute_decision = oe_jurchen_invasion_launch_decision
+		}
+		custom_tooltip = oe_song_jin.0241.a.tt
+		execute_decision = oe_jurchen_invasion_launch_decision
+	}
+
+	option = { # 缓议
+		name = oe_song_jin.0241.b
+		custom_tooltip = oe_song_jin.0241.b.tt
+		reverse_add_opinion = {
+			target = scope:oe_sj_petitioner
+			modifier = disappointed_opinion
+			opinion = -10
+		}
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = jin VALUE = -5 }
+		}
+		stress_impact = {
+			ambitious = minor_stress_impact_gain
+			wrathful = minor_stress_impact_gain
+			content = minor_stress_impact_loss
+		}
+	}
+}
+
+# 主和派请议和（设计 7.3 J2）：金帝（玩家）作答。需要 scope:oe_sj_minister
+oe_song_jin.0242 = {
+	type = character_event
+	title = oe_song_jin.0242.t
+	desc = oe_song_jin.0242.desc
+	theme = diplomacy
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_minister
+		animation = personality_rational
+	}
+
+	option = { # 遣使
+		name = oe_song_jin.0242.a
+		trigger = {
+			custom_tooltip = {
+				text = oe_song_jin.0242.a.unavailable_tt
+				can_execute_decision = oe_jurchen_peace_proposal_decision
+			}
+		}
+		show_as_unavailable = {
+			always = yes
+		}
+		custom_tooltip = oe_song_jin.0242.a.tt
+		execute_decision = oe_jurchen_peace_proposal_decision
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = jin VALUE = -15 }
+		}
+	}
+
+	option = { # 不准
+		name = oe_song_jin.0242.b
+		custom_tooltip = oe_song_jin.0242.b.tt
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = jin VALUE = 5 }
+		}
+	}
+}
+
+# 弹劾（K2 的结果）：金帝（玩家或 AI）决定是否罢黜主和权臣。需要 scope:oe_sj_accuser、scope:oe_sj_minister
+oe_song_jin.0243 = {
+	type = character_event
+	title = oe_song_jin.0243.t
+	desc = oe_song_jin.0243.desc
+	theme = intrigue
+	left_portrait = {
+		character = scope:oe_sj_accuser
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_sj_minister
+		animation = worry
+	}
+
+	trigger = {
+		scope:oe_sj_minister = {
+			is_alive = yes
+			is_councillor_of = root
+		}
+		scope:oe_sj_accuser = { is_alive = yes }
+	}
+
+	option = { # 罢之
+		name = oe_song_jin.0243.a
+		custom_tooltip = oe_song_jin.0243.a.tt
+		fire_councillor = scope:oe_sj_minister
+		reverse_add_opinion = {
+			target = scope:oe_sj_minister
+			modifier = oe_sj_dismissed_minister_opinion
+		}
+		reverse_add_opinion = {
+			target = scope:oe_sj_accuser
+			modifier = oe_sj_hawks_pleased_opinion
+		}
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = jin VALUE = 20 }
+		}
+		ai_chance = {
+			base = 50
+			modifier = {
+				add = 30
+				oe_sj_hawk_trigger = yes
+			}
+			# 史实偏向：兀术弹劾挞懒
+			modifier = {
+				add = 100
+				scope:oe_sj_accuser = character:jurchen112
+			}
+		}
+	}
+
+	option = { # 不问
+		name = oe_song_jin.0243.b
+		custom_tooltip = oe_song_jin.0243.b.tt
+		reverse_add_opinion = {
+			target = scope:oe_sj_accuser
+			modifier = disappointed_opinion
+			opinion = -10
+		}
+		hidden_effect = {
+			oe_sj_court_change_effect = { SIDE = jin VALUE = -5 }
+		}
+		ai_chance = {
+			base = 50
+		}
+	}
+}
+
+# 傀儡失职（设计 7.3 J3）：傀儡之主两次败给宋，金帝（玩家或 AI）决定是否废之。由 oe_sj_puppet_failure_effect 触发；
+# 需要 scope:oe_sj_puppet、scope:oe_sj_puppet_title、scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler（即 root）
+oe_song_jin.0250 = {
+	type = character_event
+	title = oe_song_jin.0250.t
+	desc = oe_song_jin.0250.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = anger
+	}
+	right_portrait = {
+		character = scope:oe_sj_puppet
+		animation = fear
+	}
+
+	trigger = {
+		exists = scope:oe_sj_puppet
+		scope:oe_sj_puppet = {
+			is_alive = yes
+			liege ?= root
+			oe_sj_puppet_ruler_trigger = yes
+		}
+	}
+
+	option = { # 废之
+		name = oe_song_jin.0250.a
+		custom_tooltip = oe_song_jin.0250.a.tt
+		hidden_effect = {
+			scope:oe_sj_puppet = { trigger_event = oe_song_jin.0251 }
+		}
+		ai_chance = {
+			base = 60
+		}
+	}
+
+	option = { # 再给机会
+		name = oe_song_jin.0250.b
+		ai_chance = {
+			base = 40
+		}
+	}
+}
+
+# 废黜（设计 7.6 L1）：金帝下诏废除傀儡之国，傀儡之主（玩家或 AI）作答。需要 scope:oe_sj_puppet_title、scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler
+oe_song_jin.0251 = {
+	type = character_event
+	title = oe_song_jin.0251.t
+	desc = oe_song_jin.0251.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = fear
+	}
+	right_portrait = {
+		character = scope:oe_sj_jin_ruler
+		animation = dismissal
+	}
+
+	trigger = {
+		exists = scope:oe_sj_puppet_title
+		scope:oe_sj_puppet_title.holder ?= root
+		liege ?= scope:oe_sj_jin_ruler
+	}
+
+	option = { # 奉诏
+		name = oe_song_jin.0251.a
+		custom_tooltip = oe_song_jin.0251.a.tt
+		hidden_effect = {
+			destroy_title = scope:oe_sj_puppet_title
+		}
+		ai_chance = {
+			base = 70
+		}
+	}
+
+	option = { # 抗命
+		name = oe_song_jin.0251.b
+		custom_tooltip = oe_song_jin.0251.b.tt
+		hidden_effect = {
+			start_war = {
+				cb = independence_war
+				target = scope:oe_sj_jin_ruler
+			}
+		}
+		stress_impact = {
+			craven = medium_stress_impact_gain
+			ambitious = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 15
+			modifier = {
+				add = 20
+				has_trait = ambitious
+			}
+			modifier = {
+				factor = 0
+				has_trait = craven
+			}
+		}
+	}
+
+	option = { # 南投宋廷
+		name = oe_song_jin.0251.c
+		trigger = {
+			exists = scope:oe_sj_song_ruler
+			scope:oe_sj_song_ruler = { is_alive = yes }
+		}
+		custom_tooltip = oe_song_jin.0251.c.tt
+		hidden_effect = {
+			destroy_title = scope:oe_sj_puppet_title
+			create_title_and_vassal_change = {
+				type = swear_fealty
+				save_scope_as = oe_sj_defect_change
+				add_claim_on_loss = no
+			}
+			change_liege = {
+				liege = scope:oe_sj_song_ruler
+				change = scope:oe_sj_defect_change
+			}
+			resolve_title_and_vassal_change = scope:oe_sj_defect_change
+			scope:oe_sj_jin_ruler = {
+				add_opinion = {
+					target = root
+					modifier = betrayed_me_opinion
+					opinion = -50
+				}
+			}
+		}
+		ai_chance = {
+			base = 5
+			modifier = {
+				add = 10
+				opinion = {
+					target = scope:oe_sj_song_ruler
+					value >= 20
+				}
+			}
+		}
+	}
+}
+
+# ---- 郭药师（设计 11 D5）----
+
+# 举州归宋：郭药师（玩家或 AI）决定是否带着辖地改投天子。由 oe_sj_guo_yaoshi_check_effect 触发；需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_song_jin.0300 = {
+	type = character_event
+	title = oe_song_jin.0300.t
+	desc = oe_song_jin.0300.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = personality_honorable
+	}
+
+	trigger = {
+		oe_sj_guo_join_song_valid_trigger = yes
+	}
+
+	immediate = {
+		save_scope_as = oe_sj_guo
+		top_liege = { save_scope_as = oe_sj_guo_liege }
+	}
+
+	option = { # 归宋
+		name = oe_song_jin.0300.a
+		if = {
+			limit = { oe_sj_guo_join_song_valid_trigger = yes }
+			oe_sj_guo_defect_effect = { TO = scope:oe_sj_song_ruler }
+			scope:oe_sj_song_ruler = {
+				add_prestige = medium_prestige_gain
+				send_interface_message = {
+					type = event_generic_good
+					title = oe_sj_guo_song_message_title
+					desc = oe_sj_guo_song_message_desc
+					left_icon = scope:oe_sj_guo
+				}
+			}
+			scope:oe_sj_guo_liege = {
+				send_interface_message = {
+					type = event_generic_bad
+					title = oe_sj_guo_song_message_title
+					desc = oe_sj_guo_song_message_desc_liege
+					left_icon = scope:oe_sj_guo
+					right_icon = scope:oe_sj_song_ruler
+				}
+			}
+		}
+		stress_impact = {
+			honest = minor_stress_impact_gain
+			just = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 70
+			modifier = {
+				add = 15
+				has_trait = fickle
+			}
+			modifier = {
+				add = 15
+				has_trait = deceitful
+			}
+			modifier = {
+				add = -30
+				has_trait = honest
+			}
+			modifier = {
+				add = -30
+				has_trait = loyal
+			}
+		}
+	}
+
+	option = { # 不从
+		name = oe_song_jin.0300.b
+		stress_impact = {
+			fickle = minor_stress_impact_gain
+			craven = minor_stress_impact_gain
+		}
+		ai_chance = { base = 30 }
+	}
+}
+
+# 降金：金兵南下，郭药师（玩家或 AI）决定是否带着辖地改投金帝。由 oe_sj_guo_yaoshi_check_effect 触发；需要 scope:oe_sj_song_ruler、scope:oe_sj_jin_ruler
+oe_song_jin.0301 = {
+	type = character_event
+	title = oe_song_jin.0301.t
+	desc = oe_song_jin.0301.desc
+	theme = war
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_jin_ruler
+		animation = personality_bold
+	}
+
+	trigger = {
+		oe_sj_guo_join_jin_valid_trigger = yes
+	}
+
+	immediate = {
+		save_scope_as = oe_sj_guo
+		scope:oe_sj_song_ruler = { save_scope_as = oe_sj_guo_liege }
+	}
+
+	option = { # 降金
+		name = oe_song_jin.0301.a
+		if = {
+			limit = { oe_sj_guo_join_jin_valid_trigger = yes }
+			oe_sj_guo_defect_effect = { TO = scope:oe_sj_jin_ruler }
+			scope:oe_sj_jin_ruler = {
+				add_prestige = minor_prestige_gain
+				add_character_modifier = {
+					modifier = oe_sj_guo_guide_modifier
+					years = 3
+				}
+				send_interface_message = {
+					type = event_generic_good
+					title = oe_sj_guo_jin_message_title
+					desc = oe_sj_guo_jin_message_desc
+					left_icon = scope:oe_sj_guo
+				}
+			}
+			scope:oe_sj_song_ruler = {
+				send_interface_message = {
+					type = event_generic_bad
+					title = oe_sj_guo_jin_message_title
+					desc = oe_sj_guo_jin_message_desc_liege
+					left_icon = scope:oe_sj_guo
+					right_icon = scope:oe_sj_jin_ruler
+				}
+			}
+			custom_tooltip = oe_song_jin.0301.a.tt
+			hidden_effect = {
+				oe_sj_court_change_effect = { SIDE = song VALUE = -5 }
+				oe_sj_court_change_effect = { SIDE = jin VALUE = 5 }
+			}
+		}
+		stress_impact = {
+			honest = minor_stress_impact_gain
+			just = minor_stress_impact_gain
+		}
+		ai_chance = {
+			base = 70
+			modifier = {
+				add = 15
+				has_trait = fickle
+			}
+			modifier = {
+				add = 15
+				has_trait = deceitful
+			}
+			modifier = {
+				add = -30
+				has_trait = honest
+			}
+			modifier = {
+				add = -30
+				has_trait = loyal
+			}
+			modifier = {
+				add = -30
+				opinion = {
+					target = scope:oe_sj_song_ruler
+					value >= 60
+				}
+			}
+		}
+	}
+
+	option = { # 死守
+		name = oe_song_jin.0301.b
+		stress_impact = {
+			fickle = minor_stress_impact_gain
+			craven = medium_stress_impact_gain
+		}
+		ai_chance = { base = 30 }
+	}
+}
+
+# ---- 暗通金人 ----
+
+# 金人之约：暗通者二选一，每年受金帛，或积攒在金廷的人情。玩家由决议 oe_sj_collude_decision 而来，可以作罢；
+# 被纵南归的朝臣（AI）已带着秘密，只在前两项里选
+oe_song_jin.0310 = {
+	type = character_event
+	title = oe_song_jin.0310.t
+	desc = oe_song_jin.0310.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	lower_right_portrait = {
+		character = scope:oe_sj_jin_ruler
+	}
+
+	trigger = {
+		oe_sj_rulers_trigger = yes
+		oe_sj_can_make_pact_trigger = yes
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+	}
+
+	option = { # 受其金帛
+		name = oe_song_jin.0310.a
+		custom_tooltip = oe_song_jin.0310.a.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_rulers_trigger = yes
+				oe_sj_can_make_pact_trigger = yes
+			}
+			hidden_effect = {
+				oe_sj_jin_pact_effect = { MODE = gold }
+			}
+			stress_impact = {
+				honest = medium_stress_impact_gain
+				just = medium_stress_impact_gain
+				loyal = major_stress_impact_gain
+			}
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 60
+				has_trait = greedy
+			}
+		}
+	}
+
+	option = { # 积攒人情
+		name = oe_song_jin.0310.b
+		custom_tooltip = oe_song_jin.0310.b.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_rulers_trigger = yes
+				oe_sj_can_make_pact_trigger = yes
+			}
+			hidden_effect = {
+				oe_sj_jin_pact_effect = { MODE = leverage }
+			}
+			stress_impact = {
+				honest = medium_stress_impact_gain
+				just = medium_stress_impact_gain
+				loyal = major_stress_impact_gain
+			}
+		}
+		ai_chance = {
+			base = 60
+			modifier = {
+				add = 30
+				has_trait = ambitious
+			}
+		}
+	}
+
+	option = { # 作罢
+		name = oe_song_jin.0310.c
+		trigger = {
+			NOT = {
+				any_secret = { secret_type = oe_secret_jin_collaborator }
+			}
+		}
+		ai_chance = { base = 0 }
+	}
+}
+
+# 宋臣来约：金帝（玩家）决定是否接纳 scope:oe_sj_colluder
+oe_song_jin.0311 = {
+	type = character_event
+	title = oe_song_jin.0311.t
+	desc = oe_song_jin.0311.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_colluder
+		animation = scheme
+	}
+
+	option = { # 收下
+		name = oe_song_jin.0311.a
+		custom_tooltip = oe_song_jin.0311.a.tt
+		hidden_effect = {
+			scope:oe_sj_colluder = {
+				trigger_event = {
+					id = oe_song_jin.0310
+					days = 10
+				}
+			}
+		}
+	}
+
+	option = { # 回绝
+		name = oe_song_jin.0311.b
+		hidden_effect = {
+			scope:oe_sj_colluder = {
+				send_interface_message = {
+					type = event_generic_bad
+					title = oe_sj_jin_pact_refused_message_title
+					desc = oe_sj_jin_pact_refused_message_desc
+					left_icon = scope:oe_sj_jin_ruler
+				}
+			}
+		}
+	}
+}
+
+# 事泄：暗通金人被揭发（秘密的 on_expose），本人（玩家或 AI）决定出奔金国还是留下待罪
+oe_song_jin.0312 = {
+	type = character_event
+	title = oe_song_jin.0312.t
+	desc = oe_song_jin.0312.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_song_ruler
+		animation = anger
+	}
+
+	trigger = {
+		oe_sj_rulers_trigger = yes
+		is_imprisoned = no
+		top_liege = scope:oe_sj_song_ruler
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+	}
+
+	option = { # 出奔金国
+		name = oe_song_jin.0312.a
+		trigger = {
+			trigger_if = {
+				limit = { is_ai = yes }
+				is_landed = no
+			}
+			trigger_else = {
+				custom_tooltip = {
+					text = oe_sj_flee_no_refuge_tt
+					OR = {
+						oe_sj_flee_with_family_trigger = yes
+						oe_sj_flee_to_county_trigger = yes
+					}
+				}
+			}
+		}
+		show_as_unavailable = { is_ai = no }
+		if = {
+			limit = { oe_sj_flee_with_family_trigger = yes }
+			custom_tooltip = oe_song_jin.0312.a.family.tt
+		}
+		else = {
+			custom_tooltip = oe_song_jin.0312.a.county.tt
+		}
+		hidden_effect = {
+			oe_sj_save_rulers_effect = yes
+			if = {
+				limit = {
+					is_imprisoned = no
+					oe_sj_rulers_trigger = yes
+					scope:oe_sj_jin_ruler = { oe_jin_emperor_trigger = yes }
+					top_liege = scope:oe_sj_song_ruler
+				}
+				oe_sj_flee_to_jin_effect = yes
+			}
+		}
+		ai_chance = {
+			base = 60
+			modifier = {
+				add = 30
+				has_trait = craven
+			}
+		}
+	}
+
+	option = { # 留下待罪
+		name = oe_song_jin.0312.b
+		stress_impact = {
+			craven = major_stress_impact_gain
+			paranoid = medium_stress_impact_gain
+		}
+		ai_chance = {
+			base = 40
+			modifier = {
+				add = 30
+				has_trait = stubborn
+			}
+		}
+	}
+}
+
+# 在金的人情：玩家暗通者用人情向金帝换取好处。由决议 oe_sj_use_leverage_decision 触发。放还亲眷、减岁贡要金帝让利，金帝是玩家时不给
+oe_song_jin.0313 = {
+	type = character_event
+	title = oe_song_jin.0313.t
+	desc = oe_song_jin.0313.desc
+	theme = intrigue
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:oe_sj_jin_ruler
+		animation = thinking
+	}
+
+	trigger = {
+		oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_minor_cost_value }
+	}
+
+	immediate = {
+		oe_sj_save_rulers_effect = yes
+	}
+
+	option = { # 放还天子的亲眷
+		name = oe_song_jin.0313.a
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			scope:oe_sj_jin_ruler = {
+				is_ai = yes
+				any_prisoner = { oe_sj_imperial_kin_captive_trigger = yes }
+			}
+		}
+		custom_tooltip = oe_song_jin.0313.a.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+				scope:oe_sj_jin_ruler = {
+					is_ai = yes
+					any_prisoner = { oe_sj_imperial_kin_captive_trigger = yes }
+				}
+			}
+			add_prestige = medium_prestige_gain
+			hidden_effect = {
+				oe_sj_leverage_kin_effect = yes
+				scope:oe_sj_song_ruler = {
+					add_opinion = {
+						target = root
+						modifier = oe_sj_brokered_opinion
+					}
+				}
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 减岁贡
+		name = oe_song_jin.0313.b
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			oe_sj_treaty_in_force_trigger = yes
+			scope:oe_sj_jin_ruler = { is_ai = yes }
+			trigger_if = {
+				limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+				global_var:oe_struggle_compromise_tribute_ratio > oe_sj_leverage_tribute_floor_value
+			}
+		}
+		custom_tooltip = oe_song_jin.0313.b.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+				oe_sj_treaty_in_force_trigger = yes
+				scope:oe_sj_jin_ruler = { is_ai = yes }
+				trigger_if = {
+					limit = { has_global_variable = oe_struggle_compromise_tribute_ratio }
+					global_var:oe_struggle_compromise_tribute_ratio > oe_sj_leverage_tribute_floor_value
+				}
+			}
+			add_prestige = medium_prestige_gain
+			hidden_effect = {
+				oe_sj_leverage_tribute_effect = yes
+				scope:oe_sj_song_ruler = {
+					add_opinion = {
+						target = root
+						modifier = oe_sj_brokered_opinion
+					}
+				}
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 劝金廷罢兵
+		name = oe_song_jin.0313.c
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+		}
+		custom_tooltip = oe_song_jin.0313.c.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			}
+			hidden_effect = {
+				oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_leverage_court_push_value }
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 保住相位
+		name = oe_song_jin.0313.d
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+			oe_sj_treaty_in_force_trigger = yes
+			is_councillor_of = scope:oe_sj_song_ruler
+			NOT = { has_global_variable = oe_sj_treaty_minister }
+		}
+		custom_tooltip = oe_song_jin.0313.d.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_major_cost_value }
+				oe_sj_treaty_in_force_trigger = yes
+				is_councillor_of = scope:oe_sj_song_ruler
+				NOT = { has_global_variable = oe_sj_treaty_minister }
+			}
+			hidden_effect = {
+				oe_sj_treaty_minister_set_effect = yes
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_major_cost_value }
+			}
+		}
+	}
+
+	option = { # 索取金帛
+		name = oe_song_jin.0313.e
+		trigger = {
+			oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_minor_cost_value }
+			scope:oe_sj_jin_ruler = { gold >= oe_sj_leverage_gold_value }
+		}
+		custom_tooltip = oe_song_jin.0313.e.tt
+		# 事件开着时局面可能已变：重新认两国君主，再核一次
+		hidden_effect = { oe_sj_save_rulers_effect = yes }
+		if = {
+			limit = {
+				oe_sj_leverage_usable_trigger = { COST = oe_sj_leverage_minor_cost_value }
+				scope:oe_sj_jin_ruler = { gold >= oe_sj_leverage_gold_value }
+			}
+			scope:oe_sj_jin_ruler = {
+				pay_short_term_gold = {
+					target = root
+					gold = oe_sj_leverage_gold_value
+				}
+			}
+			hidden_effect = {
+				oe_sj_leverage_spend_effect = { COST = oe_sj_leverage_minor_cost_value }
+			}
+		}
+	}
+
+	option = { # 暂且不用
+		name = oe_song_jin.0313.f
+	}
+}
