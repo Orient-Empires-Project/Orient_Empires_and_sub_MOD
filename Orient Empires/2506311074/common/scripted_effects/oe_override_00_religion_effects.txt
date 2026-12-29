@@ -1,10 +1,19 @@
-﻿# [OE] 覆盖原版 common/scripted_effects/00_religion_effects.txt 的同名效果，正文照抄，只加外层条件。
+﻿# [OE] 覆盖原版 common/scripted_effects/00_religion_effects.txt 的同名效果，保留建团与催化剂逻辑，处理开局历史领袖失效的情况。
 # 原版 set_up_historical_military_orders_effect 不分开局年份，一律用 1178 年的厄德·德·圣阿芒（圣殿）与罗歇·德·穆兰（医院）建团。
 # 两人到 1260 年早已去世，建出来的是由死人统领的骑士团；创建者鲍德温四世也已死，挂不上变量，引擎还会随机挑别的团名
 # （测试存档里是圣拉匝禄与圣墓两团，占去赛达、希伯仑、托尔托萨）。1260 年开局跳过这两次，改由 oe_start_1260_military_orders_effect 建团。
 create_holy_order_neutral_effect = {
 	if = {
 		limit = {
+			# 人选尚未出生时，原版可能没存下领袖，或留下上一团的团长。
+			# 不重复建团，也不为失败的建团触发催化剂。
+			exists = $LEADER$
+			trigger_if = {
+				limit = { exists = scope:game_start_founder }
+				NOT = { $LEADER$ ?= { is_alive = yes is_ruler = yes } }
+				# 男爵不能出租自己的唯一领地，先检查再生成继任者。
+				$CAPITAL$.holder ?= { highest_held_title_tier > tier_barony }
+			}
 			NAND = {
 				game_start_date = 1260.6.1
 				$LEADER$ ?= {
@@ -12,6 +21,32 @@ create_holy_order_neutral_effect = {
 						this = character:st_amand_1
 						this = character:231000
 					}
+				}
+			}
+		}
+		# 非原版开局可能选中已经去世的历史领袖。仅替换开局脚本传入的两种领袖，
+		# 回写原作用域，后续分配廷臣和出租地产仍能找到同一人。
+		if = {
+			limit = {
+				exists = scope:game_start_founder
+				$LEADER$ = { is_alive = no }
+			}
+			if = {
+				limit = { scope:monastic_leader ?= $LEADER$ }
+				oe_replace_historical_order_leader_effect = {
+					SLOT = monastic_leader
+					TRAIT = devoted
+					FIELD = learning
+					BARONY = $CAPITAL$
+				}
+			}
+			else_if = {
+				limit = { scope:order_leader ?= $LEADER$ }
+				oe_replace_historical_order_leader_effect = {
+					SLOT = order_leader
+					TRAIT = order_member
+					FIELD = martial
+					BARONY = $CAPITAL$
 				}
 			}
 		}
@@ -42,5 +77,40 @@ create_holy_order_neutral_effect = {
 				}
 			}
 		}
+	}
+}
+
+# 继任者沿用原领袖的文化、信仰、礼仪与性别（包括女修会），不改变历史人物的生卒。
+oe_replace_historical_order_leader_effect = {
+	# 原版人物模板依赖 root 或 scope:founder。建团时两者未必存在。
+	scope:$SLOT$ = { save_scope_as = oe_previous_order_leader }
+	create_character = {
+		location = $BARONY$.title_province
+		culture = scope:oe_previous_order_leader.culture
+		faith = scope:oe_previous_order_leader.faith
+		rite = scope:oe_previous_order_leader.rite
+		gender = scope:oe_previous_order_leader
+		dynasty = none
+		age = { 25 50 }
+		trait = $TRAIT$
+		random_traits_list = {
+			count = 1
+			education_$FIELD$_2 = { }
+			education_$FIELD$_3 = { weight = { base = 2 } }
+			education_$FIELD$_4 = { }
+		}
+		random_traits_list = {
+			count = 3
+			just = { }
+			zealous = { }
+			diligent = { }
+			humble = { }
+			temperate = { }
+			calm = { }
+			stubborn = { }
+			ambitious = { }
+		}
+		$FIELD$ = { min_template_decent_skill max_template_high_skill }
+		save_scope_as = $SLOT$
 	}
 }
