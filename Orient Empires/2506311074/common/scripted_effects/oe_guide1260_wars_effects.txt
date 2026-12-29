@@ -1,0 +1,1508 @@
+﻿# [OE] 《指南录》 限期远征。只结算本局由故事发动的这一场战争。按实际占领或战分判定。
+
+oe_gd_bunei_launch_effect = {
+	if = {
+		limit = {
+			oe_gd_bunei_legal_trigger = yes
+		}
+		set_global_variable = { name = oe_gd_bunei_called value = yes }
+		set_global_variable = { name = oe_gd_bunei_active value = yes }
+		set_global_variable = { name = oe_gd_bunei_time value = yes days = 420 }
+		set_global_variable = { name = oe_gd_bunei_age value = 0 }
+		title:e_mongol_empire.holder ?= {
+			start_war = { cb = oe_gd_bunei_cb target = title:e_japan.holder }
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_bunei_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:e_japan.holder
+					}
+				}
+			}
+			title:e_mongol_empire.holder ?= {
+				random_character_war = {
+					limit = {
+						using_cb = oe_gd_bunei_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:e_japan.holder
+					}
+					save_scope_as = oe_gd_war
+				}
+				if = {
+					limit = {
+						title:c_qingzhou.holder ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+						title:c_qingzhou.county_controller ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_levies_army
+						levies = 3500
+						location = title:c_qingzhou.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_levies_army
+						levies = 1750
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				add_character_modifier = { modifier = oe_gd_fleet_modifier years = 2 }
+				if = {
+					limit = {
+						global_var:oe_gd_armada >= 40
+					}
+					spawn_army = {
+						name = oe_gd_levies_army
+						levies = 2400
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						OR = {
+							AND = {
+								has_global_variable = oe_toluid_dispute
+								oe_toluid_two_khans_trigger = yes
+							}
+							AND = {
+								has_global_variable = oe_sy_active
+								OR = {
+									oe_sy_stage_trigger = { STAGE = 2 }
+									oe_sy_stage_trigger = { STAGE = 4 }
+								}
+							}
+						}
+					}
+					add_character_modifier = { modifier = oe_gd_debt_modifier years = 2 }
+				}
+			}
+			title:e_japan.holder ?= {
+				if = {
+					limit = {
+						title:c_chikuzen.holder ?= {
+							top_liege ?= title:e_japan.holder
+						}
+						title:c_chikuzen.county_controller ?= {
+							top_liege ?= title:e_japan.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 2300
+						location = title:c_chikuzen.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 1150
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						global_var:oe_gd_garrison >= 30
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 2100
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				add_character_modifier = { modifier = oe_gd_fort_modifier years = 1 }
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_bunei_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_bunei_time }
+			set_global_variable = { name = oe_gd_bunei_void value = yes }
+		}
+	}
+}
+
+oe_gd_bunei_monitor_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_gd_bunei_active
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_bunei_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:e_japan.holder
+					}
+				}
+			}
+			change_global_variable = { name = oe_gd_bunei_age add = 1 }
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_gd_bunei_time }
+				}
+				title:e_mongol_empire.holder ?= {
+					every_character_war = {
+						limit = {
+							using_cb = oe_gd_bunei_cb
+							primary_attacker = title:e_mongol_empire.holder
+							primary_defender = title:e_japan.holder
+						}
+						if = {
+							limit = {
+								OR = {
+									title:c_chikuzen.county_controller ?= {
+										top_liege ?= title:e_mongol_empire.holder
+									}
+									attacker_war_score >= 25
+								}
+							}
+							end_war = attacker
+						}
+						else = {
+							end_war = defender
+						}
+					}
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_bunei_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_bunei_time }
+			set_global_variable = { name = oe_gd_bunei_void value = yes }
+		}
+	}
+}
+
+oe_gd_koan_launch_effect = {
+	if = {
+		limit = {
+			oe_gd_koan_legal_trigger = yes
+		}
+		set_global_variable = { name = oe_gd_koan_called value = yes }
+		set_global_variable = { name = oe_gd_koan_active value = yes }
+		set_global_variable = { name = oe_gd_koan_time value = yes days = 540 }
+		set_global_variable = { name = oe_gd_koan_age value = 0 }
+		title:e_mongol_empire.holder ?= {
+			start_war = { cb = oe_gd_koan_cb target = title:e_japan.holder }
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_koan_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:e_japan.holder
+					}
+				}
+			}
+			title:e_mongol_empire.holder ?= {
+				random_character_war = {
+					limit = {
+						using_cb = oe_gd_koan_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:e_japan.holder
+					}
+					save_scope_as = oe_gd_war
+				}
+				if = {
+					limit = {
+						title:c_qingzhou.holder ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+						title:c_qingzhou.county_controller ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_levies_army
+						levies = 4800
+						location = title:c_qingzhou.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_levies_army
+						levies = 2400
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				add_character_modifier = { modifier = oe_gd_fleet_modifier years = 2 }
+				if = {
+					limit = {
+						has_global_variable = oe_gd_southern_ships
+					}
+					if = {
+						limit = {
+							title:c_quanzhou.holder ?= {
+								top_liege ?= title:e_mongol_empire.holder
+							}
+							title:c_quanzhou.county_controller ?= {
+								top_liege ?= title:e_mongol_empire.holder
+							}
+						}
+						spawn_army = {
+							name = oe_gd_ships_army
+							levies = 4200
+							location = title:c_quanzhou.title_province
+							war = scope:oe_gd_war
+							uses_supply = yes
+							inheritable = no
+						}
+					}
+					else = {
+						spawn_army = {
+							name = oe_gd_ships_army
+							levies = 2200
+							location = capital_province
+							war = scope:oe_gd_war
+							uses_supply = yes
+							inheritable = no
+						}
+					}
+				}
+				if = {
+					limit = {
+						global_var:oe_gd_armada >= 60
+					}
+					spawn_army = {
+						name = oe_gd_levies_army
+						levies = 2800
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+			}
+			title:e_japan.holder ?= {
+				if = {
+					limit = {
+						title:c_chikuzen.holder ?= {
+							top_liege ?= title:e_japan.holder
+						}
+						title:c_chikuzen.county_controller ?= {
+							top_liege ?= title:e_japan.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 3000
+						location = title:c_chikuzen.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 1500
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						has_global_variable = oe_gd_wall
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 2800
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						global_var:oe_gd_garrison >= 55
+					}
+					add_character_modifier = { modifier = oe_gd_drill_modifier years = 2 }
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_koan_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_koan_time }
+			set_global_variable = { name = oe_gd_koan_void value = yes }
+		}
+	}
+}
+
+oe_gd_koan_monitor_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_gd_koan_active
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_koan_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:e_japan.holder
+					}
+				}
+			}
+			change_global_variable = { name = oe_gd_koan_age add = 1 }
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_gd_koan_time }
+				}
+				title:e_mongol_empire.holder ?= {
+					every_character_war = {
+						limit = {
+							using_cb = oe_gd_koan_cb
+							primary_attacker = title:e_mongol_empire.holder
+							primary_defender = title:e_japan.holder
+						}
+						if = {
+							limit = {
+								OR = {
+									title:c_chikuzen.county_controller ?= {
+										top_liege ?= title:e_mongol_empire.holder
+									}
+									attacker_war_score >= 25
+								}
+							}
+							end_war = attacker
+						}
+						else = {
+							end_war = defender
+						}
+					}
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_koan_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_koan_time }
+			set_global_variable = { name = oe_gd_koan_void value = yes }
+		}
+	}
+}
+
+oe_gd_viet_a_launch_effect = {
+	if = {
+		limit = {
+			oe_gd_viet_a_legal_trigger = yes
+		}
+		set_global_variable = { name = oe_gd_viet_a_called value = yes }
+		set_global_variable = { name = oe_gd_viet_a_active value = yes }
+		set_global_variable = { name = oe_gd_viet_a_time value = yes days = 450 }
+		set_global_variable = { name = oe_gd_viet_a_age value = 0 }
+		title:e_mongol_empire.holder ?= {
+			start_war = { cb = oe_gd_viet_a_cb target = title:k_viet.holder }
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_viet_a_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:k_viet.holder
+					}
+				}
+			}
+			title:e_mongol_empire.holder ?= {
+				random_character_war = {
+					limit = {
+						using_cb = oe_gd_viet_a_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:k_viet.holder
+					}
+					save_scope_as = oe_gd_war
+				}
+				if = {
+					limit = {
+						title:c_guangzhou_1.holder ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+						title:c_guangzhou_1.county_controller ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_ships_army
+						levies = 3300
+						location = title:c_guangzhou_1.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					if = {
+						limit = {
+							title:c_dali.holder ?= {
+								top_liege ?= title:e_mongol_empire.holder
+							}
+							title:c_dali.county_controller ?= {
+								top_liege ?= title:e_mongol_empire.holder
+							}
+						}
+						spawn_army = {
+							name = oe_gd_ships_army
+							levies = 2600
+							location = title:c_dali.title_province
+							war = scope:oe_gd_war
+							uses_supply = yes
+							inheritable = no
+						}
+					}
+					else = {
+						spawn_army = {
+							name = oe_gd_ships_army
+							levies = 1650
+							location = capital_province
+							war = scope:oe_gd_war
+							uses_supply = yes
+							inheritable = no
+						}
+					}
+				}
+				add_character_modifier = { modifier = oe_gd_supply_modifier years = 2 }
+			}
+			title:k_viet.holder ?= {
+				if = {
+					limit = {
+						title:c_thang_long.holder ?= {
+							top_liege ?= title:k_viet.holder
+						}
+						title:c_thang_long.county_controller ?= {
+							top_liege ?= title:k_viet.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 2400
+						location = title:c_thang_long.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 1200
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						global_var:oe_gd_reeds >= 35
+					}
+					add_character_modifier = { modifier = oe_gd_drill_modifier years = 2 }
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_a_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_a_time }
+			set_global_variable = { name = oe_gd_viet_a_void value = yes }
+		}
+	}
+}
+
+oe_gd_viet_a_monitor_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_gd_viet_a_active
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_viet_a_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:k_viet.holder
+					}
+				}
+			}
+			change_global_variable = { name = oe_gd_viet_a_age add = 1 }
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_gd_viet_a_time }
+				}
+				title:e_mongol_empire.holder ?= {
+					every_character_war = {
+						limit = {
+							using_cb = oe_gd_viet_a_cb
+							primary_attacker = title:e_mongol_empire.holder
+							primary_defender = title:k_viet.holder
+						}
+						if = {
+							limit = {
+								OR = {
+									title:c_thang_long.county_controller ?= {
+										top_liege ?= title:e_mongol_empire.holder
+									}
+									attacker_war_score >= 25
+								}
+							}
+							end_war = attacker
+						}
+						else = {
+							end_war = defender
+						}
+					}
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_a_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_a_time }
+			set_global_variable = { name = oe_gd_viet_a_void value = yes }
+		}
+	}
+}
+
+oe_gd_viet_b_launch_effect = {
+	if = {
+		limit = {
+			oe_gd_viet_b_legal_trigger = yes
+		}
+		set_global_variable = { name = oe_gd_viet_b_called value = yes }
+		set_global_variable = { name = oe_gd_viet_b_active value = yes }
+		set_global_variable = { name = oe_gd_viet_b_time value = yes days = 470 }
+		set_global_variable = { name = oe_gd_viet_b_age value = 0 }
+		title:e_mongol_empire.holder ?= {
+			start_war = { cb = oe_gd_viet_b_cb target = title:k_viet.holder }
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_viet_b_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:k_viet.holder
+					}
+				}
+			}
+			title:e_mongol_empire.holder ?= {
+				random_character_war = {
+					limit = {
+						using_cb = oe_gd_viet_b_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:k_viet.holder
+					}
+					save_scope_as = oe_gd_war
+				}
+				if = {
+					limit = {
+						title:c_guangzhou_1.holder ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+						title:c_guangzhou_1.county_controller ?= {
+							top_liege ?= title:e_mongol_empire.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_ships_army
+						levies = 4300
+						location = title:c_guangzhou_1.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					if = {
+						limit = {
+							title:c_dali.holder ?= {
+								top_liege ?= title:e_mongol_empire.holder
+							}
+							title:c_dali.county_controller ?= {
+								top_liege ?= title:e_mongol_empire.holder
+							}
+						}
+						spawn_army = {
+							name = oe_gd_ships_army
+							levies = 3600
+							location = title:c_dali.title_province
+							war = scope:oe_gd_war
+							uses_supply = yes
+							inheritable = no
+						}
+					}
+					else = {
+						spawn_army = {
+							name = oe_gd_ships_army
+							levies = 2150
+							location = capital_province
+							war = scope:oe_gd_war
+							uses_supply = yes
+							inheritable = no
+						}
+					}
+				}
+				add_character_modifier = { modifier = oe_gd_fleet_modifier years = 2 }
+				if = {
+					limit = {
+						has_global_variable = oe_gd_grain_route
+					}
+					spawn_army = {
+						name = oe_gd_ships_army
+						levies = 1600
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+			}
+			title:k_viet.holder ?= {
+				if = {
+					limit = {
+						title:c_thang_long.holder ?= {
+							top_liege ?= title:k_viet.holder
+						}
+						title:c_thang_long.county_controller ?= {
+							top_liege ?= title:k_viet.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 2800
+						location = title:c_thang_long.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 1400
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						global_var:oe_gd_reeds >= 55
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 2100
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_b_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_b_time }
+			set_global_variable = { name = oe_gd_viet_b_void value = yes }
+		}
+	}
+}
+
+oe_gd_viet_b_monitor_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_gd_viet_b_active
+		}
+		if = {
+			limit = {
+				title:e_mongol_empire.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_viet_b_cb
+						primary_attacker = title:e_mongol_empire.holder
+						primary_defender = title:k_viet.holder
+					}
+				}
+			}
+			change_global_variable = { name = oe_gd_viet_b_age add = 1 }
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_gd_viet_b_time }
+				}
+				title:e_mongol_empire.holder ?= {
+					every_character_war = {
+						limit = {
+							using_cb = oe_gd_viet_b_cb
+							primary_attacker = title:e_mongol_empire.holder
+							primary_defender = title:k_viet.holder
+						}
+						if = {
+							limit = {
+								OR = {
+									title:c_thang_long.county_controller ?= {
+										top_liege ?= title:e_mongol_empire.holder
+									}
+									attacker_war_score >= 25
+								}
+							}
+							end_war = attacker
+						}
+						else = {
+							end_war = defender
+						}
+					}
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_b_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_viet_b_time }
+			set_global_variable = { name = oe_gd_viet_b_void value = yes }
+		}
+	}
+}
+
+oe_gd_caspian_launch_effect = {
+	if = {
+		limit = {
+			oe_gd_caspian_legal_trigger = yes
+		}
+		set_global_variable = { name = oe_gd_caspian_called value = yes }
+		set_global_variable = { name = oe_gd_caspian_active value = yes }
+		set_global_variable = { name = oe_gd_caspian_time value = yes days = 720 }
+		set_global_variable = { name = oe_gd_caspian_age value = 0 }
+		title:e_golden_horde.holder ?= {
+			start_war = { cb = oe_gd_caspian_cb target = title:e_ilkhanate.holder }
+		}
+		if = {
+			limit = {
+				title:e_golden_horde.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_caspian_cb
+						primary_attacker = title:e_golden_horde.holder
+						primary_defender = title:e_ilkhanate.holder
+					}
+				}
+			}
+			title:e_golden_horde.holder ?= {
+				random_character_war = {
+					limit = {
+						using_cb = oe_gd_caspian_cb
+						primary_attacker = title:e_golden_horde.holder
+						primary_defender = title:e_ilkhanate.holder
+					}
+					save_scope_as = oe_gd_war
+				}
+				if = {
+					limit = {
+						title:c_derbent.holder ?= {
+							top_liege ?= title:e_golden_horde.holder
+						}
+						title:c_derbent.county_controller ?= {
+							top_liege ?= title:e_golden_horde.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_steppe_army
+						levies = 3400
+						location = title:c_derbent.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_steppe_army
+						levies = 1700
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				add_character_modifier = { modifier = oe_gd_supply_modifier years = 2 }
+			}
+			title:e_ilkhanate.holder ?= {
+				if = {
+					limit = {
+						title:c_shirvan.holder ?= {
+							top_liege ?= title:e_ilkhanate.holder
+						}
+						title:c_shirvan.county_controller ?= {
+							top_liege ?= title:e_ilkhanate.holder
+						}
+					}
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 3200
+						location = title:c_shirvan.title_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				else = {
+					spawn_army = {
+						name = oe_gd_guards_army
+						levies = 1600
+						location = capital_province
+						war = scope:oe_gd_war
+						uses_supply = yes
+						inheritable = no
+					}
+				}
+				if = {
+					limit = {
+						has_global_variable = oe_gd_west_returned
+					}
+					add_character_modifier = { modifier = oe_gd_fort_modifier years = 2 }
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_caspian_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_caspian_time }
+			set_global_variable = { name = oe_gd_caspian_void value = yes }
+		}
+	}
+}
+
+oe_gd_caspian_monitor_effect = {
+	if = {
+		limit = {
+			has_global_variable = oe_gd_caspian_active
+		}
+		if = {
+			limit = {
+				title:e_golden_horde.holder ?= {
+					any_character_war = {
+						using_cb = oe_gd_caspian_cb
+						primary_attacker = title:e_golden_horde.holder
+						primary_defender = title:e_ilkhanate.holder
+					}
+				}
+			}
+			change_global_variable = { name = oe_gd_caspian_age add = 1 }
+			if = {
+				limit = {
+					NOT = { has_global_variable = oe_gd_caspian_time }
+				}
+				title:e_golden_horde.holder ?= {
+					every_character_war = {
+						limit = {
+							using_cb = oe_gd_caspian_cb
+							primary_attacker = title:e_golden_horde.holder
+							primary_defender = title:e_ilkhanate.holder
+						}
+						if = {
+							limit = {
+								OR = {
+									title:c_shirvan.county_controller ?= {
+										top_liege ?= title:e_golden_horde.holder
+									}
+									attacker_war_score >= 35
+								}
+							}
+							end_war = attacker
+						}
+						else = {
+							end_war = defender
+						}
+					}
+				}
+			}
+		}
+		else = {
+			oe_sy_clear_global_effect = { NAME = oe_gd_caspian_active }
+			oe_sy_clear_global_effect = { NAME = oe_gd_caspian_time }
+			set_global_variable = { name = oe_gd_caspian_void value = yes }
+		}
+	}
+}
+
+oe_gd_wars_monthly_effect = {
+	oe_gd_bunei_monitor_effect = yes
+	if = {
+		limit = {
+			OR = {
+				has_global_variable = oe_gd_bunei_win
+				has_global_variable = oe_gd_bunei_loss
+			}
+			NOT = { has_global_variable = oe_gd_bunei_peace }
+			title:e_mongol_empire.holder ?= {
+				is_independent_ruler = yes
+			}
+			title:e_japan.holder ?= {
+				is_independent_ruler = yes
+			}
+			NOT = {
+				title:e_mongol_empire.holder ?= {
+					this = title:e_japan.holder
+				}
+			}
+		}
+		set_global_variable = { name = oe_gd_bunei_peace value = yes }
+		title:e_mongol_empire.holder ?= {
+			if = {
+				limit = {
+					NOT = {
+						has_truce = title:e_japan.holder
+					}
+					NOT = {
+						is_at_war_with = title:e_japan.holder
+					}
+				}
+				add_truce_both_ways = { name = OE_GD_TRUCE character = title:e_japan.holder years = 1 }
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_bunei_void
+			NOT = { has_global_variable = oe_gd_bunei_void_sent }
+		}
+		set_global_variable = { name = oe_gd_bunei_void_sent value = yes }
+		every_player = {
+			limit = {
+				OR = {
+					top_liege ?= title:e_mongol_empire.holder
+					top_liege ?= title:e_japan.holder
+				}
+			}
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_gd_void_bunei_news
+				desc = oe_gd_void_bunei_news_desc
+			}
+		}
+	}
+	oe_gd_koan_monitor_effect = yes
+	if = {
+		limit = {
+			OR = {
+				has_global_variable = oe_gd_koan_win
+				has_global_variable = oe_gd_koan_loss
+			}
+			NOT = { has_global_variable = oe_gd_koan_peace }
+			title:e_mongol_empire.holder ?= {
+				is_independent_ruler = yes
+			}
+			title:e_japan.holder ?= {
+				is_independent_ruler = yes
+			}
+			NOT = {
+				title:e_mongol_empire.holder ?= {
+					this = title:e_japan.holder
+				}
+			}
+		}
+		set_global_variable = { name = oe_gd_koan_peace value = yes }
+		title:e_mongol_empire.holder ?= {
+			if = {
+				limit = {
+					NOT = {
+						has_truce = title:e_japan.holder
+					}
+					NOT = {
+						is_at_war_with = title:e_japan.holder
+					}
+				}
+				add_truce_both_ways = { name = OE_GD_TRUCE character = title:e_japan.holder years = 1 }
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_koan_void
+			NOT = { has_global_variable = oe_gd_koan_void_sent }
+		}
+		set_global_variable = { name = oe_gd_koan_void_sent value = yes }
+		every_player = {
+			limit = {
+				OR = {
+					top_liege ?= title:e_mongol_empire.holder
+					top_liege ?= title:e_japan.holder
+				}
+			}
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_gd_void_koan_news
+				desc = oe_gd_void_koan_news_desc
+			}
+		}
+	}
+	oe_gd_viet_a_monitor_effect = yes
+	if = {
+		limit = {
+			OR = {
+				has_global_variable = oe_gd_viet_a_win
+				has_global_variable = oe_gd_viet_a_loss
+			}
+			NOT = { has_global_variable = oe_gd_viet_a_peace }
+			title:e_mongol_empire.holder ?= {
+				is_independent_ruler = yes
+			}
+			title:k_viet.holder ?= {
+				is_independent_ruler = yes
+			}
+			NOT = {
+				title:e_mongol_empire.holder ?= {
+					this = title:k_viet.holder
+				}
+			}
+		}
+		set_global_variable = { name = oe_gd_viet_a_peace value = yes }
+		title:e_mongol_empire.holder ?= {
+			if = {
+				limit = {
+					NOT = {
+						has_truce = title:k_viet.holder
+					}
+					NOT = {
+						is_at_war_with = title:k_viet.holder
+					}
+				}
+				add_truce_both_ways = { name = OE_GD_TRUCE character = title:k_viet.holder years = 1 }
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_viet_a_void
+			NOT = { has_global_variable = oe_gd_viet_a_void_sent }
+		}
+		set_global_variable = { name = oe_gd_viet_a_void_sent value = yes }
+		every_player = {
+			limit = {
+				OR = {
+					top_liege ?= title:e_mongol_empire.holder
+					top_liege ?= title:k_viet.holder
+				}
+			}
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_gd_void_viet_a_news
+				desc = oe_gd_void_viet_a_news_desc
+			}
+		}
+	}
+	oe_gd_viet_b_monitor_effect = yes
+	if = {
+		limit = {
+			OR = {
+				has_global_variable = oe_gd_viet_b_win
+				has_global_variable = oe_gd_viet_b_loss
+			}
+			NOT = { has_global_variable = oe_gd_viet_b_peace }
+			title:e_mongol_empire.holder ?= {
+				is_independent_ruler = yes
+			}
+			title:k_viet.holder ?= {
+				is_independent_ruler = yes
+			}
+			NOT = {
+				title:e_mongol_empire.holder ?= {
+					this = title:k_viet.holder
+				}
+			}
+		}
+		set_global_variable = { name = oe_gd_viet_b_peace value = yes }
+		title:e_mongol_empire.holder ?= {
+			if = {
+				limit = {
+					NOT = {
+						has_truce = title:k_viet.holder
+					}
+					NOT = {
+						is_at_war_with = title:k_viet.holder
+					}
+				}
+				add_truce_both_ways = { name = OE_GD_TRUCE character = title:k_viet.holder years = 1 }
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_viet_b_void
+			NOT = { has_global_variable = oe_gd_viet_b_void_sent }
+		}
+		set_global_variable = { name = oe_gd_viet_b_void_sent value = yes }
+		every_player = {
+			limit = {
+				OR = {
+					top_liege ?= title:e_mongol_empire.holder
+					top_liege ?= title:k_viet.holder
+				}
+			}
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_gd_void_viet_b_news
+				desc = oe_gd_void_viet_b_news_desc
+			}
+		}
+	}
+	oe_gd_caspian_monitor_effect = yes
+	if = {
+		limit = {
+			OR = {
+				has_global_variable = oe_gd_caspian_win
+				has_global_variable = oe_gd_caspian_loss
+			}
+			NOT = { has_global_variable = oe_gd_caspian_peace }
+			title:e_golden_horde.holder ?= {
+				is_independent_ruler = yes
+			}
+			title:e_ilkhanate.holder ?= {
+				is_independent_ruler = yes
+			}
+			NOT = {
+				title:e_golden_horde.holder ?= {
+					this = title:e_ilkhanate.holder
+				}
+			}
+		}
+		set_global_variable = { name = oe_gd_caspian_peace value = yes }
+		title:e_golden_horde.holder ?= {
+			if = {
+				limit = {
+					NOT = {
+						has_truce = title:e_ilkhanate.holder
+					}
+					NOT = {
+						is_at_war_with = title:e_ilkhanate.holder
+					}
+				}
+				add_truce_both_ways = { name = OE_GD_TRUCE character = title:e_ilkhanate.holder years = 1 }
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_caspian_void
+			NOT = { has_global_variable = oe_gd_caspian_void_sent }
+		}
+		set_global_variable = { name = oe_gd_caspian_void_sent value = yes }
+		every_player = {
+			limit = {
+				OR = {
+					top_liege ?= title:e_golden_horde.holder
+					top_liege ?= title:e_ilkhanate.holder
+				}
+			}
+			send_interface_message = {
+				type = event_generic_neutral_text
+				title = oe_gd_void_caspian_news
+				desc = oe_gd_void_caspian_news_desc
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_bunei_win
+			NOT = { has_global_variable = oe_gd_bunei_settled }
+		}
+		set_global_variable = { name = oe_gd_bunei_settled value = yes }
+		set_global_variable = { name = oe_gd_jp_peace value = yes }
+		title:e_japan.holder ?= {
+			if = {
+				limit = {
+					title:e_mongol_empire.holder ?= {
+						has_title = title:e_mongol_empire
+						is_independent_ruler = yes
+						dynasty ?= dynasty:11100
+					}
+					is_independent_ruler = yes
+					is_tributary = no
+					title:e_mongol_empire.holder ?= {
+						is_alive = yes
+						is_imprisoned = no
+						is_independent_ruler = yes
+						NOT = {
+							is_tributary_of = title:e_japan.holder
+						}
+					}
+					NOT = {
+						is_at_war_with = title:e_mongol_empire.holder
+					}
+					NOT = {
+						this = title:e_mongol_empire.holder
+					}
+				}
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							highest_held_title_tier = tier_hegemony
+							government_has_flag = government_is_celestial
+						}
+					}
+					start_tributary = { contract_group = tributary_celestial suzerain = title:e_mongol_empire.holder }
+				}
+				else = {
+					start_tributary = { contract_group = tributary_settled suzerain = title:e_mongol_empire.holder }
+				}
+			}
+			else = {
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							is_alive = yes
+							is_imprisoned = no
+							NOT = {
+								this = title:e_japan.holder
+							}
+						}
+					}
+					add_prestige = -100
+					title:e_mongol_empire.holder ?= {
+						if = {
+							limit = {
+								is_alive = yes
+							}
+							add_prestige = 100
+						}
+					}
+				}
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_koan_win
+			NOT = { has_global_variable = oe_gd_koan_settled }
+		}
+		set_global_variable = { name = oe_gd_koan_settled value = yes }
+		set_global_variable = { name = oe_gd_jp_peace value = yes }
+		title:e_japan.holder ?= {
+			if = {
+				limit = {
+					title:e_mongol_empire.holder ?= {
+						has_title = title:e_mongol_empire
+						is_independent_ruler = yes
+						dynasty ?= dynasty:11100
+					}
+					is_independent_ruler = yes
+					is_tributary = no
+					title:e_mongol_empire.holder ?= {
+						is_alive = yes
+						is_imprisoned = no
+						is_independent_ruler = yes
+						NOT = {
+							is_tributary_of = title:e_japan.holder
+						}
+					}
+					NOT = {
+						is_at_war_with = title:e_mongol_empire.holder
+					}
+					NOT = {
+						this = title:e_mongol_empire.holder
+					}
+				}
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							highest_held_title_tier = tier_hegemony
+							government_has_flag = government_is_celestial
+						}
+					}
+					start_tributary = { contract_group = tributary_celestial suzerain = title:e_mongol_empire.holder }
+				}
+				else = {
+					start_tributary = { contract_group = tributary_settled suzerain = title:e_mongol_empire.holder }
+				}
+			}
+			else = {
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							is_alive = yes
+							is_imprisoned = no
+							NOT = {
+								this = title:e_japan.holder
+							}
+						}
+					}
+					add_prestige = -100
+					title:e_mongol_empire.holder ?= {
+						if = {
+							limit = {
+								is_alive = yes
+							}
+							add_prestige = 100
+						}
+					}
+				}
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_viet_a_win
+			NOT = { has_global_variable = oe_gd_viet_a_settled }
+		}
+		set_global_variable = { name = oe_gd_viet_a_settled value = yes }
+		set_global_variable = { name = oe_gd_viet_peace value = yes }
+		title:k_viet.holder ?= {
+			if = {
+				limit = {
+					title:e_mongol_empire.holder ?= {
+						has_title = title:e_mongol_empire
+						is_independent_ruler = yes
+						dynasty ?= dynasty:11100
+					}
+					is_independent_ruler = yes
+					is_tributary = no
+					title:e_mongol_empire.holder ?= {
+						is_alive = yes
+						is_imprisoned = no
+						is_independent_ruler = yes
+						NOT = {
+							is_tributary_of = title:k_viet.holder
+						}
+					}
+					NOT = {
+						is_at_war_with = title:e_mongol_empire.holder
+					}
+					NOT = {
+						this = title:e_mongol_empire.holder
+					}
+				}
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							highest_held_title_tier = tier_hegemony
+							government_has_flag = government_is_celestial
+						}
+					}
+					start_tributary = { contract_group = tributary_celestial suzerain = title:e_mongol_empire.holder }
+				}
+				else = {
+					start_tributary = { contract_group = tributary_settled suzerain = title:e_mongol_empire.holder }
+				}
+			}
+			else = {
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							is_alive = yes
+							is_imprisoned = no
+							NOT = {
+								this = title:k_viet.holder
+							}
+						}
+					}
+					add_prestige = -100
+					title:e_mongol_empire.holder ?= {
+						if = {
+							limit = {
+								is_alive = yes
+							}
+							add_prestige = 100
+						}
+					}
+				}
+			}
+		}
+	}
+	if = {
+		limit = {
+			has_global_variable = oe_gd_viet_b_win
+			NOT = { has_global_variable = oe_gd_viet_b_settled }
+		}
+		set_global_variable = { name = oe_gd_viet_b_settled value = yes }
+		set_global_variable = { name = oe_gd_viet_peace value = yes }
+		title:k_viet.holder ?= {
+			if = {
+				limit = {
+					title:e_mongol_empire.holder ?= {
+						has_title = title:e_mongol_empire
+						is_independent_ruler = yes
+						dynasty ?= dynasty:11100
+					}
+					is_independent_ruler = yes
+					is_tributary = no
+					title:e_mongol_empire.holder ?= {
+						is_alive = yes
+						is_imprisoned = no
+						is_independent_ruler = yes
+						NOT = {
+							is_tributary_of = title:k_viet.holder
+						}
+					}
+					NOT = {
+						is_at_war_with = title:e_mongol_empire.holder
+					}
+					NOT = {
+						this = title:e_mongol_empire.holder
+					}
+				}
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							highest_held_title_tier = tier_hegemony
+							government_has_flag = government_is_celestial
+						}
+					}
+					start_tributary = { contract_group = tributary_celestial suzerain = title:e_mongol_empire.holder }
+				}
+				else = {
+					start_tributary = { contract_group = tributary_settled suzerain = title:e_mongol_empire.holder }
+				}
+			}
+			else = {
+				if = {
+					limit = {
+						title:e_mongol_empire.holder ?= {
+							is_alive = yes
+							is_imprisoned = no
+							NOT = {
+								this = title:k_viet.holder
+							}
+						}
+					}
+					add_prestige = -100
+					title:e_mongol_empire.holder ?= {
+						if = {
+							limit = {
+								is_alive = yes
+							}
+							add_prestige = 100
+						}
+					}
+				}
+			}
+		}
+	}
+}
