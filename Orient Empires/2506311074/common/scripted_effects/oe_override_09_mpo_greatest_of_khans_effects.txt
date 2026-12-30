@@ -1,9 +1,16 @@
-﻿# [OE] 众汗之汗不把天下法理内的帝国划走。覆盖原版 common/scripted_effects/09_mpo_greatest_of_khans_effects.txt 的两个效果，
-# 各只改标 [OE] 的一处：form_the_greatest_khan_empire_effect（称众汗之汗时改挂都城所在的无主帝国）、
+﻿# [OE] 众汗之汗不把天下法理内的帝国划走；大蒙古国成立时只收漠北本部，并领二十年建国补偿。覆盖原版 common/scripted_effects/09_mpo_greatest_of_khans_effects.txt 的两个效果，
+# 只改标 [OE] 的几处：form_the_greatest_khan_empire_effect（称众汗之汗时改挂都城所在的无主帝国）、
 # gok_world_conquest_generic_rewards_effect（汗国升为霸权时收草原各帝国）
 
 form_the_greatest_khan_empire_effect = {
 	save_scope_as = gok
+
+	# [OE] 说明法理归属与补偿
+	if = {
+		limit = { culture = culture:mongol }
+		custom_tooltip = oe_great_khan_mongol_de_jure_tt
+	}
+	else = { custom_tooltip = oe_great_khan_other_de_jure_tt }
 
 	hidden_effect = {
 		if = {
@@ -111,8 +118,38 @@ form_the_greatest_khan_empire_effect = {
 				destroy_title = prev
 			}
 		}
+		# [OE] 大蒙古国只收漠北本部，草原其余各帝国的法理不动
 		if = {
 			limit = {
+				scope:gok_title = { this = title:e_mongol_empire }
+				title:e_mongolia = {
+					NOT = { exists = holder }
+					any_in_de_jure_hierarchy = {
+						continue = { tier > tier_county }
+						tier = tier_county
+						OR = {
+							holder.top_liege = scope:gok
+							holder.top_suzerain ?= scope:gok
+						}
+						count > 3
+					}
+				}
+			}
+			title:e_mongolia = {
+				every_in_de_jure_hierarchy = {
+					limit = {
+						tier = tier_kingdom
+					}
+					set_de_jure_liege_title = title:e_mongol_empire
+				}
+			}
+		}
+		# 别族的众汗之汗以都城所在的帝国为本部，照原版收入
+		else_if = {
+			limit = {
+				NOT = {
+					scope:gok_title = { this = title:e_mongol_empire }
+				}
 				exists = capital_county.empire
 				capital_county.empire = {
 					NOT = {
@@ -131,6 +168,10 @@ form_the_greatest_khan_empire_effect = {
 					set_de_jure_liege_title = scope:gok_title
 				}
 			}
+		}
+		# [OE] 法理既狭，照新国初立之例补偿二十年
+		scope:gok = {
+			oe_tartaria_new_empire_start_effect = { TITLE = scope:gok_title }
 		}
 	}
 
