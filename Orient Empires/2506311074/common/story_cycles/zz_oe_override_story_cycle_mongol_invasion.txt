@@ -1,17 +1,24 @@
-﻿# [OE] 覆盖原版 common/story_cycles/story_cycle_mongol_invasion.txt 的 story_mongol_invasion，只改末尾标 [OE] 的一行。
+﻿# [OE] 覆盖原版 common/story_cycles/story_cycle_mongol_invasion.txt 的 story_mongol_invasion，兼容关河令和塞上局势。
 # 原版在大汗据有都城所在帝国之后，把该帝国的王国全数改挂大蒙古国；大汗若已迁都中原，整个中原就划出了天下。
 # 文件名以 zz_ 开头：同名定义以排序在后的为准，oe_ 排在原版的 story_ 之前，覆盖不住
 
 story_mongol_invasion = {
 	# by Petter Vilberg
-	
+
 	on_setup = {
-		story_owner = { # Start conquest of all of Mongolia
-			start_wars_for_mongolia_effect = yes
+		# [OE] 关河令已经完成铁木真到窝阔台的首次传位和开国法理转换。
+		if = {
+			limit = {
+				game_start_date = 1234.1.1
+				story_owner = character:172005
+				story_owner = { has_title = title:e_mongol_empire }
+			}
+			set_variable = { name = succession_counter value = 1 }
+			set_variable = { name = has_updated_mongolia_de_jure value = yes }
 		}
-		set_variable = {
-			name = succession_counter
-			value = 0
+		else = {
+			story_owner = { start_wars_for_mongolia_effect = yes }
+			set_variable = { name = succession_counter value = 0 }
 		}
 	}
 #
@@ -215,6 +222,16 @@ story_mongol_invasion = {
 				value = yes
 			}
 		}
+		# [OE] 判定已完成，须在 end_story 或更换剧情持有者之前清理旧大汗的临时数据。
+		story_owner = {
+			remove_variable = special_mongol_empire_conquest_region_prio_1_alpha_var
+			remove_variable = special_mongol_empire_conquest_region_prio_1_var
+			remove_variable = special_mongol_empire_conquest_region_prio_2_var
+			remove_variable = special_mongol_empire_conquest_region_prio_3_var
+			remove_variable = special_mongol_empire_conquest_region_prio_4_var
+			remove_variable = special_mongol_empire_conquest_region_prio_5_var
+			remove_variable = outside_conquest_region_var
+		}
 		if = {
 			limit = {
 				exists = var:end_of_story
@@ -256,7 +273,7 @@ story_mongol_invasion = {
 					}
 					random_child = {
 						limit = {
-							is_primary_heir_of = scope:story.story_owner		
+							is_primary_heir_of = scope:story.story_owner
 						}
 						save_scope_as = new_khan # for news events
 						save_scope_as = new_story_owner # pass chain to appropriate target
@@ -282,7 +299,7 @@ story_mongol_invasion = {
 								is_primary_heir_of = scope:story.story_owner
 							}
 						}
-					}				
+					}
 					dynasty = {
 						random_dynasty_member = {
 							limit = {
@@ -358,15 +375,6 @@ story_mongol_invasion = {
 				debug_log_date = yes
 				debug_log_scopes = yes
 			}
-		}
-		story_owner = {
-			clear_variable_list = special_mongol_empire_conquest_region_prio_1_alpha_var
-			clear_variable_list = special_mongol_empire_conquest_region_prio_1_var
-			clear_variable_list = special_mongol_empire_conquest_region_prio_2_var
-			clear_variable_list = special_mongol_empire_conquest_region_prio_3_var
-			clear_variable_list = special_mongol_empire_conquest_region_prio_4_var
-			clear_variable_list = special_mongol_empire_conquest_region_prio_5_var
-			clear_variable_list = outside_conquest_region_var
 		}
 	}
 
@@ -477,7 +485,7 @@ story_mongol_invasion = {
 						count > 3
 					}
 				}
-			}	
+			}
 			story_owner.capital_county.empire = {
 				any_in_de_jure_hierarchy = {
 					continue = { tier > tier_county }
