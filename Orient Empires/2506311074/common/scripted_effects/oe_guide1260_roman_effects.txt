@@ -1,0 +1,591 @@
+﻿# [OE] 《指南录》 尼西亚复都。尼姆法翁通商、七月夺门、八月入城、圣诞废立分开处理。保留共治、袭城失败与教会和解均为推演。
+
+oe_gd_rome_sync_effect = {
+	set_variable = { name = oe_gd_strait value = global_var:oe_gd_strait }
+}
+
+oe_gd_golden_effect = {
+	if = {
+		limit = {
+			oe_gd_gate_trigger = yes
+			title:e_latin_empire.holder ?= {
+				OR = {
+					is_ai = yes
+					any_held_title = { tier = tier_county NOT = { this = title:c_byzantion } is_noble_family_title = no is_landless_type_title = no }
+				}
+			}
+		}
+		title:e_latin_empire.holder ?= {
+			save_scope_as = oe_gd_latin
+		}
+		title:e_latin_empire.holder ?= {
+			if = {
+				limit = {
+					has_global_variable = oe_gd_safe_exit
+				}
+				add_truce_both_ways = { name = OE_GD_TRUCE character = title:e_byzantium.holder years = 3 }
+			}
+		}
+		create_title_and_vassal_change = {
+			type = usurped
+			save_scope_as = oe_gd_grant
+			add_claim_on_loss = no
+		}
+		title:c_byzantion = { change_title_holder = { holder = title:e_byzantium.holder change = scope:oe_gd_grant } }
+		resolve_title_and_vassal_change = scope:oe_gd_grant
+		if = {
+			limit = {
+				title:e_byzantium.holder ?= {
+					is_alive = yes
+					is_imprisoned = no
+					has_title = title:e_byzantium
+					is_independent_ruler = yes
+				}
+				title:c_byzantion.holder ?= {
+					top_liege ?= title:e_byzantium.holder
+				}
+				title:c_byzantion.county_controller ?= {
+					top_liege ?= title:e_byzantium.holder
+				}
+			}
+			set_global_variable = { name = oe_gd_gate_taken value = yes }
+			title:c_byzantion ?= {
+				change_county_control = -15
+			}
+			character:465527 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_prestige = 180
+				}
+			}
+			character:125743 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_prestige = 120
+				}
+			}
+			every_player = {
+				limit = {
+					OR = {
+						top_liege ?= title:e_byzantium.holder
+						this = scope:oe_gd_latin
+						top_liege ?= scope:oe_gd_latin
+					}
+				}
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_gd_gate_fall_news
+					desc = oe_gd_gate_fall_news_desc
+				}
+			}
+		}
+	}
+}
+
+oe_gd_close_gate_effect = {
+	set_global_variable = { name = oe_gd_gate_closed value = yes }
+	character:465527 ?= {
+		if = {
+			limit = {
+				is_alive = yes
+			}
+			if = {
+				limit = {
+					NOT = {
+						has_title = title:c_byzantion
+					}
+				}
+				add_pressed_claim = title:c_byzantion
+			}
+			add_character_modifier = { modifier = oe_gd_rout_modifier years = 2 }
+		}
+	}
+	title:e_byzantium.holder ?= {
+		if = {
+			limit = {
+				is_alive = yes
+			}
+			if = {
+				limit = {
+					NOT = {
+						has_title = title:c_byzantion
+					}
+				}
+				add_pressed_claim = title:c_byzantion
+			}
+		}
+	}
+	title:e_latin_empire.holder ?= {
+		if = {
+			limit = {
+				is_alive = yes
+			}
+			add_character_modifier = { modifier = oe_gd_fort_modifier years = 4 }
+		}
+	}
+	every_player = {
+		limit = {
+			OR = {
+				top_liege ?= title:e_byzantium.holder
+				top_liege ?= title:e_latin_empire.holder
+			}
+		}
+		send_interface_message = {
+			type = event_generic_neutral_text
+			title = oe_gd_gate_holds_news
+			desc = oe_gd_gate_holds_news_desc
+		}
+	}
+}
+
+oe_gd_palaiologos_effect = {
+	if = {
+		limit = {
+			oe_gd_double_trigger = yes
+			OR = {
+				character:125743 ?= {
+					is_ai = yes
+				}
+				has_global_variable = oe_gd_yield_rome
+			}
+		}
+		character:125743 ?= {
+			save_scope_as = oe_gd_prior
+		}
+		character:465527 ?= {
+			save_scope_as = oe_gd_next
+		}
+		create_title_and_vassal_change = { type = usurped save_scope_as = oe_gd_coronation add_claim_on_loss = yes }
+		scope:oe_gd_prior ?= {
+			title:e_byzantium ?= {
+				change_title_holder = {
+					holder = scope:oe_gd_next
+					change = scope:oe_gd_coronation
+				}
+			}
+			if = {
+				limit = {
+					has_title = title:c_byzantion
+				}
+				title:c_byzantion ?= {
+					change_title_holder = {
+						holder = scope:oe_gd_next
+						change = scope:oe_gd_coronation
+					}
+				}
+			}
+			every_vassal = {
+				limit = {
+					NOT = {
+						this = scope:oe_gd_next
+					}
+				}
+				change_liege = { liege = scope:oe_gd_next change = scope:oe_gd_coronation }
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_gd_coronation
+		scope:oe_gd_prior ?= {
+			if = {
+				limit = {
+					is_landed = yes
+					is_independent_ruler = yes
+					scope:oe_gd_next ?= {
+						has_title = title:e_byzantium
+					}
+				}
+				create_title_and_vassal_change = {
+					type = swear_fealty
+					save_scope_as = oe_gd_join
+					add_claim_on_loss = no
+				}
+				change_liege = { liege = scope:oe_gd_next change = scope:oe_gd_join }
+				resolve_title_and_vassal_change = scope:oe_gd_join
+			}
+		}
+		scope:oe_gd_next ?= {
+			if = {
+				limit = {
+					has_title = title:c_byzantion
+				}
+				set_realm_capital = title:c_byzantion
+				domicile ?= {
+					move_domicile = title:c_byzantion.title_province
+				}
+			}
+		}
+		if = {
+			limit = {
+				title:e_byzantium.holder ?= {
+					this = character:465527
+				}
+			}
+			set_global_variable = { name = oe_gd_rome_done value = yes }
+			set_global_variable = { name = oe_gd_new_rome value = yes }
+			character:125743 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					if = {
+						limit = {
+							has_active_diarchy = yes
+						}
+						end_diarchy = yes
+					}
+				}
+			}
+			character:465527 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_prestige = 360
+				}
+			}
+			character:125743 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_character_modifier = { modifier = oe_gd_letters_we_modifier years = 5 }
+				}
+			}
+			character:465527 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_character_modifier = { modifier = oe_gd_debt_modifier years = 4 }
+				}
+			}
+			every_player = {
+				limit = {
+					top_liege ?= title:e_byzantium.holder
+				}
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_gd_usurp_0_news
+					desc = oe_gd_usurp_0_news_desc
+				}
+			}
+		}
+	}
+}
+
+oe_gd_christmas_effect = {
+	if = {
+		limit = {
+			oe_gd_double_trigger = yes
+			OR = {
+				character:125743 ?= {
+					is_ai = yes
+				}
+				has_global_variable = oe_gd_yield_rome
+			}
+		}
+		character:125743 ?= {
+			save_scope_as = oe_gd_prior
+		}
+		character:465527 ?= {
+			save_scope_as = oe_gd_next
+		}
+		create_title_and_vassal_change = { type = usurped save_scope_as = oe_gd_coronation add_claim_on_loss = yes }
+		scope:oe_gd_prior ?= {
+			title:e_byzantium ?= {
+				change_title_holder = {
+					holder = scope:oe_gd_next
+					change = scope:oe_gd_coronation
+				}
+			}
+			if = {
+				limit = {
+					has_title = title:c_byzantion
+				}
+				title:c_byzantion ?= {
+					change_title_holder = {
+						holder = scope:oe_gd_next
+						change = scope:oe_gd_coronation
+					}
+				}
+			}
+			every_vassal = {
+				limit = {
+					NOT = {
+						this = scope:oe_gd_next
+					}
+				}
+				change_liege = { liege = scope:oe_gd_next change = scope:oe_gd_coronation }
+			}
+		}
+		resolve_title_and_vassal_change = scope:oe_gd_coronation
+		scope:oe_gd_prior ?= {
+			if = {
+				limit = {
+					is_landed = yes
+					is_independent_ruler = yes
+					scope:oe_gd_next ?= {
+						has_title = title:e_byzantium
+					}
+				}
+				create_title_and_vassal_change = {
+					type = swear_fealty
+					save_scope_as = oe_gd_join
+					add_claim_on_loss = no
+				}
+				change_liege = { liege = scope:oe_gd_next change = scope:oe_gd_join }
+				resolve_title_and_vassal_change = scope:oe_gd_join
+			}
+		}
+		scope:oe_gd_next ?= {
+			if = {
+				limit = {
+					has_title = title:c_byzantion
+				}
+				set_realm_capital = title:c_byzantion
+				domicile ?= {
+					move_domicile = title:c_byzantion.title_province
+				}
+			}
+		}
+		if = {
+			limit = {
+				title:e_byzantium.holder ?= {
+					this = character:465527
+				}
+			}
+			set_global_variable = { name = oe_gd_rome_done value = yes }
+			set_global_variable = { name = oe_gd_new_rome value = yes }
+			character:125743 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					if = {
+						limit = {
+							has_active_diarchy = yes
+						}
+						end_diarchy = yes
+					}
+				}
+			}
+			character:465527 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_prestige = 360
+				}
+			}
+			character:125743 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+						is_ai = yes
+						NOT = {
+							has_trait = blind
+						}
+					}
+					add_trait = blind
+					add_character_modifier = { modifier = oe_gd_disgrace_modifier years = 6 }
+				}
+			}
+			set_global_variable = { name = oe_gd_blinded value = yes }
+			character:465527 ?= {
+				if = {
+					limit = {
+						is_alive = yes
+					}
+					add_character_modifier = { modifier = oe_gd_anathema_modifier years = 10 }
+					add_piety = -400
+				}
+			}
+			every_player = {
+				limit = {
+					top_liege ?= title:e_byzantium.holder
+				}
+				send_interface_message = {
+					type = event_generic_neutral_text
+					title = oe_gd_usurp_1_news
+					desc = oe_gd_usurp_1_news_desc
+				}
+			}
+		}
+	}
+}
+
+oe_gd_roman_monthly_effect = {
+	every_player = {
+		limit = {
+			is_ai = no
+			title:e_byzantium.holder ?= {
+				is_alive = yes
+				is_imprisoned = no
+				has_title = title:e_byzantium
+				is_independent_ruler = yes
+			}
+			character:465527 ?= {
+				is_alive = yes
+				is_imprisoned = no
+				this = character:465527
+				top_liege ?= title:e_byzantium.holder
+				OR = {
+					has_title = title:e_byzantium
+					is_diarch_of_target = title:e_byzantium.holder
+				}
+			}
+			OR = {
+				this = character:465527
+				this = character:125743
+			}
+			top_liege ?= title:e_byzantium.holder
+			NOT = {
+				OR = {
+					has_global_variable = oe_gd_rome_done
+					has_global_variable = oe_gd_gate_closed
+					current_date >= 1266.1.1
+				}
+			}
+			NOT = { any_owned_story = { story_type = oe_story_gd_rome } }
+		}
+		create_story = oe_story_gd_rome
+	}
+	if = {
+		limit = {
+			current_date >= 1260.9.1
+			current_date < 1261.7.1
+			NOT = { has_global_variable = oe_gd_roman_seen_1 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_1_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0001
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.3.13
+			current_date < 1261.8.1
+			NOT = { has_global_variable = oe_gd_roman_seen_2 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_2_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0002
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.7.25
+			current_date < 1263.1.1
+			NOT = { has_global_variable = oe_gd_roman_seen_3 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_3_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0003
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.7.25
+			current_date < 1263.4.1
+			NOT = { has_global_variable = oe_gd_roman_seen_4 }
+		}
+		title:e_latin_empire.holder ?= {
+			if = {
+				limit = {
+					oe_gd_roman_4_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0004
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.8.15
+			current_date < 1266.1.1
+			NOT = { has_global_variable = oe_gd_roman_seen_5 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_5_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0005
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.9.1
+			current_date < 1266.1.1
+			NOT = { has_global_variable = oe_gd_roman_seen_6 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_6_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0006
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.10.1
+			current_date < 1266.1.1
+			NOT = { has_global_variable = oe_gd_roman_seen_7 }
+		}
+		character:125743 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_7_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0007
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1261.12.25
+			current_date < 1266.1.1
+			NOT = { has_global_variable = oe_gd_roman_seen_8 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_8_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0008
+			}
+		}
+	}
+	if = {
+		limit = {
+			current_date >= 1262.2.1
+			current_date < 1270.1.1
+			NOT = { has_global_variable = oe_gd_roman_seen_9 }
+		}
+		character:465527 ?= {
+			if = {
+				limit = {
+					oe_gd_roman_9_ready_trigger = yes
+				}
+				trigger_event = oe_gd_roman.0009
+			}
+		}
+	}
+}
