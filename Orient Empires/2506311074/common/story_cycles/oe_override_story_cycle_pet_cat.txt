@@ -1,0 +1,244 @@
+﻿# [OE] 覆写原版故事线 story_cycle_pet_cat（宠物猫）——原版 common/story_cycles/story_cycle_pet_cat.txt 的完整拷贝 + 两处改动：
+#   1) on_setup：主人带 oe_immortal_cat 标记（凯尔希的宠物猫 Mon3ter）时，授予专属同名修正 Mon3ter（+1 学识 / +1 阴谋）代替原版 cat_story_modifier「宠物猫」；
+#   2) 「猫自然死亡」 effect_group 的 trigger 增加 NOT = { story_owner = { has_character_flag = oe_immortal_cat } }，使 Mon3ter 永不自然死亡。
+# 其余（命名、外观随机、猫年岁变量、随机事件节拍等）与原版完全一致；其它角色的宠物猫不受影响。
+# 原版若更新此故事线，需要同步本文件（拷贝时间：2026-12）。
+
+story_cycle_pet_cat = {
+	visible = yes
+	icon = {
+		trigger = {
+			var:cat_fur_color ?= flag:orange
+		}
+		reference = "gfx/interface/icons/pets/artifact_cat_ginger.dds"
+	}
+	icon = {
+		trigger = {
+			var:cat_fur_color ?= flag:black
+		}
+		reference = "gfx/interface/icons/pets/artifact_cat_black.dds"
+	}
+	icon = {
+		trigger = {
+			var:cat_fur_color ?= flag:brown
+		}
+		reference = "gfx/interface/icons/pets/artifact_cat_tabby.dds"
+	}
+	icon = {
+		trigger = {
+			var:cat_fur_color ?= flag:gray
+		}
+		reference = "gfx/interface/icons/pets/artifact_cat_gray.dds"
+	}
+	icon = {
+		trigger = {
+			var:cat_fur_color ?= flag:white
+		}
+		reference = "gfx/interface/icons/pets/artifact_cat_white.dds"
+	}
+	icon = {
+		trigger = {
+			always = yes
+		}
+		reference = "gfx/interface/icons/pets/artifact_cat_calico.dds"
+	}
+	background = {
+		reference = "gfx/interface/illustrations/event_scenes/garden.dds"
+	}
+	
+	visualization = {
+		custom_string_key = "CAT_INFORMATION_STRING"
+		modifiers = {
+			cat_story_modifier
+			cat_story_allergy_modifier
+			rat_hunting_cat_modifier
+			adventurous_pet_modifier
+			feral_pet_modifier
+			feast_well_fed_cat_modifier
+			cat_dopey_modifier
+			cat_wrangler_modifier
+			cat_coitus_interrupted_modifier
+			cat_rejection_modifier
+			cat_ill_modifier
+			cat_lover_modifier
+		}
+		decisions = {
+			pet_cat_decision
+		}
+	}
+
+	on_setup = {
+		assign_cat_gender_effect = { GENDER = random }
+		assign_cat_fur_color_effect = { COLOR = random }
+		if = { #Has the eye-color already been specified?
+			limit = {
+				story_owner = { exists = var:cat_eye_color }
+			}
+			if = {
+				limit = {
+					story_owner = { var:cat_eye_color = flag:blue }
+				}
+				assign_cat_eye_color_effect = { COLOR = blue }
+			}
+			else_if = {
+				limit = {
+					story_owner = { var:cat_eye_color = flag:yellow }
+				}
+				assign_cat_eye_color_effect = { COLOR = yellow }
+			}
+			else_if = {
+				limit = {
+					story_owner = { var:cat_eye_color = flag:green }
+				}
+				assign_cat_eye_color_effect = { COLOR = green }
+			}
+			else_if = {
+				limit = {
+					story_owner = { var:cat_eye_color = flag:amber }
+				}
+				assign_cat_eye_color_effect = { COLOR = amber }
+			}
+			else_if = {
+				limit = {
+					story_owner = { var:cat_eye_color = flag:copper }
+				}
+				assign_cat_eye_color_effect = { COLOR = copper }
+			}
+			else_if = {
+				limit = {
+					story_owner = { var:cat_eye_color = flag:emerald }
+				}
+				assign_cat_eye_color_effect = { COLOR = emerald }
+			}
+		}
+		else = {
+			assign_cat_eye_color_effect = { COLOR = random }
+		}
+		set_variable = {
+			name = cat_age_variable
+			value = 0
+		}
+
+		story_owner = {
+			if = {
+				limit = { has_character_flag = oe_immortal_cat }
+				# [OE] 凯尔希的永生宠物猫 Mon3ter：用专属同名修正代替原版「宠物猫」(cat_story_modifier)
+				add_character_modifier = {
+					modifier = Mon3ter
+				}
+			}
+			else = {
+				add_character_modifier = {
+					modifier = cat_story_modifier
+				}
+			}
+			add_character_flag = had_cat_story
+			#Are you already allergic to the cat?
+			if = {
+				limit = {
+					has_character_modifier = cat_story_allergy_modifier
+				}
+				remove_character_modifier = cat_story_allergy_modifier
+				add_character_modifier = {
+					modifier = cat_story_allergy_modifier
+				}
+			}
+		}
+		
+		# Give the cat a name!
+		if = {
+			limit = {
+				story_owner = {
+					NOT = { has_character_flag = is_naming_cat }
+				}
+				NOT = { exists = story_owner.var:story_cycle_cat_name }
+			}
+			story_owner = {
+				add_character_flag = is_naming_cat
+				trigger_event = pet_animal.0001
+			}
+		}
+
+	}
+
+	on_end = {
+		story_owner = {
+			remove_cat_story_modifiers_effect = yes
+			remove_cat_name_effect = yes
+		}
+	}
+
+	on_owner_death = {
+		scope:story = { end_story = yes }
+	}
+
+	#Age the cat
+	effect_group = {
+		days = 365
+
+		trigger = {
+			exists = var:cat_age_variable
+		}
+
+		triggered_effect = {
+			trigger = { always = yes }
+			effect = {
+				change_variable = {
+					name = cat_age_variable
+					add = 1
+				}
+			}
+		}
+	}
+
+	# The cat dies :(
+	effect_group = {
+		days = { 5000 7000 }
+		chance = 100
+	
+		triggered_effect = {
+			trigger = {
+				exists = story_owner.var:story_cycle_cat_name
+				# [OE] 带 oe_immortal_cat 标记的主人永远不会失去此猫（凯尔希的 Mon3ter）
+				NOT = { story_owner = { has_character_flag = oe_immortal_cat } }
+			}
+			effect = {
+				story_owner = {
+					add_character_flag = {
+						flag = cat_is_dying
+					}
+					trigger_event = pet_animal.0199
+					create_character_memory = { type = cat_died }
+				}
+			}
+		}
+	}
+
+	# Something happens - random events
+	effect_group = {
+		days = { 365 600 }
+		chance = 30
+
+		trigger = {
+			exists = story_owner.var:story_cycle_cat_name
+			story_owner = {
+				NOT = {
+					has_character_flag = cat_is_dying
+				}
+			}
+		}
+
+		first_valid = {
+			triggered_effect = {
+				trigger = { always = yes }
+				effect = {
+					story_owner = {
+						trigger_event = {
+							on_action = ongoing_cat_events
+						}
+					}
+				}
+			}
+		}
+	}
+}
