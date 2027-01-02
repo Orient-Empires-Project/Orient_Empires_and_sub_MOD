@@ -1,16 +1,18 @@
-﻿# [OE] 后期开局（1260.6.1 起）的文化创新与时代
-# 由 common/on_action/oe_start_1260_on_actions.txt 的 oe_start_1260_on_game_start 调用（开局日期守门），
-# 1178.10.1 及以前的开局不执行。放在 on_game_start（大厅之前）：文化历史在读档时已套用完毕，原版也在这里按开局日期
-# 发放创新（tgp_silk_road_innovation_setup_effect、lacquerware_innovation_setup_effect、fp1_culture_innovation_setup_effect），
-# 大厅里的文化窗口和 on_game_start_after_lobby 里按创新判断的开局设置看到的都是补齐后的状态。
+﻿# [OE] 晚期开局（1234、1260、1337 年）的文化革新与时代
+# 由 common/on_action/oe_late_start_culture_on_actions.txt 在 on_game_start 调用，按开局日期守门，1178.10.1 及以前的开局不执行。
+# 放在大厅之前：文化历史在读档时已套用完毕，原版也在这里按开局日期发放革新（tgp_silk_road_innovation_setup_effect、
+# lacquerware_innovation_setup_effect、fp1_culture_innovation_setup_effect），大厅里的文化窗口和 on_game_start_after_lobby 里
+# 按革新判断的开局设置看到的都是补齐后的状态。
 #
-# 写法上兼顾两种未经实测的引擎行为：add_innovation 是否受“时代门”和“上一时代 10 项门”约束、运行时 join_era 是否受 10 项约束。
-# 所以每个文化一律先补满当前时代，再 join_era，最后才发新时代的创新；绝不在进时代之前发下一时代的创新。
-# join_era 作为效果的写法见游戏程序内置说明“Joins all culture eras up to and including the given one / join_era = culture_era_type”，
-# 原版未用过，工坊 2986538297（Divine Intervention）的 common/scripted_guis/DI_set_culture_era.txt 在文化作用域里这样用。
-# 时代只升不降：join_era 前一律判断 has_cultural_era_or_later。
+# 为什么要补：history/cultures 最晚只写到 1178 年，不补的话 1337 年的法兰西、意大利与 1178 年一模一样。
+#
+# 写法：三档累加。1234 年开局只执行第一档，1260 年执行前两档，1337 年三档都执行。每条上面一行是依据；
+# 写“推定”的没有直接史料，是按邻近地区与原版节奏推出来的。查不到当年以前的证据、或史家仍有争议的，不发。
+# 依据的年代早于所在一档的，是照原版 1066 至 1178 年的节奏分摊，免得先进文化一开局就到顶。
+# 每个文化先补当前时代，再进下一时代（上一时代须满 10 项），最后才发新时代的革新；时代只升不降。
+# 各组按历史文件分：同一份 history/cultures 文件的文化归在一组。本来就停滞的部落文化（北极、南洋诸岛、非洲林带等）不动。
 
-# 没有才发：add_innovation 对已有的创新会报错“Culture '%s' already has innovation '%s'”
+# 没有才发：add_innovation 对已有的革新会报错“Culture '%s' already has innovation '%s'”
 oe_late_culture_grant_effect = {
 	if = {
 		limit = { NOT = { has_innovation = $INNOVATION$ } }
@@ -18,93 +20,2637 @@ oe_late_culture_grant_effect = {
 	}
 }
 
-# 1260.6.1：按史料加发。1337 开局（game_start_date 晚于 1260.6.1）以后也应跑这一段。
+# 丝路类革新（罗经、火药、震天雷、复式记账）要先登记进 silk_road_unlocked_innovations 才算数，没有相应 DLC 时不存在
+oe_late_culture_grant_silk_road_effect = {
+	if = {
+		limit = {
+			OR = {
+				has_tgp_dlc_trigger = yes
+				has_gdp_dlc_trigger = yes
+			}
+			NOT = { has_innovation = innovation_$INNOVATION$ }
+		}
+		tgp_silk_road_innovation_setup_add_effect = { INNOVATION = $INNOVATION$ }
+	}
+}
+
+oe_late_culture_join_effect = {
+	if = {
+		limit = { NOT = { has_cultural_era_or_later = $ERA$ } }
+		join_era = $ERA$
+	}
+}
+
+# 1234 年开局前已有（写 1233 是给提前开局日期留余地）
+oe_late_start_culture_1234_effect = {
+	if = {
+		limit = { game_start_date >= 1233.1.1 }
+		oe_late_culture_french_members_effect = { EFFECT = oe_late_culture_french_1234_effect } # 法兰西
+		oe_late_culture_italian_members_effect = { EFFECT = oe_late_culture_italian_1234_effect } # 意大利
+		oe_late_culture_english_members_effect = { EFFECT = oe_late_culture_english_1234_effect } # 英格兰
+		oe_late_culture_celtic_members_effect = { EFFECT = oe_late_culture_celtic_1234_effect } # 苏格兰、威尔士与爱尔兰
+		oe_late_culture_german_members_effect = { EFFECT = oe_late_culture_german_1234_effect } # 德意志与低地
+		oe_late_culture_nordic_members_effect = { EFFECT = oe_late_culture_nordic_1234_effect } # 北欧
+		oe_late_culture_central_european_members_effect = { EFFECT = oe_late_culture_central_european_1234_effect } # 中东欧
+		oe_late_culture_iberian_members_effect = { EFFECT = oe_late_culture_iberian_1234_effect } # 伊比利亚
+		culture:greek ?= { oe_late_culture_greek_1234_effect = yes } # 希腊
+		oe_late_culture_balkan_members_effect = { EFFECT = oe_late_culture_balkan_1234_effect } # 巴尔干
+		oe_late_culture_rus_members_effect = { EFFECT = oe_late_culture_rus_1234_effect } # 罗斯
+		oe_late_culture_caucasian_members_effect = { EFFECT = oe_late_culture_caucasian_1234_effect } # 高加索
+		oe_late_culture_iranian_members_effect = { EFFECT = oe_late_culture_iranian_1234_effect } # 波斯
+		oe_late_culture_afghan_members_effect = { EFFECT = oe_late_culture_afghan_1234_effect } # 阿富汗、粟特
+		oe_late_culture_arabic_members_effect = { EFFECT = oe_late_culture_arabic_1234_effect } # 阿拉伯与埃及
+		oe_late_culture_levant_minor_members_effect = { EFFECT = oe_late_culture_levant_minor_1234_effect } # 叙利亚与两河诸小族
+		oe_late_culture_anatolian_members_effect = { EFFECT = oe_late_culture_anatolian_1234_effect } # 安纳托利亚突厥
+		oe_late_culture_maghrebi_members_effect = { EFFECT = oe_late_culture_maghrebi_1234_effect } # 马格里布
+		culture:andalusian ?= { oe_late_culture_andalusian_1234_effect = yes } # 安达卢斯
+		oe_late_culture_north_indian_members_effect = { EFFECT = oe_late_culture_north_indian_1234_effect } # 北印度
+		oe_late_culture_east_indian_members_effect = { EFFECT = oe_late_culture_east_indian_1234_effect } # 东印度
+		oe_late_culture_south_indian_members_effect = { EFFECT = oe_late_culture_south_indian_1234_effect } # 南印度与锡兰
+		oe_late_culture_burmese_khmer_members_effect = { EFFECT = oe_late_culture_burmese_khmer_1234_effect } # 缅、孟与高棉
+		culture:javanese ?= { oe_late_culture_javanese_1234_effect = yes } # 爪哇
+		culture:malay ?= { oe_late_culture_malay_1234_effect = yes } # 马来
+		culture:han ?= { oe_late_culture_han_1234_effect = yes } # 汉
+		culture:jurchen ?= { oe_late_culture_jurchen_1234_effect = yes } # 女真
+		culture:tangut ?= { oe_late_culture_tangut_1234_effect = yes } # 党项
+		culture:khitan ?= { oe_late_culture_khitan_1234_effect = yes } # 契丹
+		oe_late_culture_korean_members_effect = { EFFECT = oe_late_culture_korean_1234_effect } # 高丽
+		oe_late_culture_japanese_members_effect = { EFFECT = oe_late_culture_japanese_1234_effect } # 日本
+		oe_late_culture_tibetan_members_effect = { EFFECT = oe_late_culture_tibetan_1234_effect } # 吐蕃
+		culture:nepali ?= { oe_late_culture_nepali_1234_effect = yes } # 尼泊尔
+		culture:mongol ?= { oe_late_culture_mongol_1234_effect = yes } # 蒙古
+		culture:bolghar ?= { oe_late_culture_bolghar_1234_effect = yes } # 不里阿耳
+		culture:ethiopian ?= { oe_late_culture_ethiopian_1234_effect = yes } # 埃塞俄比亚
+		culture:swahili ?= { oe_late_culture_swahili_1234_effect = yes } # 斯瓦希里
+		oe_late_culture_somali_members_effect = { EFFECT = oe_late_culture_somali_1234_effect } # 索马里与阿法尔
+		oe_late_culture_malinke_members_effect = { EFFECT = oe_late_culture_malinke_1234_effect } # 马里与加奥
+		culture:lithuanian ?= { oe_late_culture_lithuanian_1234_effect = yes } # 立陶宛
+	}
+}
+
+# 1234 至 1260 年间补
 oe_late_start_culture_1260_effect = {
 	if = {
 		limit = { game_start_date >= 1260.6.1 }
-		# 汉：1178 时为盛期 17/22/14（本 MOD 的 han.txt，即原版加两京禁卫）。原版节奏：1055 年入盛期，比原版盛期起始年 1050 晚 5 年，
-		# 晚期起始年为 1200，故按原版节奏 1260 已入晚期。其余华夏传承文化（yi、bai、hebei、hexi、shang、shu、chinese）
-		# 所用原版 heritage_chinese.txt 迟至 1150 年才入盛期，比起始年晚 100 年，照此到 1300 年前后才入晚期，1260 仍留在盛期，不加发。
-		culture:han = {
-			# 盛期补两项，补完盛期 16 项
-			# 《宋史》卷197《兵志十一》：绍兴四年（1134）军器所言“得旨，依御降式造甲”，“甲叶千八百二十五”，“全装共四十五斤至五十斤止”。
-			# 宋甲是札甲而不是布面钉甲，这里取“成建制披挂重型铁甲”之意。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
-			# 《宋史》卷177《食货志上五·役法上》熙宁募役法：“凡当役人户，以等第出钱，名免役钱”。折钱代的是职役，不是兵役，取“以钱代役”之意。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
-
-			# 进入晚期：此时盛期已有 16 项（>= 10）
-			if = {
-				limit = { NOT = { has_cultural_era_or_later = culture_era_late_medieval } }
-				join_era = culture_era_late_medieval
-			}
-
-			# 晚期只发 1260 年前有确证、且游戏内含义对得上的几项
-			# 期票（Promissory Notes）：《宋史》卷181《食货志下三》：真宗时张咏镇蜀“设质剂之法，一交一缗”，仁宗从薛田、张若谷之请“置益州交子务”；
-			# 绍兴三十年（1160）“户部侍郎钱端礼被旨造会子”。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
-			# 农学（写成农书传授）：陈旉《农书》跋“此书成于绍兴十九年”（1149）。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
-			# 航海指南（记岬角、浅滩、泊地与方位）：朱彧《萍洲可谈》卷二（约 1119）“舟师识地理，夜则观星，昼则观日，阴晦观指南针”；
-			# 徐兢《宣和奉使高丽图经》卷三十四《海道一》（1124）“若晦冥，则用指南浮针，以揆南北”，并逐程记岛屿、水门与泊船处。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_pilot_books }
-			# 常备军：《宋史》卷187《兵志一》“宋之兵制，大概有三：天子之卫兵，以守京师，备征戍，曰禁军”，“禁兵者，天子之卫兵也，殿前、侍卫二司总之”。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
-			# 王室军械库：《宋史》卷197《兵志十一》熙宁六年（1073）“始置军器监，总内外军器之政”。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
-			# 砖：李诫《营造法式》（元符三年 1100 进书，崇宁二年 1103 颁行）卷十五《砖作制度》《窑作制度》定方砖、条砖规格。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
-			# 不发：
-			# - gunpowder：游戏里解锁的是射石炮。开庆元年（1259）寿春府“造突火枪，以巨竹为筒”（《宋史》卷197）还是竹筒火枪；金属管形火器最早的纪年实物在 1288 年前后（阿城铜铳，凭记忆）。
-			#   火药作坊已由 innovation_fire_medicine 解锁。
-			# - court_officials：本 MOD 的版本解锁王国级封臣改流官，对应元代行省，在 1260 之后。
-			# - deep_mining：宋元深井煤矿的断代不够确定。
-		}
-
-		# 蒙古：1178 时为部落 8 项（原版 heritage_mongolic.txt），进入早期。本 MOD 让游牧政体也吃时代效果：每进一个时代，常备军维护费 +15%。
-		culture:mongol = {
-			# 部落补满 15 项
-			# 《元史》卷2《太宗纪》七年乙未（1235）“城和林，作万安宫”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
-			# 同卷元年己丑（1229）“命河北汉民以户计，出赋调……西域人以丁计”；八年丙申（1236）“复括中州户口，得续户一百一十余万”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
-			# 同卷元年：“始置仓廪，立驿传”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
-			# 同卷八年秋七月：“中原诸州民户分赐诸王、贵戚、斡鲁朵”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
-			# 《元史》卷120《镇海传》：太祖时“命屯田于阿鲁欢，立镇海城戍守之”（筑城屯戍，取“土木工事”之意）
-			oe_late_culture_grant_effect = { INNOVATION = innovation_motte }
-			# 《元史》卷98《兵志一》：“其法，家有男子，十五以上、七十以下，无众寡尽签为兵。十人为一牌，设牌头，上马则备战斗，下马则屯聚牧养”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_barracks }
-			# 彭大雅《黑鞑事略》：“有环刀，效回回样，轻停而犀利”，“论其长技，弓矢为第一，环刀次之”；
-			# 徐霆疏：“后来灭回回，始有物产，始有工匠，始有器械……后灭金虏，百工之事，于是大备”。花纹焊接本是欧洲锻法，这里取“锻造利刃”之意。
-			oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
-
-			# 进入早期：此时部落已有 15 项（>= 10）
-			if = {
-				limit = { NOT = { has_cultural_era_or_later = culture_era_early_medieval } }
-				join_era = culture_era_early_medieval
-			}
-
-			# 早期 9 项，不到 10 项，运行时不会自行研究盛期创新，要再研究一项早期创新才行
-			# 《元史》卷151《薛塔剌海传》甲戌（1214）“帝命佩金符，为砲水手元帅”；同卷《张荣传》癸未（1223）七月“陞镇国上将军、砲水手元帅”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
-			# 《元史》卷99《兵志二·宿卫》：“四怯薛……太祖命其世领怯薛之长。怯薛者，犹言番直宿卫也”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
-			# 彭大雅著、徐霆疏《黑鞑事略》（1237）：“蹄锲薄而怯石者，叶以铁或以板，谓之脚涩”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
-			# 同书：“鞍之雁翅，前竖而后平，故折旋而膊不伤”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
-			# 《元朝秘史》（十五卷本）卷十五末：“此书大聚会着，鼠儿年七月，于客鲁涟河阔迭额阿剌勒地面处下时，写毕了”（鼠儿年一说 1228，一说 1240）
-			oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
-			# 《元史》卷2《太宗纪》元年：“以太祖遗诏即皇帝位”；八年分赐诸王民户（见上）
-			oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
-			# 同卷元年：“始立朝仪，皇族尊属皆拜”；卷146《耶律楚材传》：“国朝尊属有拜礼自此始”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
-			# 同卷八年：“诏印造交钞行之”（发行的是纸钞，取“官定通货”之意）
-			oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
-			# 《元史》卷1《太祖纪》十八年癸未（1223）：“遂定西域诸城，置达鲁花赤监治之”；《黑鞑事略》：“管民则曰达鲁花赤”
-			oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
-		}
+		oe_late_culture_french_members_effect = { EFFECT = oe_late_culture_french_1260_effect } # 法兰西
+		oe_late_culture_italian_members_effect = { EFFECT = oe_late_culture_italian_1260_effect } # 意大利
+		oe_late_culture_english_members_effect = { EFFECT = oe_late_culture_english_1260_effect } # 英格兰
+		oe_late_culture_celtic_members_effect = { EFFECT = oe_late_culture_celtic_1260_effect } # 苏格兰、威尔士与爱尔兰
+		oe_late_culture_german_members_effect = { EFFECT = oe_late_culture_german_1260_effect } # 德意志与低地
+		oe_late_culture_nordic_members_effect = { EFFECT = oe_late_culture_nordic_1260_effect } # 北欧
+		oe_late_culture_central_european_members_effect = { EFFECT = oe_late_culture_central_european_1260_effect } # 中东欧
+		oe_late_culture_iberian_members_effect = { EFFECT = oe_late_culture_iberian_1260_effect } # 伊比利亚
+		culture:greek ?= { oe_late_culture_greek_1260_effect = yes } # 希腊
+		oe_late_culture_balkan_members_effect = { EFFECT = oe_late_culture_balkan_1260_effect } # 巴尔干
+		culture:vlach ?= { oe_late_culture_vlach_1260_effect = yes } # 瓦拉几亚
+		oe_late_culture_rus_members_effect = { EFFECT = oe_late_culture_rus_1260_effect } # 罗斯
+		oe_late_culture_iranian_members_effect = { EFFECT = oe_late_culture_iranian_1260_effect } # 波斯
+		oe_late_culture_afghan_members_effect = { EFFECT = oe_late_culture_afghan_1260_effect } # 阿富汗、粟特
+		oe_late_culture_arabic_members_effect = { EFFECT = oe_late_culture_arabic_1260_effect } # 阿拉伯与埃及
+		oe_late_culture_anatolian_members_effect = { EFFECT = oe_late_culture_anatolian_1260_effect } # 安纳托利亚突厥
+		oe_late_culture_maghrebi_members_effect = { EFFECT = oe_late_culture_maghrebi_1260_effect } # 马格里布
+		culture:andalusian ?= { oe_late_culture_andalusian_1260_effect = yes } # 安达卢斯
+		oe_late_culture_north_indian_members_effect = { EFFECT = oe_late_culture_north_indian_1260_effect } # 北印度
+		oe_late_culture_east_indian_members_effect = { EFFECT = oe_late_culture_east_indian_1260_effect } # 东印度
+		oe_late_culture_south_indian_members_effect = { EFFECT = oe_late_culture_south_indian_1260_effect } # 南印度与锡兰
+		oe_late_culture_tai_members_effect = { EFFECT = oe_late_culture_tai_1260_effect } # 泰与黎
+		oe_late_culture_viet_members_effect = { EFFECT = oe_late_culture_viet_1260_effect } # 大越
+		culture:javanese ?= { oe_late_culture_javanese_1260_effect = yes } # 爪哇
+		culture:han ?= { oe_late_culture_han_1260_effect = yes } # 汉
+		oe_late_culture_korean_members_effect = { EFFECT = oe_late_culture_korean_1260_effect } # 高丽
+		oe_late_culture_japanese_members_effect = { EFFECT = oe_late_culture_japanese_1260_effect } # 日本
+		oe_late_culture_tibetan_members_effect = { EFFECT = oe_late_culture_tibetan_1260_effect } # 吐蕃
+		culture:nepali ?= { oe_late_culture_nepali_1260_effect = yes } # 尼泊尔
+		culture:mongol ?= { oe_late_culture_mongol_1260_effect = yes } # 蒙古
+		oe_late_culture_oirat_shiwei_members_effect = { EFFECT = oe_late_culture_oirat_shiwei_1260_effect } # 室韦、布里亚特、斡亦剌
+		oe_late_culture_kipchak_members_effect = { EFFECT = oe_late_culture_kipchak_1260_effect } # 钦察、葛逻禄
+		oe_late_culture_naiman_kirghiz_members_effect = { EFFECT = oe_late_culture_naiman_kirghiz_1260_effect } # 乃蛮、吉利吉思、巴什基尔等
+		culture:bolghar ?= { oe_late_culture_bolghar_1260_effect = yes } # 不里阿耳
+		culture:ethiopian ?= { oe_late_culture_ethiopian_1260_effect = yes } # 埃塞俄比亚
+		culture:swahili ?= { oe_late_culture_swahili_1260_effect = yes } # 斯瓦希里
+		oe_late_culture_malinke_members_effect = { EFFECT = oe_late_culture_malinke_1260_effect } # 马里与加奥
+		oe_late_culture_hausa_kanuri_members_effect = { EFFECT = oe_late_culture_hausa_kanuri_1260_effect } # 豪萨与加涅姆
+		culture:lithuanian ?= { oe_late_culture_lithuanian_1260_effect = yes } # 立陶宛
+		oe_late_culture_livonian_members_effect = { EFFECT = oe_late_culture_livonian_1260_effect } # 利沃尼亚与普鲁士
+		oe_late_culture_finnic_members_effect = { EFFECT = oe_late_culture_finnic_1260_effect } # 芬兰与卡累利阿
 	}
+}
+
+# 1260 至 1337 年间补
+oe_late_start_culture_1337_effect = {
+	if = {
+		limit = { game_start_date >= 1337.10.1 }
+		oe_late_culture_french_members_effect = { EFFECT = oe_late_culture_french_1337_effect } # 法兰西
+		oe_late_culture_italian_members_effect = { EFFECT = oe_late_culture_italian_1337_effect } # 意大利
+		oe_late_culture_english_members_effect = { EFFECT = oe_late_culture_english_1337_effect } # 英格兰
+		oe_late_culture_celtic_members_effect = { EFFECT = oe_late_culture_celtic_1337_effect } # 苏格兰、威尔士与爱尔兰
+		oe_late_culture_german_members_effect = { EFFECT = oe_late_culture_german_1337_effect } # 德意志与低地
+		oe_late_culture_nordic_members_effect = { EFFECT = oe_late_culture_nordic_1337_effect } # 北欧
+		oe_late_culture_central_european_members_effect = { EFFECT = oe_late_culture_central_european_1337_effect } # 中东欧
+		oe_late_culture_iberian_members_effect = { EFFECT = oe_late_culture_iberian_1337_effect } # 伊比利亚
+		culture:greek ?= { oe_late_culture_greek_1337_effect = yes } # 希腊
+		oe_late_culture_balkan_members_effect = { EFFECT = oe_late_culture_balkan_1337_effect } # 巴尔干
+		culture:vlach ?= { oe_late_culture_vlach_1337_effect = yes } # 瓦拉几亚
+		oe_late_culture_rus_members_effect = { EFFECT = oe_late_culture_rus_1337_effect } # 罗斯
+		oe_late_culture_caucasian_members_effect = { EFFECT = oe_late_culture_caucasian_1337_effect } # 高加索
+		oe_late_culture_iranian_members_effect = { EFFECT = oe_late_culture_iranian_1337_effect } # 波斯
+		oe_late_culture_afghan_members_effect = { EFFECT = oe_late_culture_afghan_1337_effect } # 阿富汗、粟特
+		oe_late_culture_arabic_members_effect = { EFFECT = oe_late_culture_arabic_1337_effect } # 阿拉伯与埃及
+		oe_late_culture_levant_minor_members_effect = { EFFECT = oe_late_culture_levant_minor_1337_effect } # 叙利亚与两河诸小族
+		oe_late_culture_anatolian_members_effect = { EFFECT = oe_late_culture_anatolian_1337_effect } # 安纳托利亚突厥
+		oe_late_culture_maghrebi_members_effect = { EFFECT = oe_late_culture_maghrebi_1337_effect } # 马格里布
+		culture:andalusian ?= { oe_late_culture_andalusian_1337_effect = yes } # 安达卢斯
+		oe_late_culture_north_indian_members_effect = { EFFECT = oe_late_culture_north_indian_1337_effect } # 北印度
+		oe_late_culture_east_indian_members_effect = { EFFECT = oe_late_culture_east_indian_1337_effect } # 东印度
+		oe_late_culture_south_indian_members_effect = { EFFECT = oe_late_culture_south_indian_1337_effect } # 南印度与锡兰
+		oe_late_culture_burmese_khmer_members_effect = { EFFECT = oe_late_culture_burmese_khmer_1337_effect } # 缅、孟与高棉
+		oe_late_culture_tai_members_effect = { EFFECT = oe_late_culture_tai_1337_effect } # 泰与黎
+		oe_late_culture_viet_members_effect = { EFFECT = oe_late_culture_viet_1337_effect } # 大越
+		culture:cham ?= { oe_late_culture_cham_1337_effect = yes } # 占城
+		culture:javanese ?= { oe_late_culture_javanese_1337_effect = yes } # 爪哇
+		culture:malay ?= { oe_late_culture_malay_1337_effect = yes } # 马来
+		culture:acehnese ?= { oe_late_culture_acehnese_1337_effect = yes } # 亚齐
+		culture:han ?= { oe_late_culture_han_1337_effect = yes } # 汉
+		oe_late_culture_yi_bai_members_effect = { EFFECT = oe_late_culture_yi_bai_1337_effect } # 彝与白
+		oe_late_culture_hmong_zhuang_members_effect = { EFFECT = oe_late_culture_hmong_zhuang_1337_effect } # 苗瑶壮
+		culture:jurchen ?= { oe_late_culture_jurchen_1337_effect = yes } # 女真
+		culture:tangut ?= { oe_late_culture_tangut_1337_effect = yes } # 党项
+		culture:khitan ?= { oe_late_culture_khitan_1337_effect = yes } # 契丹
+		culture:uyghur ?= { oe_late_culture_uyghur_1337_effect = yes } # 畏兀儿
+		oe_late_culture_ongud_yughur_members_effect = { EFFECT = oe_late_culture_ongud_yughur_1337_effect } # 汪古、裕固、沙陀
+		oe_late_culture_korean_members_effect = { EFFECT = oe_late_culture_korean_1337_effect } # 高丽
+		oe_late_culture_japanese_members_effect = { EFFECT = oe_late_culture_japanese_1337_effect } # 日本
+		culture:ryukyuan ?= { oe_late_culture_ryukyuan_1337_effect = yes } # 琉球
+		oe_late_culture_tibetan_members_effect = { EFFECT = oe_late_culture_tibetan_1337_effect } # 吐蕃
+		oe_late_culture_qiang_members_effect = { EFFECT = oe_late_culture_qiang_1337_effect } # 羌、吐谷浑、基拉特
+		culture:nepali ?= { oe_late_culture_nepali_1337_effect = yes } # 尼泊尔
+		culture:mongol ?= { oe_late_culture_mongol_1337_effect = yes } # 蒙古
+		oe_late_culture_oirat_shiwei_members_effect = { EFFECT = oe_late_culture_oirat_shiwei_1337_effect } # 室韦、布里亚特、斡亦剌
+		oe_late_culture_kipchak_members_effect = { EFFECT = oe_late_culture_kipchak_1337_effect } # 钦察、葛逻禄
+		oe_late_culture_naiman_kirghiz_members_effect = { EFFECT = oe_late_culture_naiman_kirghiz_1337_effect } # 乃蛮、吉利吉思、巴什基尔等
+		culture:bolghar ?= { oe_late_culture_bolghar_1337_effect = yes } # 不里阿耳
+		culture:ethiopian ?= { oe_late_culture_ethiopian_1337_effect = yes } # 埃塞俄比亚
+		culture:swahili ?= { oe_late_culture_swahili_1337_effect = yes } # 斯瓦希里
+		oe_late_culture_somali_members_effect = { EFFECT = oe_late_culture_somali_1337_effect } # 索马里与阿法尔
+		culture:nubian ?= { oe_late_culture_nubian_1337_effect = yes } # 努比亚
+		oe_late_culture_malinke_members_effect = { EFFECT = oe_late_culture_malinke_1337_effect } # 马里与加奥
+		oe_late_culture_hausa_kanuri_members_effect = { EFFECT = oe_late_culture_hausa_kanuri_1337_effect } # 豪萨与加涅姆
+		culture:lithuanian ?= { oe_late_culture_lithuanian_1337_effect = yes } # 立陶宛
+		oe_late_culture_livonian_members_effect = { EFFECT = oe_late_culture_livonian_1337_effect } # 利沃尼亚与普鲁士
+		oe_late_culture_finnic_members_effect = { EFFECT = oe_late_culture_finnic_1337_effect } # 芬兰与卡累利阿
+		oe_late_culture_volga_finnic_members_effect = { EFFECT = oe_late_culture_volga_finnic_1337_effect } # 伏尔加芬人
+	}
+}
+
+
+# ===== 法兰西 =====
+oe_late_culture_french_members_effect = {
+	culture:frankish ?= { $EFFECT$ = yes }
+	culture:french ?= { $EFFECT$ = yes }
+	culture:italo_norman ?= { $EFFECT$ = yes }
+	culture:occitan ?= { $EFFECT$ = yes }
+	culture:arpitan ?= { $EFFECT$ = yes }
+	culture:norman ?= { $EFFECT$ = yes }
+	culture:breton ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_french_1234_effect = {
+	# 沙特尔主教座堂彩窗，约 1205 至 1235 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 1202 年教皇诏书 Per venerabilem 承认法王在世俗事务上不认上级
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 1194 年《军士估值册》（Prisia servientum）列各城镇应出的军士，可折钱
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 1202 至 1203 年王室账册：诺曼边境常年有领饷的骑士、骑兵军士与弩手
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 同上账册所列弩手与骑马弩手
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 1190 年腓力二世东征前安排：岁入交圣殿骑士团巴黎会所保管
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 鲁昂鞣皮匠行会，1170 年代得亨利二世特许
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 巴黎 1190 年起筑新城墙，12 至 13 世纪各地新建市镇
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 吉奥·德·普罗万的讽刺诗（约 1205 年）记水手以磁针定向
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = compass }
+}
+
+oe_late_culture_french_1260_effect = {
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 盖亚尔城堡主楼的突堞，1196 至 1198 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_machicolations }
+	# 1203 至 1204 年腓力二世围盖亚尔城堡，遣工兵掘塌塔楼
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 约 1225 年法国文书已见踏轮起重机（magna rota）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_cranes }
+	# 《骑士受封礼》（Ordene de chevalerie），约 1220 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 卡佩王室自 987 年起父子相继，1223 年起不必生前加冕太子
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 1190 年起国王派领俸的 bailli 分掌各地司法财政
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+}
+
+oe_late_culture_french_1337_effect = {
+	# 13 世纪后期文书始见板甲衣（cote à plates）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 1290 年代腓力四世在鲁昂设王室船坞兼军械库（Clos des Galées）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 博马努瓦《博韦习惯法》（1283 年）称国王居众领主之上
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 1294 年腓力四世禁奢令：市民不得服灰鼠皮、貂皮
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 巴黎大学 1215 年章程；让·布里丹 1328 年任校长
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 香槟集市的“集市信”，欠款约期在他处集市兑付
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 杜埃布商布瓦内布罗克（1286 年卒）把羊毛赊给各户纺织
+	oe_late_culture_grant_effect = { INNOVATION = innovation_putting_out_system }
+	# 阿尔比主教座堂 1282 年动工，通体砖砌
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+
+# ===== 意大利 =====
+oe_late_culture_italian_members_effect = {
+	culture:roman ?= { $EFFECT$ = yes }
+	culture:cisalpine ?= { $EFFECT$ = yes }
+	culture:lombard ?= { $EFFECT$ = yes }
+	culture:afro_roman ?= { $EFFECT$ = yes }
+	culture:britano_roman ?= { $EFFECT$ = yes }
+	culture:dacio_roman ?= { $EFFECT$ = yes }
+	culture:gallo_roman ?= { $EFFECT$ = yes }
+	culture:helleno_roman ?= { $EFFECT$ = yes }
+	culture:hispano_roman ?= { $EFFECT$ = yes }
+	culture:illyro_roman ?= { $EFFECT$ = yes }
+	culture:rhaetio_roman ?= { $EFFECT$ = yes }
+	culture:thracio_roman ?= { $EFFECT$ = yes }
+	culture:mauro_roman ?= { $EFFECT$ = yes }
+	culture:sardino_roman ?= { $EFFECT$ = yes }
+	culture:italian ?= { $EFFECT$ = yes }
+	culture:sicilian ?= { $EFFECT$ = yes }
+	culture:sardinian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_italian_1234_effect = {
+	# 1037 年康拉德二世《采邑敕令》承认意大利小封臣世袭
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	# 佛罗伦萨呢绒商行会（Arte di Calimala）1182 年已见
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 1224 年威尼斯玻璃匠行会见于文书
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 1220 年代腓特烈二世在卢切拉安置萨拉森卫队
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 1231 年《梅尔菲宪章》序言：君主因天意而立
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 西西里王国封臣以 adohamentum 折钱代役
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 《贵族名册》（Catalogus Baronum，约 1150 年）登载各采邑应出骑士
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 12 世纪热那亚钱商（bancherii）收存款、代划账；巴勒莫为地中海大城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+}
+
+oe_late_culture_italian_1260_effect = {
+	# 1245 年热那亚遣弩手五百助米兰抗腓特烈二世
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 推定：13 世纪中叶意大利文书已见铁片甲
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 推定：比萨、热那亚在撒丁的商站与领主带入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 威尼斯兵工厂（Arsenale），13 世纪前期文书已见
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 1155 年巴巴罗萨围托尔托纳，掘坑道攻塔
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 1156 年热那亚的汇兑契约：借热那亚镑，在君士坦丁堡还金币
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 1157 年热那亚限制以貂皮镶衣
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 比萨《沿岸书》（Liber de existencia riveriarum），约 1200 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pilot_books }
+	# 各城聘外人任执政官（podestà），领俸、有任期、离任受查
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 博洛尼亚双塔，12 世纪前期砖砌
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	if = {
+		limit = {
+			OR = {
+				this = culture:cisalpine
+				this = culture:lombard
+				this = culture:italian
+			}
+		}
+		# 城邦步兵的长矛密阵，1176 年莱尼亚诺之役已见
+		oe_late_culture_grant_effect = { INNOVATION = innovation_pike_columns }
+	}
+	# 1269 年皮埃尔·德·马里古在意大利军中写《论磁石》，所记罗经早已通行
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = compass }
+}
+
+oe_late_culture_italian_1337_effect = {
+	# 佛罗伦萨法罗尔菲商号账册，1299 至 1300 年
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = double_entry_bookkeeping }
+	# 佛罗伦萨旧宫（1299 至 1314 年）外挑的突堞
+	oe_late_culture_grant_effect = { INNOVATION = innovation_machicolations }
+	# 1326 年 2 月佛罗伦萨派人督造金属火炮与铁弹
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gunpowder }
+	# 埃吉迪奥·罗马诺《论君主统治》，约 1280 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 但丁《论世界帝国》（约 1313 年）；帕多瓦的马西利乌斯《和平的保卫者》（1324 年）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 但丁、乔托；彼特拉克 1337 年初到罗马
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 佛罗伦萨呢绒业：商号发料给各户纺织，14 世纪初有作坊约三百家
+	oe_late_culture_grant_effect = { INNOVATION = innovation_putting_out_system }
+	# 马萨马里蒂马的铜银矿法，13 世纪成文，增订到约 1325 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	# 克雷申齐《农事论》，约 1305 至 1309 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+}
+
+
+# ===== 英格兰 =====
+oe_late_culture_english_members_effect = {
+	culture:english ?= { $EFFECT$ = yes }
+	culture:old_saxon ?= { $EFFECT$ = yes }
+	culture:angle ?= { $EFFECT$ = yes }
+	culture:jute ?= { $EFFECT$ = yes }
+	culture:ripurian ?= { $EFFECT$ = yes }
+	culture:salian ?= { $EFFECT$ = yes }
+	culture:frisa ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_english_1234_effect = {
+	# 1159 年亨利二世为远征图卢兹征盾牌钱
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 约翰王的内廷骑士与领饷军士
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 1205 年约翰王雇萨拉森人彼得造弩
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 《诺曼佚名者》（约 1100 年）论受膏之王
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 亚历山大·内克姆（约 1190 年）记水手以磁针定向
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = compass }
+	# 12 至 13 世纪新建城镇逾百，新索尔兹伯里建于 1220 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_english_1260_effect = {
+	# 奇丁福尔德玻璃匠劳伦斯，1240 年见于威斯敏斯特修道院账目
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1215 年约翰王围罗切斯特，在坑道内焚肥猪四十头，塌其塔角
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 格兰维尔《英格兰法律与习惯》（约 1188 年）：骑士采邑归长子
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 《财政署对话录》，约 1179 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 《威廉·马歇尔传》，约 1226 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+}
+
+oe_late_culture_english_1337_effect = {
+	# 14 世纪初清单常见“一副板甲衣”（pair of plates）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 1270 年代起卢卡的里卡迪商号为爱德华一世理财
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 康威城堡西外门，1283 至 1287 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_machicolations }
+	# 1326 至 1327 年沃尔特·德·米勒米特献给爱德华三世的手稿绘有火炮
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gunpowder }
+	# 1323 年起伦敦塔的内廷私库成为制造、收贮军械之所
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 1331 年英格兰文书见踏轮起重机
+	oe_late_culture_grant_effect = { INNOVATION = innovation_cranes }
+	# 1278 年起爱德华一世令各领主出示所凭权据（quo warranto）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 1337 年《毛皮法》限定可服毛皮者的身份与岁入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 牛津默顿学院；布拉德沃丁《论比例》（1328 年）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 1283 年《阿克顿伯内尔法》、1285 年《商人法》立登记债据
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 德文郡贝尔费勒斯王家银矿，1292 年起官办，1298 年排水工约百人
+	oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	# 沃尔特·亨利《农事书》，约 1280 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+	# 小威纳姆庄园，约 1270 年代砖砌
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 13 世纪末爱德华一世征苏格兰，用爱尔兰轻骑（hobelar）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hobbies }
+}
+
+
+# ===== 苏格兰、威尔士与爱尔兰 =====
+oe_late_culture_celtic_members_effect = {
+	culture:scottish ?= { $EFFECT$ = yes }
+	culture:welsh ?= { $EFFECT$ = yes }
+	culture:cornish ?= { $EFFECT$ = yes }
+	culture:cumbrian ?= { $EFFECT$ = yes }
+	culture:briton ?= { $EFFECT$ = yes }
+	culture:irish ?= { $EFFECT$ = yes }
+	culture:gaelic ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_celtic_1234_effect = {
+	# 1192 年都柏林特许状、1210 年珀斯特许状许设商人行会
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+}
+
+oe_late_culture_celtic_1260_effect = {
+	# 推定：威尔士长弓、苏格兰堡寨弩手
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 苏格兰自治市镇与爱尔兰新罗斯等新城，12 至 13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	if = {
+		limit = {
+			OR = {
+				this = culture:irish
+				this = culture:gaelic
+			}
+		}
+		# 1259 年艾德·奥康纳得加洛格拉斯（gallóglaigh）一百六十名
+		oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	}
+}
+
+oe_late_culture_celtic_1337_effect = {
+	# 推定：苏格兰与威尔士领主的长年扈从
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 推定：盎格鲁-诺曼领主在威尔士、爱尔兰分授骑士采邑
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 1318 年罗伯特一世军备令：有产者须备软甲、铁盔与铁片手套
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	if = {
+		limit = { this = culture:scottish }
+		# 1329 年教皇准苏格兰王受膏，1331 年大卫二世首行其礼
+		oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	}
+	# 爱尔兰轻骑（hobelar），13 世纪末见于苏格兰战争
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hobbies }
+	if = {
+		limit = { this = culture:scottish }
+		# 进入晚期
+		oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+		# 1292 年苏格兰王位裁断归长系
+		oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+		# 1320 年《阿布罗斯宣言》
+		oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+		# 1314 年班诺克本之役，苏格兰枪阵列队进击
+		oe_late_culture_grant_effect = { INNOVATION = innovation_rectilinear_schiltron }
+	}
+}
+
+
+# ===== 德意志与低地 =====
+oe_late_culture_german_members_effect = {
+	culture:franconian ?= { $EFFECT$ = yes }
+	culture:swabian ?= { $EFFECT$ = yes }
+	culture:frisian ?= { $EFFECT$ = yes }
+	culture:german ?= { $EFFECT$ = yes }
+	culture:langobard ?= { $EFFECT$ = yes }
+	culture:thuringian ?= { $EFFECT$ = yes }
+	culture:old_suebi ?= { $EFFECT$ = yes }
+	culture:marcomannic ?= { $EFFECT$ = yes }
+	culture:alamannic ?= { $EFFECT$ = yes }
+	culture:saxon ?= { $EFFECT$ = yes }
+	culture:bavarian ?= { $EFFECT$ = yes }
+	culture:dutch ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_german_1234_effect = {
+	# 帝国家臣骑士（ministeriales），11 至 12 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 1157 年起帝国文书称“神圣帝国”（sacrum imperium）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 弗赖堡 1120 年、吕贝克 1143 年、慕尼黑 1158 年等新城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 特奥菲卢斯《论诸艺》（约 1120 年）载窗玻璃制法
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 沃尔姆斯渔人行会 1106 年、科隆织工会 1149 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+}
+
+oe_late_culture_german_1260_effect = {
+	# 1230 年代起条顿骑士团在普鲁士用弩手守堡
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 《萨克森明镜》（约 1225 年）：不随国王赴罗马的封臣，纳采邑岁入十分之一代役
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 马格德堡主教座堂圣莫里斯像（约 1240 至 1250 年）身着板甲衣
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 吕贝克主教座堂（1173 年动工）等北德砖砌教堂
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 1155 年巴巴罗萨围托尔托纳，掘坑道攻塔
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 托马辛《异邦客》（Der Wälsche Gast），1215 至 1216 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	if = {
+		limit = { this = culture:dutch }
+		# 乌得勒支 1244 年港口起重机
+		oe_late_culture_grant_effect = { INNOVATION = innovation_cranes }
+	}
+}
+
+oe_late_culture_german_1337_effect = {
+	# 13 世纪后期科隆、布鲁日的钱商与伦巴第人
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 绍尔兰山区凯尔斯佩谷的高炉遗址，13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_blast_furnaces }
+	# 安特卫普 1263 年、汉堡 1291 年港口起重机
+	oe_late_culture_grant_effect = { INNOVATION = innovation_cranes }
+	# 弗赖贝格银矿与《弗赖贝格矿法》，约 1300 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	# 吕贝克、汉堡的城市债务登记簿，1270 至 1280 年代
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 1244 年巴伐利亚国内和平令限定农民衣着
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 大阿尔伯特《论植物》（约 1260 年）卷七专论农事
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+	if = {
+		limit = { this = culture:dutch }
+		# 13 世纪根特、伊普尔呢绒业由布商发料收成品
+		oe_late_culture_grant_effect = { INNOVATION = innovation_putting_out_system }
+		# 1302 年科特赖克之役，佛兰德斯民兵以长棒枪（goedendag）破法国骑士
+		oe_late_culture_grant_effect = { INNOVATION = innovation_adaptive_militia }
+	}
+}
+
+
+# ===== 北欧 =====
+oe_late_culture_nordic_members_effect = {
+	culture:danish ?= { $EFFECT$ = yes }
+	culture:geatish ?= { $EFFECT$ = yes }
+	culture:norse_gael ?= { $EFFECT$ = yes }
+	culture:gutish ?= { $EFFECT$ = yes }
+	culture:swedish ?= { $EFFECT$ = yes }
+	culture:norwegian ?= { $EFFECT$ = yes }
+	culture:icelandic ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_nordic_1234_effect = {
+	# 1163 年马格努斯·埃林松在卑尔根由教会加冕
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 丹麦各城圣克努特行会，12 世纪后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+}
+
+oe_late_culture_nordic_1260_effect = {
+	# 《日德兰法》（1241 年）前后，以税代海上军役
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 斯德哥尔摩 1252 年始见，丹麦沿海新城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_nordic_1337_effect = {
+	# 1280 年阿尔斯讷条例：自备战马服役者免税
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 1270 年代《王室扈从法》（Hirðskrá）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 推定：《国王之镜》（约 1250 年）已列锁甲下的铁胸板
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 推定：13 世纪北欧城堡已用弩
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 推定：1276 年挪威城镇法含商事条款
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 灵斯泰兹圣本特教堂（12 世纪后期）等砖砌教堂
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 《国王之镜》论廷臣与扈从的行止
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	if = {
+		limit = {
+			OR = {
+				this = culture:norwegian
+				this = culture:icelandic
+			}
+		}
+		# 1260 年挪威定王位由国王嫡长子继承
+		oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+		# 13 世纪挪威的郡守（sýslumaðr）与王廷书记长
+		oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	}
+	if = {
+		limit = { this = culture:swedish }
+		# 1288 年法伦大铜山股份文书
+		oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	}
+}
+
+
+# ===== 中东欧 =====
+oe_late_culture_central_european_members_effect = {
+	culture:polish ?= { $EFFECT$ = yes }
+	culture:czech ?= { $EFFECT$ = yes }
+	culture:hungarian ?= { $EFFECT$ = yes }
+	culture:pommeranian ?= { $EFFECT$ = yes }
+	culture:polabian ?= { $EFFECT$ = yes }
+	culture:slovien ?= { $EFFECT$ = yes }
+	culture:carantanian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_central_european_1234_effect = {
+	# 推定：斯洛文尼亚在帝国边区治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 匈牙利 1083 年伊什特万、1192 年拉斯洛两王封圣
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 推定：德意志东拓带入波美拉尼亚与易北河以东
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_vaulting }
+}
+
+oe_late_culture_central_european_1260_effect = {
+	# 推定：同上
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hoardings }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 推定：马格德堡法市镇的行会
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 布达（1240 年代）、克拉科夫（1257 年）按德意志法新建
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_central_european_1337_effect = {
+	# 1326 年匈牙利圣乔治骑士团
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 1320 年代查理·罗伯特的旗队制（banderium）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 推定：14 世纪初随德意志、意大利武备传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	if = {
+		limit = {
+			OR = {
+				this = culture:polish
+				this = culture:czech
+				this = culture:hungarian
+			}
+		}
+		# 推定：13 至 14 世纪波希米亚山区玻璃窑
+		oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	}
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	if = {
+		limit = {
+			OR = {
+				this = culture:polish
+				this = culture:czech
+				this = culture:hungarian
+				this = culture:slovien
+				this = culture:carantanian
+			}
+		}
+		# 1300 年《王家矿法》（Ius regale montanorum），为库特纳霍拉银矿而定
+		oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	}
+	if = {
+		limit = {
+			OR = {
+				this = culture:polish
+				this = culture:czech
+				this = culture:pommeranian
+				this = culture:polabian
+			}
+		}
+		# 西里西亚、波美拉尼亚与小波兰的砖砌哥特教堂，13 至 14 世纪
+		oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	}
+	if = {
+		limit = { this = culture:hungarian }
+		# 1326 年圣乔治骑士团章程
+		oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	}
+	if = {
+		limit = {
+			OR = {
+				this = culture:polish
+				this = culture:hungarian
+			}
+		}
+		# 波兰的 starosta（1300 年前后）、匈牙利的郡伯与国库总管
+		oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	}
+	if = {
+		limit = { this = culture:polish }
+		# 1320 至 1321 年伊诺弗罗茨瓦夫审判：波兰王诉条顿骑士团占东波美拉尼亚
+		oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	}
+}
+
+
+# ===== 伊比利亚 =====
+oe_late_culture_iberian_members_effect = {
+	culture:castilian ?= { $EFFECT$ = yes }
+	culture:catalan ?= { $EFFECT$ = yes }
+	culture:portuguese ?= { $EFFECT$ = yes }
+	culture:visigothic ?= { $EFFECT$ = yes }
+	culture:galician ?= { $EFFECT$ = yes }
+	culture:asturleonese ?= { $EFFECT$ = yes }
+	culture:aragonese ?= { $EFFECT$ = yes }
+	culture:suebi ?= { $EFFECT$ = yes }
+	culture:western_suebi ?= { $EFFECT$ = yes }
+	culture:asturian ?= { $EFFECT$ = yes }
+	culture:castran ?= { $EFFECT$ = yes }
+	culture:basque ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_iberian_1234_effect = {
+	# 推定：纳瓦拉与卡斯蒂利亚治下的巴斯克
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 卡拉特拉瓦骑士团（1158 年）、圣地亚哥骑士团（1170 年）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 折役税 fonsadera，11 至 12 世纪特许状已见
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 1229 年海梅一世征马略卡，军中有弩手
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+}
+
+oe_late_culture_iberian_1260_effect = {
+	# 阿方索十世《法鉴》（约 1255 年）：国王代上帝治民
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 推定：13 世纪巴塞罗那、布尔戈斯的手工业会
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 1236 年得科尔多瓦，1238 年得巴伦西亚，1248 年得塞维利亚
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1229 年海梅一世围马略卡城，双方以坑道攻守
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 卡拉特拉瓦、圣地亚哥两骑士团规约，12 世纪后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 托莱多、萨阿贡的穆德哈尔砖砌教堂，12 至 13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 1258 年巴利亚多利德议会限定衣饰
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+}
+
+oe_late_culture_iberian_1337_effect = {
+	# 推定：14 世纪初随法国、意大利武备传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 1300 至 1301 年加泰罗尼亚议会定钱商规条，令其具保
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 1324 年巴塞罗那禁在城内设玻璃炉
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 马略卡贝尔韦尔城堡主塔，1300 至 1311 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_machicolations }
+	# 巴塞罗那王家船厂（Drassanes），1280 年代
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 《七章法典》（1265 年）第二章：王位归长子
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 1319 年阿拉贡王定诸国不得分割
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 推定：王廷书记处与各地 adelantado、merino
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 阿方索天文表（约 1252 至 1272 年）；萨拉曼卡大学
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 阿尔马登汞矿，卡拉特拉瓦骑士团经营
+	oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	# 柳利《知识之树》（1296 年）记海员用海图、罗经
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pilot_books }
+	# 柳利同书记海员用磁针
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = compass }
+	# 安达卢斯农书译成卡斯蒂利亚文，13 世纪末
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+}
+
+
+# ===== 希腊 =====
+oe_late_culture_greek_1234_effect = {
+	# 12 世纪以普洛尼亚（pronoia）授地养骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 11 世纪起军役田（strateia）折钱
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+}
+
+oe_late_culture_greek_1260_effect = {
+	# 尼西亚与巴列奥略军中的弩手（tzangratores）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 约翰三世（1222 至 1254 年在位）在各城设库贮兵甲
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 8 世纪起的中央禁军（tagmata），常年领饷
+	oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+	# 10 世纪《拜占庭的希罗》攻城书论坑道
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 布莱米德斯《君王的塑像》，约 1250 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 10 世纪《礼仪书》定各级冠服
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 分掌财政、文书诸省的长官（logothetes）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 《农事书》（Geoponika），约 950 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+	# 砖石相间的砌法，各地教堂通用
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+oe_late_culture_greek_1337_effect = {
+	# 推定：14 世纪初用西欧甲胄
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 《民法大全》与《巴西利卡》以皇帝为法源
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 推定：巴列奥略王朝以长子为共治皇帝
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 科拉修道院（约 1315 至 1321 年）；格雷戈拉斯 1324 年请改历法
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+}
+
+
+# ===== 巴尔干 =====
+oe_late_culture_balkan_members_effect = {
+	culture:bulgarian ?= { $EFFECT$ = yes }
+	culture:croatian ?= { $EFFECT$ = yes }
+	culture:serbian ?= { $EFFECT$ = yes }
+	culture:bosnian ?= { $EFFECT$ = yes }
+	culture:albanian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_balkan_1234_effect = {
+	# 1204 年保加利亚卡洛扬、1217 年塞尔维亚斯特凡受教皇所送王冠
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 1189 年波斯尼亚库林总督许拉古萨人通商的文书
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+}
+
+oe_late_culture_balkan_1260_effect = {
+	# 推定：石砌修道院教堂
+	oe_late_culture_grant_effect = { INNOVATION = innovation_vaulting }
+}
+
+oe_late_culture_balkan_1337_effect = {
+	# 1299 年起塞尔维亚文书见普洛尼亚
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 1330 年韦尔巴日德之战，塞尔维亚王雇有西欧重骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 新布尔多（1326 年始见）等矿城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 推定：经亚得里亚海沿岸传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	if = {
+		limit = {
+			OR = {
+				this = culture:bulgarian
+				this = culture:serbian
+			}
+		}
+		# 进入晚期
+		oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	}
+	if = {
+		limit = { this = culture:serbian }
+		# 1254 年布尔斯科沃已有萨克森矿工
+		oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	}
+	if = {
+		limit = {
+			OR = {
+				this = culture:bulgarian
+				this = culture:serbian
+			}
+		}
+		# 塔尔诺沃诸教堂，砖石相间
+		oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	}
+}
+
+
+# ===== 瓦拉几亚 =====
+oe_late_culture_vlach_1260_effect = {
+	# 推定：匈牙利边区的堡寨与裁判官
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+}
+
+oe_late_culture_vlach_1337_effect = {
+	# 推定：随邻国教会传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 推定：1330 年波萨达之战后瓦拉几亚自立
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+}
+
+
+# ===== 罗斯 =====
+oe_late_culture_rus_members_effect = {
+	culture:russian ?= { $EFFECT$ = yes }
+	culture:ilmenian ?= { $EFFECT$ = yes }
+	culture:novgorodian ?= { $EFFECT$ = yes }
+	culture:severian ?= { $EFFECT$ = yes }
+	culture:volhynian ?= { $EFFECT$ = yes }
+	culture:kolochin ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_rus_1234_effect = {
+	# 11 至 12 世纪基辅玻璃作坊
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 伊拉里昂《法与恩典之道》（约 1050 年）称颂王公受命于神
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 1229 年斯摩棱斯克与里加、哥得兰条约
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 诺夫哥罗德圣约翰教堂的蜡商公会（伊凡百人会），12 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 蒙古入侵前基辅人口约四五万
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_rus_1260_effect = {
+	# 13 世纪中叶编年史见弩（самострел）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+}
+
+oe_late_culture_rus_1337_effect = {
+	# 王公宫廷的军役人（дворяне）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 推定：13 至 14 世纪诺夫哥罗德出土的片甲
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+}
+
+
+# ===== 高加索 =====
+oe_late_culture_caucasian_members_effect = {
+	culture:georgian ?= { $EFFECT$ = yes }
+	culture:armenian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_caucasian_1234_effect = {
+	# 格鲁吉亚君主称号“弥赛亚之剑”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 大卫四世（1125 年卒）的近卫军与内迁钦察骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 阿尼、第比利斯，12 至 13 世纪初
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 德温出土的本地玻璃，9 至 13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+}
+
+oe_late_culture_caucasian_1337_effect = {
+	# 斯姆巴特译《安条克法典》，约 1265 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 1280 年埃尔津詹兄弟会章程
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 推定：奇里乞亚用十字军武备
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 格鲁吉亚《王廷职司条例》，14 世纪前期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	if = {
+		limit = { this = culture:georgian }
+		# 季莫特苏巴尼、金茨维西的砖砌教堂，1200 年前后
+		oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	}
+	# 鲁斯塔韦利《虎皮武士》，约 1200 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 格拉佐尔书院，1280 年创办
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+}
+
+
+# ===== 波斯 =====
+oe_late_culture_iranian_members_effect = {
+	culture:persian ?= { $EFFECT$ = yes }
+	culture:kurdish ?= { $EFFECT$ = yes }
+	culture:baloch ?= { $EFFECT$ = yes }
+	culture:tajik ?= { $EFFECT$ = yes }
+	culture:median ?= { $EFFECT$ = yes }
+	culture:parthian ?= { $EFFECT$ = yes }
+	culture:pactyan ?= { $EFFECT$ = yes }
+	culture:cadusian ?= { $EFFECT$ = yes }
+	culture:aorsi ?= { $EFFECT$ = yes }
+	culture:elymaean ?= { $EFFECT$ = yes }
+	culture:parata ?= { $EFFECT$ = yes }
+	culture:caspian ?= { $EFFECT$ = yes }
+	culture:khwarezmian ?= { $EFFECT$ = yes }
+	culture:daylamite ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_iranian_1234_effect = {
+	# 伊克塔制；尼扎姆·穆勒克《治国策》（11 世纪末）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 法赫里·穆达比尔《战争与勇气之礼》（约 1229 年）论弓弩
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 奥菲《故事总集》（约 1232 年）记海员用鱼形磁铁定向
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = compass }
+	# 1050 年代纳赛尔·霍斯鲁记巴士拉商人存款于钱庄、凭票付账
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 内沙布尔出土的本地玻璃，9 至 12 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 推定：花剌子模、吉兰随波斯各地
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+}
+
+oe_late_culture_iranian_1260_effect = {
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1144 年赞吉围埃德萨，掘塌北墙
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 图西《纳西尔伦理学》，1235 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 财政、文书、军务诸底万
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 汇票（suftaja）与支票（ṣakk），10 世纪起通行
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 塞尔柱、古尔的砖塔与清真寺，11 至 12 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+oe_late_culture_iranian_1337_effect = {
+	# 合赞汗（1295 至 1304 年在位）令各城工匠领官俸造兵器
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 伊利汗国的织金锦（nasīj）与赐袍
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 马拉盖天文台 1259 年始建，《伊利汗历》1272 年成
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 波斯湾水手的航路书（rahnāma），伊本·马吉德曾见 1184 年抄本
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pilot_books }
+	# 拉施特《迹象与生机》，约 1310 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+	# 推定：潘杰希尔银矿、内沙布尔绿松石矿
+	oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	# 推定：伊利汗国以“伊朗之地”立国
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+}
+
+
+# ===== 阿富汗、粟特 =====
+oe_late_culture_afghan_members_effect = {
+	culture:afghan ?= { $EFFECT$ = yes }
+	culture:sogdian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_afghan_1234_effect = {
+	# 推定：随河中、呼罗珊
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 古尔王朝以伊克塔养兵，12 世纪后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 推定：古尔诸苏丹的突厥奴军
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+}
+
+oe_late_culture_afghan_1260_effect = {
+	# 推定：随呼罗珊
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+}
+
+oe_late_culture_afghan_1337_effect = {
+	# 推定：赫拉特在库尔特王朝治下复兴
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 推定：随呼罗珊
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hoardings }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+}
+
+
+# ===== 阿拉伯与埃及 =====
+oe_late_culture_arabic_members_effect = {
+	culture:bedouin ?= { $EFFECT$ = yes }
+	culture:nabatean ?= { $EFFECT$ = yes }
+	culture:oman ?= { $EFFECT$ = yes }
+	culture:levantine ?= { $EFFECT$ = yes }
+	culture:egyptian ?= { $EFFECT$ = yes }
+	culture:yemeni ?= { $EFFECT$ = yes }
+	culture:remenkimi ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_arabic_1234_effect = {
+	# 1170 年代萨拉丁在埃及重分伊克塔养骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 塔尔苏西为萨拉丁撰兵书（约 1187 年），论弓弩
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 福斯塔特犹太会堂文书（11 至 12 世纪）见存款、划账、汇票
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 福斯塔特、推罗的玻璃作坊
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 12 世纪谢扎里《市场监察手册》：各业设头领（ʿarīf）。原版已给埃及与贝都因，这里给黎凡特、也门补齐
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 大马士革、阿勒颇、亚丁
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_arabic_1260_effect = {
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 阿勒颇城堡门楼，约 1209 至 1213 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_machicolations }
+	# 开罗城堡的武库
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 1240 年代萨利赫建伯海里马穆鲁克军团
+	oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+	# 1179 年萨拉丁攻雅各渡口堡，坑道内纵火塌墙
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	# 伊本·米马尔（1244 年卒）《侠义书》（Kitāb al-futuwwa）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 军务、财政、文书诸底万
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 汇票（suftaja）见于福斯塔特文书
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 巴格达穆斯坦绥里耶学院，1233 年建成
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 1242 年拜拉克·钦察吉在叙利亚海上亲见磁针定向
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = compass }
+}
+
+oe_late_culture_arabic_1337_effect = {
+	# 拜巴尔斯（1260 至 1277 年在位）以狮为徽，埃米尔按官职用徽记（rank）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+	# 哈桑·拉马赫（1295 年卒）的兵书载火药配方与火枪
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = fire_medicine }
+	# 塔尔苏西兵书所载炼钢与淬火法
+	oe_late_culture_grant_effect = { INNOVATION = innovation_tempered_steel }
+	# 马瓦尔迪（1058 年卒）《政令书》论君权与授权
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 马穆鲁克按品级赐袍（khilʿa）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 伊本·纳菲斯（1288 年卒）述肺循环；曼苏里医院 1284 年建成
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 印度洋水手的航路书（rahmānī），伊本·马吉德曾见 1184 年抄本
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pilot_books }
+	# 也门拉苏勒王朝诸苏丹的农书，13 世纪后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+}
+
+
+# ===== 叙利亚与两河诸小族 =====
+oe_late_culture_levant_minor_members_effect = {
+	culture:assyrian ?= { $EFFECT$ = yes }
+	culture:mandaean ?= { $EFFECT$ = yes }
+	culture:hebrew ?= { $EFFECT$ = yes }
+	culture:ashkenazi ?= { $EFFECT$ = yes }
+	culture:sephardi ?= { $EFFECT$ = yes }
+	culture:bavlim ?= { $EFFECT$ = yes }
+	culture:mustaarabi ?= { $EFFECT$ = yes }
+	culture:radhanite ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_levant_minor_1234_effect = {
+	# 推定：随所在地区
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	# 推定：随叙利亚、伊拉克城市
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+}
+
+oe_late_culture_levant_minor_1337_effect = {
+	# 推定：随伊利汗国、马穆鲁克治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 推定：随伊拉克城市
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+}
+
+
+# ===== 安纳托利亚突厥 =====
+oe_late_culture_anatolian_members_effect = {
+	culture:turkish ?= { $EFFECT$ = yes }
+	culture:turkmen ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_anatolian_1234_effect = {
+	# 推定：随安纳托利亚旧有工艺
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	# 1221 年凯库巴德一世筑科尼亚城墙
+	oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
+	# 推定：13 世纪初塞尔柱围安塔利亚、阿拉尼亚
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	# 塞尔柱以伊克塔养骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 推定：突厥合成弓，13 世纪初军中有弩手
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 凯库巴德一世的双头鹰徽
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+}
+
+oe_late_culture_anatolian_1260_effect = {
+	# 库巴达巴德宫（约 1236 年）出土玻璃
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 推定：科尼亚、锡瓦斯的钱商
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+}
+
+oe_late_culture_anatolian_1337_effect = {
+	# 伊本·比比的塞尔柱史，1281 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	# 推定：伊利汗治下传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 阿拉尼亚官营船厂，1228 年凯库巴德一世建
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	if = {
+		limit = { this = culture:turkish }
+		# 奥尔汗设领饷步兵（yaya），1320 至 1330 年代
+		oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+	}
+	# 1330 年代初伊本·白图泰记各城“阿希”侠义会
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 塞尔柱诸底万
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 鲁米（1273 年卒）；锡瓦斯诸学院（1271 年）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 推定：汇票随波斯、叙利亚商路通行
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 塞尔柱砖砌宣礼塔，13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+
+# ===== 马格里布 =====
+oe_late_culture_maghrebi_members_effect = {
+	culture:butr ?= { $EFFECT$ = yes }
+	culture:autoleles ?= { $EFFECT$ = yes }
+	culture:sanhaja ?= { $EFFECT$ = yes }
+	culture:tuareg ?= { $EFFECT$ = yes }
+	culture:maurian ?= { $EFFECT$ = yes }
+	culture:gaetulian ?= { $EFFECT$ = yes }
+	culture:pharusian ?= { $EFFECT$ = yes }
+	culture:baranis ?= { $EFFECT$ = yes }
+	culture:maghrebi ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_maghrebi_1234_effect = {
+	# 推定：穆瓦希德军中的弩手
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 推定：非斯、突尼斯的钱商
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 拉巴特建于 1190 年代，非斯、马拉喀什为大城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 伊本·图马特（1130 年卒）以马赫迪立教
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+}
+
+oe_late_culture_maghrebi_1260_effect = {
+	# 推定：随安达卢斯
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+}
+
+oe_late_culture_maghrebi_1337_effect = {
+	# 推定：马林王朝以赐地养骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 萨累船厂，1260 年代马林苏丹所建
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 特莱姆森、非斯的砖砌宣礼塔，13 至 14 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 伊本·班纳（1321 年卒）；非斯马林学院，1320 年代
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 推定：汇票通行于地中海穆斯林商路
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 推定：马林、哈夫斯王朝的诸底万
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+}
+
+
+# ===== 安达卢斯 =====
+oe_late_culture_andalusian_1234_effect = {
+	# 推定：随穆瓦希德治下诸城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 阿尔梅里亚、穆尔西亚玻璃，12 至 13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+}
+
+oe_late_culture_andalusian_1260_effect = {
+	# 推定：边地骑兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 伊本·阿瓦姆《农书》，12 世纪末
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+	# 塞维利亚大清真寺宣礼塔，1184 至 1198 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 1184 年穆瓦希德哈里发令塞维利亚建船厂
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 推定：汇票通行于地中海穆斯林商路
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+}
+
+oe_late_culture_andalusian_1337_effect = {
+	# 推定：随卡斯蒂利亚武备
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 推定：格拉纳达宫廷学者；伊本·鲁世德（1198 年卒）之学
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 推定：奈斯尔王朝书记处
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+}
+
+
+# ===== 北印度 =====
+oe_late_culture_north_indian_members_effect = {
+	culture:hindustani ?= { $EFFECT$ = yes }
+	culture:rajput ?= { $EFFECT$ = yes }
+	culture:malvi ?= { $EFFECT$ = yes }
+	culture:marathi ?= { $EFFECT$ = yes }
+	culture:arjunayana ?= { $EFFECT$ = yes }
+	culture:avantika ?= { $EFFECT$ = yes }
+	culture:bharatiya ?= { $EFFECT$ = yes }
+	culture:bhil ?= { $EFFECT$ = yes }
+	culture:burusho ?= { $EFFECT$ = yes }
+	culture:gandhari ?= { $EFFECT$ = yes }
+	culture:gurjara ?= { $EFFECT$ = yes }
+	culture:jat ?= { $EFFECT$ = yes }
+	culture:kashika ?= { $EFFECT$ = yes }
+	culture:kaushali ?= { $EFFECT$ = yes }
+	culture:madraka ?= { $EFFECT$ = yes }
+	culture:maithili ?= { $EFFECT$ = yes }
+	culture:med ?= { $EFFECT$ = yes }
+	culture:nuristani ?= { $EFFECT$ = yes }
+	culture:saurashtri ?= { $EFFECT$ = yes }
+	culture:varendri ?= { $EFFECT$ = yes }
+	culture:yaudheya ?= { $EFFECT$ = yes }
+	culture:vedda ?= { $EFFECT$ = yes }
+	culture:magadhi ?= { $EFFECT$ = yes }
+	culture:abhira ?= { $EFFECT$ = yes }
+	culture:radhi ?= { $EFFECT$ = yes }
+	culture:punjabi ?= { $EFFECT$ = yes }
+	culture:sindhi ?= { $EFFECT$ = yes }
+	culture:gujarati ?= { $EFFECT$ = yes }
+	culture:kashmiri ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_north_indian_1234_effect = {
+	# 推定：随德里苏丹国
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 伦塔波尔、奇陶尔等山城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	# 伊勒图特米什（1236 年卒）的突厥奴军
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 德里苏丹国以伊克塔养兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 1229 年哈里发册封伊勒图特米什
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 工商行会（śreṇi），《米塔克沙拉》（约 1100 年）论其章程
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+}
+
+oe_late_culture_north_indian_1260_effect = {
+	# 《战争与勇气之礼》（约 1229 年）献给伊勒图特米什
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 德里，13 世纪成为大都会
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_north_indian_1337_effect = {
+	# 1301 年阿拉乌丁围伦塔波尔，用配重抛石机（maghribī）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	# 巴拉尼记木尔坦商人与钱商放贷给贵族，13 世纪后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 阿拉乌丁的市场法规，约 1300 至 1316 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 阿拉乌丁以现金发饷的常备军，战马烙印
+	oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+	# 推定：1301 年伦塔波尔、1303 年奇陶尔之围
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+	if = {
+		limit = {
+			OR = {
+				this = culture:punjabi
+				this = culture:sindhi
+			}
+		}
+		# 木尔坦的鲁肯·阿拉姆陵，1320 年代砖砌
+		oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	}
+	# 苏丹的官营工场（kārkhāna）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 税务、军务、文书诸底万
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+}
+
+
+# ===== 东印度 =====
+oe_late_culture_east_indian_members_effect = {
+	culture:bengali ?= { $EFFECT$ = yes }
+	culture:oriya ?= { $EFFECT$ = yes }
+	culture:assamese ?= { $EFFECT$ = yes }
+	culture:parsi ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_east_indian_1234_effect = {
+	# 推定：森那、东恒伽王朝旧制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+}
+
+oe_late_culture_east_indian_1260_effect = {
+	# 推定：勒克瑙提（高达）、普里
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_east_indian_1337_effect = {
+	# 推定：孟加拉苏丹治下，及与之交战的邻邦
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	if = {
+		limit = { this = culture:bengali }
+		# 进入晚期
+		oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+		# 特里贝尼的扎法尔汗清真寺，1298 年
+		oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	}
+}
+
+
+# ===== 南印度与锡兰 =====
+oe_late_culture_south_indian_members_effect = {
+	culture:telugu ?= { $EFFECT$ = yes }
+	culture:kannada ?= { $EFFECT$ = yes }
+	culture:khond ?= { $EFFECT$ = yes }
+	culture:maler ?= { $EFFECT$ = yes }
+	culture:tamil ?= { $EFFECT$ = yes }
+	culture:gond ?= { $EFFECT$ = yes }
+	culture:sinhala ?= { $EFFECT$ = yes }
+	culture:kochinim ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_south_indian_1234_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+	# “五百商人”（Ayyāvoḷe）行会碑铭，11 至 13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 瓦朗加尔石城，13 世纪前期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	# 朱罗的虎、潘地亚的双鱼、遮娄其的野猪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+	# 推定：国王登基大祭与神庙供奉
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+}
+
+oe_late_culture_south_indian_1260_effect = {
+	# 1244 年莫图帕利碑：迦迦提耶王许海商免遭没收
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 迦迦提耶以纳亚卡（nāyaka）授地养兵
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 瓦朗加尔、马杜赖
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+oe_late_culture_south_indian_1337_effect = {
+	# 1310 年德里军围瓦朗加尔，双方用抛石机
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_vaulting }
+}
+
+
+# ===== 缅、孟与高棉 =====
+oe_late_culture_burmese_khmer_members_effect = {
+	culture:burmese ?= { $EFFECT$ = yes }
+	culture:karen ?= { $EFFECT$ = yes }
+	culture:rakhine ?= { $EFFECT$ = yes }
+	culture:naga ?= { $EFFECT$ = yes }
+	culture:manipur ?= { $EFFECT$ = yes }
+	culture:pyu ?= { $EFFECT$ = yes }
+	culture:khmer ?= { $EFFECT$ = yes }
+	culture:khmu ?= { $EFFECT$ = yes }
+	culture:mon ?= { $EFFECT$ = yes }
+	culture:laos ?= { $EFFECT$ = yes }
+	culture:haripunchai ?= { $EFFECT$ = yes }
+	culture:aslian ?= { $EFFECT$ = yes }
+	culture:phnom ?= { $EFFECT$ = yes }
+	culture:palaung ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_burmese_khmer_1234_effect = {
+	# 蒲甘与吴哥
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 阇耶跋摩七世（约 1181 至 1218 年在位）自居菩萨
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 巴戎寺浮雕的象载弩，约 1200 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	if = {
+		limit = {
+			OR = {
+				this = culture:burmese
+				this = culture:karen
+				this = culture:rakhine
+				this = culture:naga
+				this = culture:manipur
+				this = culture:pyu
+			}
+		}
+		# 蒲甘以军役田（ahmudan）养骑兵与象兵
+		oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	}
+}
+
+oe_late_culture_burmese_khmer_1337_effect = {
+	if = {
+		limit = {
+			OR = {
+				this = culture:burmese
+				this = culture:karen
+				this = culture:rakhine
+				this = culture:naga
+				this = culture:manipur
+				this = culture:pyu
+				this = culture:mon
+			}
+		}
+		# 马都八华列鲁王法典（Dhammathat），约 1290 年
+		oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	}
+}
+
+
+# ===== 泰与黎 =====
+oe_late_culture_tai_members_effect = {
+	culture:tai ?= { $EFFECT$ = yes }
+	culture:hlai ?= { $EFFECT$ = yes }
+	culture:tujia ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_tai_1260_effect = {
+	# 推定：素可泰立国
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+}
+
+oe_late_culture_tai_1337_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 1292 年兰甘亨碑：往来贩卖不征过路税
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 推定：同碑称垦植者得为己业
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+	# 清迈建于 1296 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+}
+
+
+# ===== 大越 =====
+oe_late_culture_viet_members_effect = {
+	culture:viet ?= { $EFFECT$ = yes }
+	culture:jiaozhi ?= { $EFFECT$ = yes }
+	culture:min ?= { $EFFECT$ = yes }
+	culture:shan ?= { $EFFECT$ = yes }
+	culture:muong ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_viet_1260_effect = {
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1075 年开科取士，1232 年试太学生
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 《大越史记全书》本纪卷5：1246 年选壮者充四天、四圣、四神军
+	oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+}
+
+oe_late_culture_viet_1337_effect = {
+	# 《大越史记全书》本纪卷5：1266 年诏王侯、公主、驸马、帝姬招漂散无产人为奴婢，垦荒立为田庄。取授地养家兵之意
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 推定：陈朝传位嫡长、上皇听政
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 陈国峻《檄将士文》，1284 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 《大越史记全书》本纪卷6：1300 年十月定文武官巾服与袖广
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 《大越史记全书》本纪卷5：1272 年黎文休编成《大越史记》三十卷上进
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 天长府普明寺砖塔，14 世纪初
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+
+# ===== 占城 =====
+oe_late_culture_cham_1337_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 占婆砖塔，宾定诸塔建于 12 至 13 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+
+# ===== 爪哇 =====
+oe_late_culture_javanese_1234_effect = {
+	# 原版把爪哇按村社制放在部落时代。谏义里、信诃沙里早有王廷、碑铭与寺院，这里补上
+	# 推定：谏义里、信诃沙里诸王国，原版按村社制放在部落时代
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bannus }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	# 推定：花纹刃的格里斯短剑
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 历代国王以碑铭授免税采地（sīma）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	# 湿婆、佛教两教寺院各有主管
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	# 免税采地碑铭限定各业工匠人数
+	oe_late_culture_grant_effect = { INNOVATION = innovation_craft_ordinances }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heavy_plow }
+}
+
+oe_late_culture_javanese_1260_effect = {
+	# 推定：信诃沙里时代
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prospecting }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 爱尔朗加（1049 年卒）死后奉为毗湿奴
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 免税采地碑铭（sīma），9 世纪起历代不绝
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+}
+
+oe_late_culture_javanese_1337_effect = {
+	# 1300 年前后起通用中国铜钱
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coppicing }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+	# 满者伯夷的近卫（bhayangkari），1319 年加查·玛达率以护驾
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 满者伯夷都城特鲁乌兰，14 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+
+# ===== 马来 =====
+oe_late_culture_malay_1234_effect = {
+	# 推定：三佛齐旧制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+}
+
+oe_late_culture_malay_1337_effect = {
+	# 推定：巨港、末罗瑜等港市
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+
+# ===== 亚齐 =====
+oe_late_culture_acehnese_1337_effect = {
+	# 推定：须文答剌国
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bannus }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 须文答剌金币，14 世纪前期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 推定：1297 年马利克·萨利赫墓碑，已奉伊斯兰教
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+}
+
+
+# ===== 汉 =====
+oe_late_culture_han_1234_effect = {
+	# 火炮不在这一档发：开庆元年（1259）寿春府“造突火枪，以巨竹为筒”（《宋史》卷197）还是竹筒火枪，金属管火铳最早的纪年实物是大德二年（1298）的一件
+	# 《宋史》卷197《兵志十一》：绍兴四年（1134）军器所言“得旨，依御降式造甲”，“甲叶千八百二十五”，“全装共四十五斤至五十斤止”。宋甲是札甲而不是布面钉甲，这里取成建制披挂重型铁甲之意
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 《宋史》卷177《食货志上五·役法上》熙宁募役法：“凡当役人户，以等第出钱，名免役钱”。折钱代的是职役，不是兵役，取以钱代役之意
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 《宋史》卷181《食货志下三》：真宗时张咏镇蜀“设质剂之法，一交一缗”，仁宗时“置益州交子务”；绍兴三十年（1160）“户部侍郎钱端礼被旨造会子”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 陈旉《农书》跋：“此书成于绍兴十九年”（1149）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_agronomy }
+	# 朱彧《萍洲可谈》卷二（约 1119 年）“舟师识地理，夜则观星，昼则观日，阴晦观指南针”；徐兢《宣和奉使高丽图经》卷三十四（1124 年）“若晦冥，则用指南浮针，以揆南北”，并逐程记岛屿、水门与泊船处
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pilot_books }
+	# 《宋史》卷187《兵志一》：“天子之卫兵，以守京师，备征戍，曰禁军”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+	# 《宋史》卷197《兵志十一》：熙宁六年（1073）“始置军器监，总内外军器之政”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 李诫《营造法式》（崇宁二年 1103 颁行）卷十五《砖作制度》《窑作制度》定方砖、条砖规格
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+}
+
+oe_late_culture_han_1260_effect = {
+	# 洪迈《夷坚志》支癸卷五：抚州布商陈泰每年放本钱给各县，到期收布
+	oe_late_culture_grant_effect = { INNOVATION = innovation_putting_out_system }
+	# 范仲淹《岳阳楼记》（1046 年），先忧后乐
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 《宋刑统》立嫡违法之条：立嫡以长
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 《武经总要》（1044 年）载地道攻城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sappers }
+}
+
+oe_late_culture_han_1337_effect = {
+	# 1298 年、1332 年铭文铜火铳
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gunpowder }
+	# 元代行中书省，至元以后遍设各地。本 MOD 里这项解锁王国级封臣改流官，故不提前到宋
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 郭守敬等《授时历》，1280 年成
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 欧阳修《正统论》；宋元正统之辨
+	oe_late_culture_grant_effect = { INNOVATION = innovation_rightful_ownership }
+	# 《元史》卷78：延祐元年十二月定服色等第
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 鹤壁宋元煤矿遗址，竖井深约四十六米，有巷道与排水
+	oe_late_culture_grant_effect = { INNOVATION = innovation_deep_mining }
+	# 《元史》卷88：1278 年置瓘玉局（瓘玉即仿玉的玻璃）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_glassmaking }
+	# 《武经总要》（1044 年）已载绞车
+	oe_late_culture_grant_effect = { INNOVATION = innovation_cranes }
+}
+
+
+# ===== 彝与白 =====
+oe_late_culture_yi_bai_members_effect = {
+	culture:yi ?= { $EFFECT$ = yes }
+	culture:bai ?= { $EFFECT$ = yes }
+	culture:hebei ?= { $EFFECT$ = yes }
+	culture:hexi ?= { $EFFECT$ = yes }
+	culture:shang ?= { $EFFECT$ = yes }
+	culture:shu ?= { $EFFECT$ = yes }
+	culture:chinese ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_yi_bai_1337_effect = {
+	# 这一组用的是原版 heritage_chinese.txt，1150 年才入盛期，前两档不加发
+	# 推定：云南行省（1274 年）设立以后
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+}
+
+
+# ===== 苗瑶壮 =====
+oe_late_culture_hmong_zhuang_members_effect = {
+	culture:hmong ?= { $EFFECT$ = yes }
+	culture:yao ?= { $EFFECT$ = yes }
+	culture:bouxcuengh ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_hmong_zhuang_1337_effect = {
+	# 推定：元代土官治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	if = {
+		limit = { this = culture:bouxcuengh }
+		# 进入盛期
+		oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	}
+	# 推定：元代左右江土官治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_castle_baileys }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+}
+
+
+# ===== 女真 =====
+oe_late_culture_jurchen_1234_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	# 推定：金军用神臂弓
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 1202 年金章宗更定德运为土
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 金中都，1153 年迁都
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 1173 年置质典库“流泉务”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 推定：汴京、中都诸行
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	# 阿城五道岭金代冶铁遗址
+	oe_late_culture_grant_effect = { INNOVATION = innovation_blast_furnaces }
+	# 推定：军户、杂户以物力钱应役
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1154 年置交钞库
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 金军器监
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 推定：金代砖塔与仿木砖墓
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bricks }
+	# 《金史》卷113《赤盏合喜传》：1232 年守汴京用飞火枪、震天雷
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = fire_medicine }
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = grenades }
+}
+
+oe_late_culture_jurchen_1337_effect = {
+	# 推定：元代辽阳行省治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+}
+
+
+# ===== 党项 =====
+oe_late_culture_tangut_1234_effect = {
+	# 西夏《天盛律令》有典当专门
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 推定：西夏旧制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+}
+
+oe_late_culture_tangut_1337_effect = {
+	# 推定：元代宁夏、河西
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+}
+
+
+# ===== 契丹 =====
+oe_late_culture_khitan_1234_effect = {
+	# 推定：辽、西辽旧制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+}
+
+oe_late_culture_khitan_1337_effect = {
+	# 推定：元代汉地
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+}
+
+
+# ===== 畏兀儿 =====
+oe_late_culture_uyghur_1337_effect = {
+	# 推定：元与察合台治下的火州、别失八里
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 13 至 14 世纪回鹘文借贷契约
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 回鹘文契约以中统、至元宝钞计价
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+}
+
+
+# ===== 汪古、裕固、沙陀 =====
+oe_late_culture_ongud_yughur_members_effect = {
+	culture:yughur ?= { $EFFECT$ = yes }
+	culture:ongud ?= { $EFFECT$ = yes }
+	culture:shatuo ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_ongud_yughur_1337_effect = {
+	# 推定：元代驸马赵王封地与河西
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_vaulting }
+}
+
+
+# ===== 高丽 =====
+oe_late_culture_korean_members_effect = {
+	culture:goryeo ?= { $EFFECT$ = yes }
+	culture:silla ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_korean_1234_effect = {
+	# 高丽初年铸铁佛像，10 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_blast_furnaces }
+}
+
+oe_late_culture_korean_1260_effect = {
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 《高丽史》卷81：二军六卫，10 世纪末至 11 世纪初
+	oe_late_culture_grant_effect = { INNOVATION = innovation_standing_armies }
+	# 《高丽史》卷76：穆宗时已有军器监
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_armory }
+	# 三省六部；《高丽史》卷73：958 年始设科举
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 1230 年代以金属活字印《详定礼文》；大藏经 1251 年刻成
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+}
+
+oe_late_culture_korean_1337_effect = {
+	# 《高丽史》卷72《舆服志》：忠烈王四年（1278）二月令境内皆服上国衣冠
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 《高丽史》卷79：1287 年元颁至元宝钞，与中统钞并行
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+}
+
+
+# ===== 日本 =====
+oe_late_culture_japanese_members_effect = {
+	culture:japanese ?= { $EFFECT$ = yes }
+	culture:yamato ?= { $EFFECT$ = yes }
+	culture:kyushu ?= { $EFFECT$ = yes }
+	culture:oshu ?= { $EFFECT$ = yes }
+	culture:hayato ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_japanese_1234_effect = {
+	# 御家人制；《御成败式目》（1232 年）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 武家家纹，12 世纪末已见
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+}
+
+oe_late_culture_japanese_1260_effect = {
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1208 年前后后鸟羽院召各国刀工轮番锻刀
+	oe_late_culture_grant_effect = { INNOVATION = innovation_tempered_steel }
+	# 北条重时家训，13 世纪中叶
+	oe_late_culture_grant_effect = { INNOVATION = innovation_noblesse_oblige }
+	# 政所、问注所，1249 年置引付众
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+}
+
+oe_late_culture_japanese_1337_effect = {
+	# 13 世纪后期年贡、公事折钱（代钱纳）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_scutage }
+	# 镰仓末至南北朝初，武家由分割继承渐改嫡子独继
+	oe_late_culture_grant_effect = { INNOVATION = innovation_primogeniture }
+	# 1261 年关东新制禁奢
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 五山禅林；金泽文库，约 1275 年
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_04 }
+	# 替钱、割符，镰仓后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+}
+
+
+# ===== 琉球 =====
+oe_late_culture_ryukyuan_1337_effect = {
+	# 推定：三山时代的城寨（グスク）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_catapult }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_barracks }
+	# 推定：按司的家臣团
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+}
+
+
+# ===== 吐蕃 =====
+oe_late_culture_tibetan_members_effect = {
+	culture:bodpa ?= { $EFFECT$ = yes }
+	culture:zhangzhung ?= { $EFFECT$ = yes }
+	culture:sumpa ?= { $EFFECT$ = yes }
+	culture:tsangpa ?= { $EFFECT$ = yes }
+	culture:lhomon ?= { $EFFECT$ = yes }
+	culture:kachari ?= { $EFFECT$ = yes }
+	culture:tripuri ?= { $EFFECT$ = yes }
+	culture:meitei ?= { $EFFECT$ = yes }
+	culture:tani ?= { $EFFECT$ = yes }
+	culture:zo ?= { $EFFECT$ = yes }
+	culture:newari ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_tibetan_1234_effect = {
+	# 娘·尼玛韦色《教法源流》，12 世纪末
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	# 时轮历法，11 世纪传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 推定：寺院庄园
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	# 《新唐书》已称吐蕃铠甲精良
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+}
+
+oe_late_culture_tibetan_1260_effect = {
+	# 推定：萨迦、止贡各据一方
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+}
+
+oe_late_culture_tibetan_1337_effect = {
+	# 推定：元代乌思藏诸万户
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 1264 年八思巴领总制院，立政教供施之说
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 推定：元廷封乌思藏十三万户
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+}
+
+
+# ===== 羌、吐谷浑、基拉特 =====
+oe_late_culture_qiang_members_effect = {
+	culture:qiang ?= { $EFFECT$ = yes }
+	culture:di ?= { $EFFECT$ = yes }
+	culture:nakhi ?= { $EFFECT$ = yes }
+	culture:achang ?= { $EFFECT$ = yes }
+	culture:tuyuhun ?= { $EFFECT$ = yes }
+	culture:kirati ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_qiang_1337_effect = {
+	# 推定：元代吐蕃等处宣慰司治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+}
+
+
+# ===== 尼泊尔 =====
+oe_late_culture_nepali_1234_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+}
+
+oe_late_culture_nepali_1260_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+}
+
+oe_late_culture_nepali_1337_effect = {
+	# 推定：马拉王朝
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 推定：加德满都谷地诸城
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_vaulting }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+}
+
+
+# ===== 蒙古 =====
+oe_late_culture_mongol_1234_effect = {
+	# 本 MOD 让游牧政体也吃时代效果：每进一个时代，常备军维护费 +15%
+	# 《元朝秘史》第 242 节：成吉思汗以百姓分与母亲、诸弟、诸子
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	# 《元史》卷98《兵志一》：“家有男子，十五以上、七十以下，无众寡尽签为兵。十人为一牌，设牌头，上马则备战斗，下马则屯聚牧养”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_barracks }
+	# 《元史》卷120《镇海传》：太祖时“命屯田于阿鲁欢，立镇海城戍守之”。筑城屯戍，取土木工事之意
+	oe_late_culture_grant_effect = { INNOVATION = innovation_motte }
+	# 彭大雅《黑鞑事略》：“有环刀，效回回样，轻停而犀利”。花纹锻接本是欧洲锻法，这里取锻造利刃之意
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	# 《元史》卷2《太宗纪》元年（1229）：“始置仓廪，立驿传”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	# 《元史》卷2《太宗纪》元年（1229）：“命河北汉民以户计，出赋调……西域人以丁计”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 《元史》卷151《薛塔剌海传》甲戌（1214）：“帝命佩金符，为砲水手元帅”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	# 《元史》卷99《兵志二·宿卫》：“四怯薛……怯薛者，犹言番直宿卫也”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	# 《元史》卷2《太宗纪》元年（1229）：“以太祖遗诏即皇帝位”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	# 《元史》卷2《太宗纪》元年（1229）：“始立朝仪，皇族尊属皆拜”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	# 《元史》卷1《太祖纪》十八年癸未（1223）：“遂定西域诸城，置达鲁花赤监治之”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+}
+
+oe_late_culture_mongol_1260_effect = {
+	# 《元史》卷2《太宗纪》七年乙未（1235）：“城和林，作万安宫”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
+	# 彭大雅著、徐霆疏《黑鞑事略》（1237）：“蹄锲薄而怯石者，叶以铁或以板，谓之脚涩”；“鞍之雁翅，前竖而后平”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	# 《元朝秘史》卷末：“鼠儿年七月……写毕了”（鼠儿年一说 1228，一说 1240）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	# 《元史》卷2《太宗纪》八年（1236）：“诏印造交钞行之”。发行的是纸钞，取官定通货之意
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+}
+
+oe_late_culture_mongol_1337_effect = {
+	# 《元史》卷48：1267 年扎马鲁丁造西域仪象
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 1270 年封八思巴为帝师
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	# 《元史》卷93：1270 年令五十家立一社，择社长劝农
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	# 元代诸色人匠总管府，匠户世袭
+	oe_late_culture_grant_effect = { INNOVATION = innovation_craft_ordinances }
+	# 元代各路洞冶、铁冶提举司
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prospecting }
+	# 1236 年以后诸王、功臣投下分地
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	# 《元史》卷6：1267 年城大都
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	# 推定：元代锁子甲
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+	# 推定：屯田与山场
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heavy_plow }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coppicing }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 1273 年亦思马因造回回砲破襄阳
+	oe_late_culture_grant_effect = { INNOVATION = innovation_trebuchet }
+	# 中统、至元间建侍卫亲军诸卫
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 千户、百户世袭，各领人户与牧地
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	# 元代诏旨起首称“长生天气力里，大福荫护助里”
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 推定：诸王、寺院赐田
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+	# 大都，1267 至 1285 年营建
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+	# 斡脱商人领官本放贷；《元史》卷7：1272 年立斡脱所
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+	# 1293 年定市舶则法
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	# 推定：元代布面甲
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coat_of_plates }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+	# 进入晚期
+	oe_late_culture_join_effect = { ERA = culture_era_late_medieval }
+	# 1260 年发行中统元宝交钞
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_04 }
+	# 元代行中书省
+	oe_late_culture_grant_effect = { INNOVATION = innovation_court_officials }
+	# 质孙宴服，用织金锦（纳石失）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ermine_cloaks }
+	# 1298 年铭文铜火铳，铭文为八思巴文，出于上都附近
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gunpowder }
+	# 1274、1281 年征日本用铁炮
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = fire_medicine }
+	oe_late_culture_grant_silk_road_effect = { INNOVATION = grenades }
+}
+
+
+# ===== 室韦、布里亚特、斡亦剌 =====
+oe_late_culture_oirat_shiwei_members_effect = {
+	culture:shiwei ?= { $EFFECT$ = yes }
+	culture:buryat ?= { $EFFECT$ = yes }
+	culture:oirat ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_oirat_shiwei_1260_effect = {
+	# 推定：编入蒙古千户
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bannus }
+}
+
+oe_late_culture_oirat_shiwei_1337_effect = {
+	# 推定：元代岭北行省治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_barracks }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_casus_belli }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_01 }
+}
+
+
+# ===== 钦察、葛逻禄 =====
+oe_late_culture_kipchak_members_effect = {
+	culture:kipchak ?= { $EFFECT$ = yes }
+	culture:cuman ?= { $EFFECT$ = yes }
+	culture:karluk ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_kipchak_1260_effect = {
+	# 《元史》卷3：1253 年遣必阇别儿哥括斡罗思户口
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	# 推定：术赤、察合台两系分封
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+}
+
+oe_late_culture_kipchak_1337_effect = {
+	# 推定：驿站通行两汗国
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	# 萨莱、不里阿耳铸币，13 世纪后期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_casus_belli }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 1321 年前后怯伯汗统一银币
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 八思哈、达鲁花赤
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	# 推定：月即别汗（1313 至 1341 年在位）时代
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	# 推定：随蒙古军制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	# 推定：苏非道堂随伊斯兰教传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+}
+
+
+# ===== 乃蛮、吉利吉思、巴什基尔等 =====
+oe_late_culture_naiman_kirghiz_members_effect = {
+	culture:naiman ?= { $EFFECT$ = yes }
+	culture:kirghiz ?= { $EFFECT$ = yes }
+	culture:bashkir ?= { $EFFECT$ = yes }
+	culture:uriankhai ?= { $EFFECT$ = yes }
+	culture:laktan ?= { $EFFECT$ = yes }
+	culture:chuvash ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_naiman_kirghiz_1260_effect = {
+	# 推定：编入蒙古千户
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+}
+
+oe_late_culture_naiman_kirghiz_1337_effect = {
+	# 推定：同上
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_casus_belli }
+}
+
+
+# ===== 不里阿耳 =====
+oe_late_culture_bolghar_1234_effect = {
+	# 推定：伏尔加不里阿耳旧制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+}
+
+oe_late_culture_bolghar_1260_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+}
+
+oe_late_culture_bolghar_1337_effect = {
+	# 推定：金帐汗国治下复兴
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 推定：不里阿耳城 14 世纪为商业重镇
+	oe_late_culture_grant_effect = { INNOVATION = innovation_guilds }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_merchant_law }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_03 }
+}
+
+
+# ===== 埃塞俄比亚 =====
+oe_late_culture_ethiopian_1234_effect = {
+	# 推定：扎格维王朝
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+}
+
+oe_late_culture_ethiopian_1260_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+}
+
+oe_late_culture_ethiopian_1337_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+	# 进入盛期
+	oe_late_culture_join_effect = { ERA = culture_era_high_medieval }
+	# 《诸王荣耀》（Kebra Nagast）14 世纪初成书，称王室出自所罗门
+	oe_late_culture_grant_effect = { INNOVATION = innovation_divine_right }
+	# 世袭采地（gult）授予教堂与军人
+	oe_late_culture_grant_effect = { INNOVATION = innovation_land_grants }
+	# 阿姆达·塞永（1314 至 1344 年在位）的常驻军团（chewa）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_men_at_arms }
+	# 阿姆达·塞永的军团，14 世纪前期
+	oe_late_culture_grant_effect = { INNOVATION = innovation_sarawit }
+}
+
+
+# ===== 斯瓦希里 =====
+oe_late_culture_swahili_1234_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+}
+
+oe_late_culture_swahili_1260_effect = {
+	# 推定：印度洋商人
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_03 }
+}
+
+oe_late_culture_swahili_1337_effect = {
+	# 推定：1331 年伊本·白图泰访基尔瓦
+	oe_late_culture_grant_effect = { INNOVATION = innovation_knighthood }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heraldry }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_advanced_bowmaking }
+}
+
+
+# ===== 索马里与阿法尔 =====
+oe_late_culture_somali_members_effect = {
+	culture:somali ?= { $EFFECT$ = yes }
+	culture:afar ?= { $EFFECT$ = yes }
+	culture:harla ?= { $EFFECT$ = yes }
+	culture:oromo ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_somali_1234_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+}
+
+oe_late_culture_somali_1337_effect = {
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 摩加迪沙苏丹铸币，14 世纪
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 推定：1331 年伊本·白图泰访摩加迪沙
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+}
+
+
+# ===== 努比亚 =====
+oe_late_culture_nubian_1337_effect = {
+	# 推定：马穆鲁克屡次入侵以后
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+}
+
+
+# ===== 马里与加奥 =====
+oe_late_culture_malinke_members_effect = {
+	culture:malinke ?= { $EFFECT$ = yes }
+	culture:soninke ?= { $EFFECT$ = yes }
+	culture:mossi ?= { $EFFECT$ = yes }
+	culture:songhai ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_malinke_1234_effect = {
+	# 推定：加纳、索索诸国旧制
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+}
+
+oe_late_culture_malinke_1260_effect = {
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 推定：松迪亚塔（约 1255 年卒）立国
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+}
+
+oe_late_culture_malinke_1337_effect = {
+	# 曼萨·穆萨（1312 年即位）的朝仪，伊本·白图泰所记可参
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	# 各地设总督（farba）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	# 班布克、布雷金矿
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prospecting }
+	# 1327 年前后廷巴克图建津加里贝尔清真寺
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_craft_ordinances }
+	# 推定：沙金、盐块与贝币
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	# 推定：经撒哈拉商路传入
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_armilary_sphere }
+}
+
+
+# ===== 豪萨与加涅姆 =====
+oe_late_culture_hausa_kanuri_members_effect = {
+	culture:hausa ?= { $EFFECT$ = yes }
+	culture:kanuri ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_hausa_kanuri_1260_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+}
+
+oe_late_culture_hausa_kanuri_1337_effect = {
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 推定：加涅姆早奉伊斯兰教，14 世纪前期传入卡诺
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+}
+
+
+# ===== 立陶宛 =====
+oe_late_culture_lithuanian_1234_effect = {
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+}
+
+oe_late_culture_lithuanian_1260_effect = {
+	# 推定：明道加斯 1253 年加冕
+	oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 推定：木构城寨
+	oe_late_culture_grant_effect = { INNOVATION = innovation_house_soldiers }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+}
+
+oe_late_culture_lithuanian_1337_effect = {
+	# 梅迪宁凯石堡，13 至 14 世纪之交
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	# 格迪米纳斯（约 1316 至 1341 年在位）一系
+	oe_late_culture_grant_effect = { INNOVATION = innovation_hereditary_rule }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_royal_prerogative }
+	# 1323 年格迪米纳斯致书各城招商人、工匠与修士到维尔纽斯
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	# 推定：与条顿骑士团交战所得
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+	# 推定
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+}
+
+
+# ===== 利沃尼亚与普鲁士 =====
+oe_late_culture_livonian_members_effect = {
+	culture:latgalian ?= { $EFFECT$ = yes }
+	culture:estonian ?= { $EFFECT$ = yes }
+	culture:prussian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_livonian_1260_effect = {
+	# 推定：利沃尼亚、条顿骑士团治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bannus }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 骑士团与主教区的石堡、修道院和庄园
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+}
+
+oe_late_culture_livonian_1337_effect = {
+	# 推定：里加、雷瓦尔等城与骑士团庄园
+	oe_late_culture_grant_effect = { INNOVATION = innovation_battlements }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_heavy_plow }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_02 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_baliffs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_craft_ordinances }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_coppicing }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_riveted_mail }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_chronicle_writing }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_horseshoes }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_arched_saddle }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_mangonel }
+}
+
+
+# ===== 芬兰与卡累利阿 =====
+oe_late_culture_finnic_members_effect = {
+	culture:finnish ?= { $EFFECT$ = yes }
+	culture:karelian ?= { $EFFECT$ = yes }
+	culture:chudic ?= { $EFFECT$ = yes }
+	culture:fenni ?= { $EFFECT$ = yes }
+	culture:vepsian ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_finnic_1260_effect = {
+	# 推定：1249 年瑞典第二次芬兰征讨
+	oe_late_culture_grant_effect = { INNOVATION = innovation_bannus }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_currency_01 }
+}
+
+oe_late_culture_finnic_1337_effect = {
+	# 推定：图尔库、维堡（1293 年筑堡）
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_city_planning }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_pattern_welding }
+	# 进入早期
+	oe_late_culture_join_effect = { ERA = culture_era_early_medieval }
+	# 推定：瑞典、诺夫哥罗德治下
+	oe_late_culture_grant_effect = { INNOVATION = innovation_burhs }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_monasticism }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_manorialism }
+}
+
+
+# ===== 伏尔加芬人 =====
+oe_late_culture_volga_finnic_members_effect = {
+	culture:mordvin ?= { $EFFECT$ = yes }
+	culture:merya ?= { $EFFECT$ = yes }
+	culture:meshchera ?= { $EFFECT$ = yes }
+	culture:mari ?= { $EFFECT$ = yes }
+	culture:muroma ?= { $EFFECT$ = yes }
+	culture:moksha ?= { $EFFECT$ = yes }
+}
+
+oe_late_culture_volga_finnic_1337_effect = {
+	# 推定：金帐汗国括户征赋
+	oe_late_culture_grant_effect = { INNOVATION = innovation_prosperity_01 }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_gavelkind }
+	oe_late_culture_grant_effect = { INNOVATION = innovation_ledger }
 }
