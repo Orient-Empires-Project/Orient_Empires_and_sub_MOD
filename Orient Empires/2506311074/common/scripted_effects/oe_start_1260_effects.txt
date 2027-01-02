@@ -593,6 +593,74 @@ oe_start_1260_nomad_khans_effect = {
 	title:e_chagatai.holder ?= { grant_mongol_successor_nomadic_bonuses_effect = yes }
 }
 
+# 诸汗的兵力与声势。原版大蒙古国分裂时，每个继承者都得三支军队、一千金、恐怖值和“征服者”
+# （00_mongol_invasion_effects.txt 各 grant_*_effect 的末尾；留守漠北的一家不另给军队），本开局已在分裂之后，照此补给：
+#   忽必烈、别儿哥：全给
+#   阿里不哥：同原版漠北一家，不另给军队
+#   旭烈兀：开局兵力与存金已居诸汗之首，只给恐怖值与“征服者”
+#   察合台：木八剌沙年幼，只给军队与金；阿鲁忽夺位时全给（oe_toluid_alghu_takeover_effect）
+oe_start_1260_khans_strength_effect = {
+	title:e_mongol_empire.holder ?= { oe_1260_khan_full_strength_effect = yes }
+	title:e_mongolia.holder ?= {
+		add_gold = 1000
+		oe_1260_khan_conqueror_effect = yes
+	}
+	title:e_golden_horde.holder ?= {
+		oe_1260_khan_full_strength_effect = yes
+		oe_1260_khan_renounce_empire_effect = yes
+	}
+	title:e_ilkhanate.holder ?= {
+		oe_1260_khan_conqueror_effect = yes
+		oe_1260_khan_renounce_empire_effect = yes
+	}
+	title:e_chagatai.holder ?= {
+		if = {
+			limit = { is_adult = yes }
+			oe_1260_khan_full_strength_effect = yes
+		}
+		else = {
+			spawn_mongol_successor_state_troops_effect = yes
+			add_gold = 1000
+		}
+		oe_1260_khan_renounce_empire_effect = yes
+	}
+}
+
+# 人物作用域，下同
+oe_1260_khan_full_strength_effect = {
+	spawn_mongol_successor_state_troops_effect = yes
+	add_gold = 1000
+	oe_1260_khan_conqueror_effect = yes
+}
+
+oe_1260_khan_conqueror_effect = {
+	add_dread = 100
+	if = {
+		limit = {
+			NOT = {
+				any_owned_story = { story_type = story_conqueror }
+			}
+		}
+		create_story = story_conqueror
+	}
+}
+
+# 成吉思汗诸孙因血统自带对大蒙古国、蒙古两个头衔的宣称。“征服者”先打王国级以上的宣称战争，
+# 留着这两条，AI 的别儿哥会一战并吞整个大蒙古国。史实金帐、伊利、察合台三家各奉一方为大汗，没有自立为大汗的，故撤去。玩家不动
+oe_1260_khan_renounce_empire_effect = {
+	if = {
+		limit = { is_ai = yes }
+		if = {
+			limit = { has_claim_on = title:e_mongol_empire }
+			remove_claim = title:e_mongol_empire
+		}
+		if = {
+			limit = { has_claim_on = title:e_mongolia }
+			remove_claim = title:e_mongolia
+		}
+	}
+}
+
 # 直属封臣仍超出上限的，提到五级（人物作用域）。开局次日与汗位之争结算后各复核一次
 oe_start_1260_nomad_vassal_limit_effect = {
 	if = {
@@ -1715,6 +1783,8 @@ oe_toluid_alghu_takeover_effect = {
 				set_realm_capital = title:c_iliq
 			}
 			grant_mongol_successor_nomadic_bonuses_effect = yes
+			oe_1260_khan_full_strength_effect = yes
+			oe_1260_khan_renounce_empire_effect = yes
 			oe_1260_flag_sync_realm_effect = yes
 			oe_toluid_acclaim_effect = {
 				KHAN = scope:oe_toluid_north
