@@ -1,5 +1,5 @@
-﻿# [OE] 宋金战局里给两国君主用的决议，决议窗口里单列一组“宋金决议”（oe_song_jin，见 common/decision_group_types），组内按战和、都城、兵权、和战之议排列；显示在故事面板上（宋方面板 oe_story_song_jin_war、金方面板 oe_story_jurchen_southern_invasion；
-# 南北对峙期的精简面板 oe_story_song_jin_standoff_song、oe_story_song_jin_standoff_jin 上的决议在文件末尾）
+﻿# [OE] 宋金战局里给两国君主、前线将帅、朝臣用的决议，只列在故事面板上（宋方面板 oe_story_song_jin_war、金方面板 oe_story_jurchen_southern_invasion、将帅面板 oe_story_song_jin_general、
+# 朝议面板 oe_story_song_jin_court；南北对峙期的精简面板 oe_story_song_jin_standoff_song、oe_story_song_jin_standoff_jin 上的决议在文件后半），is_invisible = yes 使其不再重复列入决议窗口。
 
 # 命将北伐（天子）：由前线将帅领兵，以“收复失地”对金帝宣战，目标为面板上的本轮北伐目标。AI 天子不用这个决议，由宋方故事按概率议定
 oe_sj_northern_expedition_decision = {
@@ -7,6 +7,7 @@ oe_sj_northern_expedition_decision = {
 		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
 	}
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 100
 
 	is_shown = {
@@ -98,12 +99,14 @@ oe_sj_northern_expedition_decision = {
 	}
 }
 
-# 起用主战派、起用主和派（两国君主）：花威望把本国的和战之议推向一端（仿钢铁雄心里花政治点数推派系平衡）。AI 不用
-oe_sj_promote_hawks_decision = {
+# 进退臣僚（两国君主）：起用主战派或主和派，花威望把本国的和战之议推向一端（仿钢铁雄心里花政治点数推派系平衡）。AI 不用
+oe_sj_adjust_court_decision = {
 	picture = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
+
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 70
 	cooldown = { years = 3 }
 
@@ -127,25 +130,41 @@ oe_sj_promote_hawks_decision = {
 		prestige = oe_sj_court_promote_cost_value
 	}
 
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
+
+		item = {
+			value = oe_sj_option_hawks
+			localization = oe_sj_option_hawks
+			current_description = oe_sj_option_hawks_desc
+			icon = "gfx/interface/icons/message_feed/war.dds"
+			ai_chance = { value = 10 }
+		}
+		item = {
+			value = oe_sj_option_doves
+			localization = oe_sj_option_doves
+			current_description = oe_sj_option_doves_desc
+			icon = "gfx/interface/icons/message_feed/diplomacy.dds"
+			ai_chance = { value = 5 }
+		}
+	}
+
 	effect = {
-		custom_tooltip = oe_sj_promote_hawks_decision_effect_tt
-		custom_tooltip = oe_sj_promote_shared_cooldown_tt
-		hidden_effect = {
-			# 与“起用主和派”共用冷却
-			add_decision_cooldown = oe_sj_promote_doves_decision
-			if = {
-				limit = {
-					any_owned_story = {
-						OR = {
-							story_type = oe_story_song_jin_war
-							story_type = oe_story_song_jin_standoff_song
-						}
-					}
-				}
-				oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_promote_push_value }
+		if = {
+			limit = { scope:oe_sj_option_hawks ?= yes }
+			custom_tooltip = oe_sj_option_hawks_effect_tt
+			hidden_effect = {
+				oe_sj_adjust_own_court_effect = { VALUE = oe_sj_court_promote_push_value }
 			}
-			else = {
-				oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_promote_push_value }
+		}
+		else_if = {
+			limit = { scope:oe_sj_option_doves ?= yes }
+			custom_tooltip = oe_sj_option_doves_effect_tt
+			hidden_effect = {
+				oe_sj_adjust_own_court_effect = { VALUE = oe_sj_court_promote_dove_push_value }
 			}
 		}
 	}
@@ -153,67 +172,9 @@ oe_sj_promote_hawks_decision = {
 	ai_potential = {
 		always = no
 	}
+
 	ai_check_interval = 0
-	ai_will_do = {
-		base = 0
-	}
-}
 
-oe_sj_promote_doves_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
-	}
-	decision_group_type = oe_song_jin
-	sort_order = 69
-	cooldown = { years = 3 }
-
-	is_shown = {
-		any_owned_story = {
-			OR = {
-				story_type = oe_story_song_jin_war
-				story_type = oe_story_jurchen_southern_invasion
-				story_type = oe_story_song_jin_standoff_song
-				story_type = oe_story_song_jin_standoff_jin
-			}
-		}
-		oe_sj_engaged_trigger = yes
-	}
-
-	is_valid_showing_failures_only = {
-		is_available_adult = yes
-	}
-
-	cost = {
-		prestige = oe_sj_court_promote_cost_value
-	}
-
-	effect = {
-		custom_tooltip = oe_sj_promote_doves_decision_effect_tt
-		custom_tooltip = oe_sj_promote_shared_cooldown_tt
-		hidden_effect = {
-			# 与“起用主战派”共用冷却
-			add_decision_cooldown = oe_sj_promote_hawks_decision
-			if = {
-				limit = {
-					any_owned_story = {
-						OR = {
-							story_type = oe_story_song_jin_war
-							story_type = oe_story_song_jin_standoff_song
-						}
-					}
-				}
-				oe_sj_court_change_effect = { SIDE = song VALUE = oe_sj_court_promote_dove_push_value }
-			}
-			else = {
-				oe_sj_court_change_effect = { SIDE = jin VALUE = oe_sj_court_promote_dove_push_value }
-			}
-		}
-	}
-
-	ai_potential = {
-		always = no
-	}
-	ai_check_interval = 0
 	ai_will_do = {
 		base = 0
 	}
@@ -227,6 +188,7 @@ oe_sj_request_campaign_decision = {
 		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
 	}
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 100
 	cooldown = { years = 2 }
 
@@ -501,6 +463,7 @@ oe_sj_recall_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 95
 
 	is_shown = {
@@ -650,6 +613,7 @@ oe_sj_break_treaty_north_decision = {
 	selection_tooltip = oe_sj_break_treaty_north_decision_tooltip
 	confirm_text = oe_sj_break_treaty_north_decision_confirm
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 100
 
 	is_shown = {
@@ -754,6 +718,7 @@ oe_sj_break_treaty_south_decision = {
 	selection_tooltip = oe_sj_break_treaty_south_decision_tooltip
 	confirm_text = oe_sj_break_treaty_south_decision_confirm
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 100
 
 	is_shown = {
@@ -833,6 +798,7 @@ oe_sj_depose_puppet_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 85
 	cooldown = { years = 5 }
 
@@ -870,12 +836,14 @@ oe_sj_depose_puppet_decision = {
 	}
 }
 
-# 上疏（玩家是两国的朝臣或前线将帅）：推动本朝的和战之议，立即推一次，此后一年每月再推（oe_sj_petition_effect）
-oe_sj_petition_war_decision = {
+# 上疏论和战（玩家是两国的朝臣或前线将帅）：主战或主和，推动本朝的和战之议，立即推一次，此后一年每月再推（oe_sj_petition_effect）
+oe_sj_petition_decision = {
 	picture = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
+
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 68
 	cooldown = { years = 2 }
 
@@ -900,75 +868,57 @@ oe_sj_petition_war_decision = {
 		prestige = oe_sj_petition_cost_value
 	}
 
-	effect = {
-		custom_tooltip = oe_sj_petition_war_decision_effect_tt
-		custom_tooltip = oe_sj_petition_shared_cooldown_tt
-		hidden_effect = {
-			# 与“上疏主和”共用冷却
-			add_decision_cooldown = oe_sj_petition_peace_decision
-			oe_sj_petition_effect = { KIND = war DIRECTION = 1 HAWKS = oe_sj_petition_allied_opinion DOVES = oe_sj_petition_opposed_opinion }
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
+
+		item = {
+			value = oe_sj_option_war
+			localization = oe_sj_option_war
+			current_description = oe_sj_option_war_desc
+			icon = "gfx/interface/icons/message_feed/war.dds"
+			ai_chance = { value = 10 }
+		}
+		item = {
+			value = oe_sj_option_peace
+			localization = oe_sj_option_peace
+			current_description = oe_sj_option_peace_desc
+			icon = "gfx/interface/icons/message_feed/diplomacy.dds"
+			ai_chance = { value = 5 }
 		}
 	}
 
-	ai_potential = {
-		always = no
-	}
-	ai_check_interval = 0
-	ai_will_do = {
-		base = 0
-	}
-}
-
-# 上疏（玩家是两国的朝臣或前线将帅）：推动本朝的和战之议，立即推一次，此后一年每月再推（oe_sj_petition_effect）
-oe_sj_petition_peace_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
-	}
-	decision_group_type = oe_song_jin
-	sort_order = 67
-	cooldown = { years = 2 }
-
-	is_shown = {
-		any_owned_story = {
-			OR = {
-				story_type = oe_story_song_jin_general
-				story_type = oe_story_song_jin_court
-			}
-		}
-		oe_sj_engaged_trigger = yes
-		# 面板每月才自查一次，这里即时核对身份：已独立、转投别国或已即位的不能再上疏
-		oe_sj_rulers_trigger = yes
-		oe_sj_petitioner_trigger = yes
-	}
-
-	is_valid_showing_failures_only = {
-		is_available_adult = yes
-	}
-
-	cost = {
-		prestige = oe_sj_petition_cost_value
-	}
-
 	effect = {
-		custom_tooltip = oe_sj_petition_peace_decision_effect_tt
 		if = {
-			limit = {
-				any_secret = { secret_type = oe_secret_jin_collaborator }
+			limit = { scope:oe_sj_option_war ?= yes }
+			custom_tooltip = oe_sj_option_war_effect_tt
+			hidden_effect = {
+				oe_sj_petition_effect = { KIND = war DIRECTION = 1 HAWKS = oe_sj_petition_allied_opinion DOVES = oe_sj_petition_opposed_opinion }
 			}
-			custom_tooltip = oe_sj_petition_peace_pact_tt
 		}
-		custom_tooltip = oe_sj_petition_shared_cooldown_tt
-		hidden_effect = {
-			# 与“上疏主战”共用冷却
-			add_decision_cooldown = oe_sj_petition_war_decision
-			oe_sj_petition_effect = { KIND = peace DIRECTION = -1 HAWKS = oe_sj_petition_opposed_opinion DOVES = oe_sj_petition_allied_opinion }
+		else_if = {
+			limit = { scope:oe_sj_option_peace ?= yes }
+			custom_tooltip = oe_sj_option_peace_effect_tt
+			if = {
+				limit = {
+					any_secret = { secret_type = oe_secret_jin_collaborator }
+				}
+				custom_tooltip = oe_sj_petition_peace_pact_tt
+			}
+			hidden_effect = {
+				oe_sj_petition_effect = { KIND = peace DIRECTION = -1 HAWKS = oe_sj_petition_opposed_opinion DOVES = oe_sj_petition_allied_opinion }
+			}
 		}
 	}
 
 	ai_potential = {
 		always = no
 	}
+
 	ai_check_interval = 0
+
 	ai_will_do = {
 		base = 0
 	}
@@ -980,6 +930,7 @@ oe_sj_collude_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 66
 	cooldown = { years = 3 }
 
@@ -1038,6 +989,7 @@ oe_sj_use_leverage_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
 	decision_group_type = oe_song_jin
+	is_invisible = yes
 	sort_order = 65
 
 	is_shown = {
