@@ -1,119 +1,105 @@
 ﻿# OE：都护府内附（2026-12）
-# “重建四方都护府”只设都护府、不动法理；满足门槛后由天子用下面两个决议改动法理。
+# “重建四方都护府”只设都护府、不动法理；满足门槛后由天子用决议“边地改隶”改动法理，一处一个选项，
+# 各处何时列出、何时可以施行见 oe_protectorate_triggers.txt 的 oe_borderland_*_listed_trigger、oe_borderland_*_ready_trigger。
 #   安东内附：e_andong 整个挂到天下之下。原版成吉思汗霸权有整帝国改挂的先例（09_mpo_greatest_of_khans_effects.txt）。
 #     其余四个都护府帝国不开放：e_mongolia 含西伯利亚南部，e_kambuja、e_persia、e_byzantium 离天下太远。
 #   于阗改隶雍凉：k_khotan 从图兰 e_turan 改挂雍凉 e_yongliang。单个王国只走手写白名单，不按相邻自动判断。
 # 内附基本单向（原版没有把帝国挂回“不属于任何霸权”的先例），所以门槛从严。
 
-oe_protectorate_integrate_andong_decision = {
+# 边地改隶（天子，玩家或 AI）。选项的 ai_chance：条件具备的才有分，AI 与默认选中的都是条件具备的一处
+oe_borderland_decision = {
 	picture = {
 		reference = "gfx/interface/illustrations/decisions/decision_destiny_goal.dds"
 	}
-	decision_group_type = imperial
+	decision_group_type = major
 
 	is_shown = {
 		has_title = title:h_china
-		title:e_andong = {
-			has_variable = oe_protectorate
-			NOT = { target_is_de_jure_liege_or_above = title:h_china }
-		}
-	}
-
-	is_valid = {
-		custom_tooltip = {
-			text = oe_protectorate_integrate_andong_decision_years_tt
-			title:e_andong = {
-				NOT = { has_variable = oe_protectorate_maturing }
-			}
-		}
-		custom_tooltip = {
-			text = oe_protectorate_integrate_andong_decision_control_tt
-			title:e_andong = {
-				any_de_jure_county = {
-					percent >= 0.8
-					holder ?= { top_liege = root }
-				}
-			}
-		}
-		custom_tooltip = {
-			text = oe_protectorate_integrate_andong_decision_culture_tt
-			title:e_andong = {
-				any_de_jure_county = {
-					percent > 0.5
-					oe_protectorate_sinicized_county_trigger = yes
-				}
-			}
+		OR = {
+			oe_borderland_andong_listed_trigger = yes
+			oe_borderland_khotan_listed_trigger = yes
 		}
 	}
 
 	is_valid_showing_failures_only = {
 		is_capable_adult = yes
-	}
-
-	effect = {
-		custom_tooltip = oe_protectorate_integrate_andong_decision_effect_tt
-		hidden_effect = {
-			title:e_andong = {
-				set_de_jure_liege_title = title:h_china
-				oe_protectorate_lapse_effect = yes
-			}
-		}
-	}
-
-	ai_check_interval_by_tier = {
-		barony = 0
-		county = 0
-		duchy = 0
-		kingdom = 0
-		empire = 0
-		hegemony = 12
-	}
-	ai_potential = {
-		always = yes
-	}
-	ai_will_do = {
-		base = 100
-	}
-}
-
-oe_protectorate_annex_khotan_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/decisions/decision_destiny_goal.dds"
-	}
-	decision_group_type = imperial
-
-	is_shown = {
-		has_title = title:h_china
-		title:k_khotan = {
-			NOT = { target_is_de_jure_liege_or_above = title:e_yongliang }
-			any_de_jure_county = {
-				holder ?= { top_liege = root }
-			}
-		}
-	}
-
-	is_valid = {
-		completely_controls = title:k_khotan
 		custom_tooltip = {
-			text = oe_protectorate_annex_khotan_decision_culture_tt
-			title:k_khotan = {
-				any_de_jure_county = {
-					percent > 0.5
-					oe_protectorate_sinicized_county_trigger = yes
+			text = oe_borderland_decision_any_tt
+			OR = {
+				AND = {
+					oe_borderland_andong_listed_trigger = yes
+					oe_borderland_andong_ready_trigger = yes
+				}
+				AND = {
+					oe_borderland_khotan_listed_trigger = yes
+					oe_borderland_khotan_ready_trigger = yes
 				}
 			}
 		}
 	}
 
-	is_valid_showing_failures_only = {
-		is_capable_adult = yes
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
+
+		item = {
+			value = oe_borderland_andong
+			localization = oe_borderland_andong
+			current_description = oe_borderland_andong_desc
+			icon = "gfx/interface/icons/message_feed/titles.dds"
+			is_shown = { oe_borderland_andong_listed_trigger = yes }
+			is_valid = { oe_borderland_andong_ready_trigger = yes }
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_borderland_andong_listed_trigger = yes
+						oe_borderland_andong_ready_trigger = yes
+					}
+					add = 20
+				}
+			}
+		}
+		item = {
+			value = oe_borderland_khotan
+			localization = oe_borderland_khotan
+			current_description = oe_borderland_khotan_desc
+			icon = "gfx/interface/icons/message_feed/governor.dds"
+			is_shown = { oe_borderland_khotan_listed_trigger = yes }
+			is_valid = { oe_borderland_khotan_ready_trigger = yes }
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_borderland_khotan_listed_trigger = yes
+						oe_borderland_khotan_ready_trigger = yes
+					}
+					add = 10
+				}
+			}
+		}
 	}
 
 	effect = {
-		custom_tooltip = oe_protectorate_annex_khotan_decision_effect_tt
-		hidden_effect = {
-			title:k_khotan = {
-				set_de_jure_liege_title = title:e_yongliang
+		if = {
+			limit = { scope:oe_borderland_andong ?= yes }
+			custom_tooltip = oe_borderland_andong_effect_tt
+			hidden_effect = {
+				title:e_andong = {
+					set_de_jure_liege_title = title:h_china
+					oe_protectorate_lapse_effect = yes
+				}
+			}
+		}
+		else_if = {
+			limit = { scope:oe_borderland_khotan ?= yes }
+			custom_tooltip = oe_borderland_khotan_effect_tt
+			hidden_effect = {
+				title:k_khotan = {
+					set_de_jure_liege_title = title:e_yongliang
+				}
 			}
 		}
 	}

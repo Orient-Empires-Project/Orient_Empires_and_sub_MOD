@@ -311,3 +311,125 @@ oe_sy_coexist_over_trigger = {
 		}
 	}
 }
+
+# ---- 带选项的决议：围襄工役、救援襄阳（oe_song_yuan_decisions.txt）----
+
+# 任意作用域。某项工役还可以营建：既未建成，也不在营建中。WORK = lumen / wanshan / navy / trebuchet
+oe_sy_work_open_trigger = {
+	NOT = { has_global_variable = oe_sy_work_$WORK$ }
+	NOT = { global_var:oe_sy_work_current ?= flag:$WORK$ }
+}
+
+# 任意作用域。“筑万山城，栅灌子滩”可以列出：鹿门诸堡已成，或围城已满一年
+oe_sy_work_wanshan_listed_trigger = {
+	oe_sy_work_open_trigger = { WORK = wanshan }
+	OR = {
+		has_global_variable = oe_sy_work_lumen
+		AND = {
+			has_global_variable = oe_sy_stage_months
+			global_var:oe_sy_stage_months >= 12
+		}
+	}
+}
+
+# 任意作用域。“求回回炮”可以列出：围城已满两年
+oe_sy_work_trebuchet_listed_trigger = {
+	oe_sy_work_open_trigger = { WORK = trebuchet }
+	has_global_variable = oe_sy_stage_months
+	global_var:oe_sy_stage_months >= 24
+}
+
+# 任意作用域。“求回回炮”可以动工：围城已满四年，或已满三年而围困不低于 75
+oe_sy_work_trebuchet_ready_trigger = {
+	has_global_variable = oe_sy_stage_months
+	has_global_variable = oe_sy_encircle
+	OR = {
+		global_var:oe_sy_stage_months >= 48
+		AND = {
+			global_var:oe_sy_stage_months >= 36
+			global_var:oe_sy_encircle >= 75
+		}
+	}
+}
+
+# 作用域：角色（围城方君主）。至少有一项工役可以动工，而且支应得起
+oe_sy_work_any_startable_trigger = {
+	OR = {
+		AND = {
+			treasury_or_gold >= medium_treasury_or_gold_value
+			OR = {
+				oe_sy_work_open_trigger = { WORK = lumen }
+				AND = {
+					oe_sy_work_wanshan_listed_trigger = yes
+					has_global_variable = oe_sy_stage_months
+					global_var:oe_sy_stage_months >= 12
+				}
+				AND = {
+					oe_sy_work_trebuchet_listed_trigger = yes
+					oe_sy_work_trebuchet_ready_trigger = yes
+				}
+			}
+		}
+		AND = {
+			treasury_or_gold >= major_treasury_or_gold_value
+			oe_sy_work_open_trigger = { WORK = navy }
+		}
+	}
+}
+
+# 作用域：角色（救援襄阳的施行人）。首相、京湖帅具奏请行时，天子的国库足以支应；天子本人的花费由决议的 cost 核对。COST、MULT 为脚本值
+oe_sy_aid_state_treasury_trigger = {
+	trigger_if = {
+		limit = { oe_sy_is_song_ruler_trigger = no }
+		custom_tooltip = {
+			text = oe_sy_decision_state_treasury_tt
+			title:h_china.holder ?= {
+				treasury_or_gold >= {
+					value = $COST$
+					multiply = $MULT$
+				}
+			}
+		}
+	}
+}
+
+# 作用域：角色（救援襄阳的施行人）。支应得起：天子看国库，首相、京湖帅看威望与天子的国库
+oe_sy_aid_payable_trigger = {
+	trigger_if = {
+		limit = { oe_sy_is_song_ruler_trigger = yes }
+		treasury_or_gold >= {
+			value = $COST$
+			multiply = $MULT$
+		}
+	}
+	trigger_else = {
+		prestige >= $PRESTIGE$
+		title:h_china.holder ?= {
+			treasury_or_gold >= {
+				value = $COST$
+				multiply = $MULT$
+			}
+		}
+	}
+}
+
+# 作用域：角色（救援襄阳的施行人）。至少有一项援襄之策可以施行，而且支应得起
+oe_sy_aid_any_available_trigger = {
+	OR = {
+		AND = {
+			NOT = { has_global_variable = oe_sy_relief_cooldown }
+			oe_sy_aid_payable_trigger = { COST = medium_treasury_or_gold_value MULT = oe_sy_relief_cost_mult_value PRESTIGE = medium_prestige_value }
+		}
+		AND = {
+			OR = {
+				NOT = { has_global_variable = oe_sy_panel_grain_cooldown }
+				AND = {
+					NOT = { has_global_variable = oe_sy_ev_volunteers }
+					has_global_variable = oe_sy_encircle
+					global_var:oe_sy_encircle >= 45
+				}
+			}
+			oe_sy_aid_payable_trigger = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value PRESTIGE = minor_prestige_value }
+		}
+	}
+}

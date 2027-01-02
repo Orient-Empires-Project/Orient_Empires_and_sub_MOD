@@ -1,7 +1,9 @@
-﻿# [OE] 南宋故事的决议，都列在故事面板上（common/story_cycles/oe_story_song_yuan.txt）
+﻿# [OE] 南宋故事的决议，只列在故事面板上（common/story_cycles/oe_story_song_yuan.txt），is_invisible = yes 使其不再重复列入决议窗口
+# 分组 oe_song_yuan 默认勾选“在此决议可用时通知”，可执行时有提醒，点提醒即打开该决议
 # AI 一律不用：AI 的筑堡、急攻、援襄、运粮等由每月结算代办（oe_sy_siege_monthly_effect）
 # 建国号大元的决议 oe_sy_found_yuan_decision 在 oe_song_yuan_end_decisions.txt
 # 改动围困、专权、阶段的决议，效果末尾刷新一次面板，免得等到下次月结才见新数
+# 带选项的决议，选项的 ai_chance 只用来定打开时默认选中哪一项；是否提醒也按默认那一项判断，所以先取眼下能办、花得起的
 
 ############################################
 # 大蒙古国之主
@@ -14,6 +16,7 @@ oe_sy_reopen_plan_decision = {
 		reference = "gfx/interface/illustrations/decisions/mpo_decision_confederation.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 100
 	cooldown = { years = 1 }
 
@@ -59,12 +62,18 @@ oe_sy_reopen_plan_decision = {
 	}
 }
 
-# 筑鹿门诸堡：元史卷六、卷一二八，至元五年筑白河口、鹿门山堡，断襄阳粮道
-oe_sy_build_lumen_decision = {
+# 围襄工役：四项里选一项营建，同一时间只能营建一项（oe_sy_work_current），办成的不再列出
+#   筑鹿门诸堡：元史卷六、卷一二八，至元五年筑白河口、鹿门山堡，断襄阳粮道
+#   筑万山、栅灌子滩：至元七年冬，用张弘范之策，“自是襄樊道绝”（元史卷一五六）。鹿门诸堡未成、围城未满一年时不列出
+#   造船练水军：至元七年三月，阿术、刘整请教水军七万、造战舰五千（元史卷七、卷一六一）
+#   求回回炮：至元八年遣使征炮匠于宗王阿八哈，阿老瓦丁、亦思马因应诏（元史卷二〇三）。围城未满两年时不列出
+oe_sy_siege_works_decision = {
 	picture = {
 		reference = "gfx/interface/illustrations/decisions/tgp_great_wall.dds"
 	}
+
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 96
 
 	is_shown = {
@@ -72,70 +81,15 @@ oe_sy_build_lumen_decision = {
 		has_global_variable = oe_sy_active
 		oe_sy_stage_trigger = { STAGE = 2 }
 		oe_sy_is_yuan_ruler_trigger = yes
-		NOT = { has_global_variable = oe_sy_work_lumen }
-		NOT = { global_var:oe_sy_work_current ?= flag:lumen }
-	}
-
-	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_decision_no_other_work_tt
-			NOT = { has_global_variable = oe_sy_work_current }
-		}
-	}
-
-	is_valid_showing_failures_only = {
-		is_imprisoned = no
-		is_incapable = no
-	}
-
-	cost = {
-		treasury_or_gold = medium_treasury_or_gold_value
-	}
-
-	effect = {
-		oe_sy_start_work_effect = { WORK = lumen }
-	}
-
-	ai_check_interval = 0
-	ai_potential = {
-		always = no
-	}
-	ai_will_do = {
-		base = 0
-	}
-}
-
-# 筑万山、栅灌子滩：至元七年冬，用张弘范之策，“自是襄樊道绝”（元史卷一五六）
-oe_sy_build_wanshan_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/decisions/decision_levy_outcasts.dds"
-	}
-	decision_group_type = oe_song_yuan
-	sort_order = 95
-
-	is_shown = {
-		is_ai = no
-		has_global_variable = oe_sy_active
-		oe_sy_stage_trigger = { STAGE = 2 }
-		oe_sy_is_yuan_ruler_trigger = yes
-		NOT = { has_global_variable = oe_sy_work_wanshan }
-		NOT = { global_var:oe_sy_work_current ?= flag:wanshan }
-		# 鹿门诸堡未成、围城未久时不列出，免得面板上决议过多
 		OR = {
-			has_global_variable = oe_sy_work_lumen
-			AND = {
-				has_global_variable = oe_sy_stage_months
-				global_var:oe_sy_stage_months >= 12
-			}
+			oe_sy_work_open_trigger = { WORK = lumen }
+			oe_sy_work_wanshan_listed_trigger = yes
+			oe_sy_work_open_trigger = { WORK = navy }
+			oe_sy_work_trebuchet_listed_trigger = yes
 		}
 	}
 
 	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_build_wanshan_decision_months_tt
-			has_global_variable = oe_sy_stage_months
-			global_var:oe_sy_stage_months >= 12
-		}
 		custom_tooltip = {
 			text = oe_sy_decision_no_other_work_tt
 			NOT = { has_global_variable = oe_sy_work_current }
@@ -145,142 +99,155 @@ oe_sy_build_wanshan_decision = {
 	is_valid_showing_failures_only = {
 		is_imprisoned = no
 		is_incapable = no
+		custom_tooltip = {
+			text = oe_sy_siege_works_any_tt
+			oe_sy_work_any_startable_trigger = yes
+		}
 	}
 
 	cost = {
-		treasury_or_gold = medium_treasury_or_gold_value
+		treasury_or_gold = {
+			if = {
+				limit = { scope:oe_sy_option_navy ?= yes }
+				value = major_treasury_or_gold_value
+			}
+			else = {
+				value = medium_treasury_or_gold_value
+			}
+		}
 	}
 
-	effect = {
-		oe_sy_start_work_effect = { WORK = wanshan }
-	}
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
 
-	ai_check_interval = 0
-	ai_potential = {
-		always = no
-	}
-	ai_will_do = {
-		base = 0
-	}
-}
-
-# 造船练水军：至元七年三月，阿术、刘整请教水军七万、造战舰五千（元史卷七、卷一六一）
-oe_sy_build_navy_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/event_scenes/tgp_docks_asia.dds"
-	}
-	decision_group_type = oe_song_yuan
-	sort_order = 94
-	desc = {
-		first_valid = {
-			triggered_desc = {
-				trigger = {
-					has_global_variable = oe_sy_liu_zheng_defected
-					exists = character:oe1260_liu_zheng
-					character:oe1260_liu_zheng = {
-						is_alive = yes
-						oe_sy_yuan_side_trigger = yes
+		item = {
+			value = oe_sy_option_lumen
+			localization = oe_sy_option_lumen
+			current_description = oe_sy_option_lumen_desc
+			icon = "gfx/interface/icons/message_feed/building.dds"
+			is_shown = {
+				oe_sy_work_open_trigger = { WORK = lumen }
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = { oe_sy_work_open_trigger = { WORK = lumen } }
+					add = 40
+				}
+			}
+		}
+		item = {
+			value = oe_sy_option_wanshan
+			localization = oe_sy_option_wanshan
+			current_description = oe_sy_option_wanshan_desc
+			icon = "gfx/interface/icons/message_feed/siege.dds"
+			is_shown = { oe_sy_work_wanshan_listed_trigger = yes }
+			is_valid = {
+				custom_tooltip = {
+					text = oe_sy_option_wanshan_months_tt
+					has_global_variable = oe_sy_stage_months
+					global_var:oe_sy_stage_months >= 12
+				}
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_sy_work_wanshan_listed_trigger = yes
+						has_global_variable = oe_sy_stage_months
+						global_var:oe_sy_stage_months >= 12
 					}
-				}
-				desc = oe_sy_build_navy_decision_desc_liu_zheng
-			}
-			desc = oe_sy_build_navy_decision_desc
-		}
-	}
-
-	is_shown = {
-		is_ai = no
-		has_global_variable = oe_sy_active
-		oe_sy_stage_trigger = { STAGE = 2 }
-		oe_sy_is_yuan_ruler_trigger = yes
-		NOT = { has_global_variable = oe_sy_work_navy }
-		NOT = { global_var:oe_sy_work_current ?= flag:navy }
-	}
-
-	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_decision_no_other_work_tt
-			NOT = { has_global_variable = oe_sy_work_current }
-		}
-	}
-
-	is_valid_showing_failures_only = {
-		is_imprisoned = no
-		is_incapable = no
-	}
-
-	cost = {
-		treasury_or_gold = major_treasury_or_gold_value
-	}
-
-	effect = {
-		oe_sy_start_work_effect = { WORK = navy }
-	}
-
-	ai_check_interval = 0
-	ai_potential = {
-		always = no
-	}
-	ai_will_do = {
-		base = 0
-	}
-}
-
-# 求回回炮：至元八年遣使征炮匠于宗王阿八哈，阿老瓦丁、亦思马因应诏（元史卷二〇三）
-oe_sy_request_trebuchet_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/decisions/tgp_silk_road.dds"
-	}
-	decision_group_type = oe_song_yuan
-	sort_order = 93
-
-	is_shown = {
-		is_ai = no
-		has_global_variable = oe_sy_active
-		oe_sy_stage_trigger = { STAGE = 2 }
-		oe_sy_is_yuan_ruler_trigger = yes
-		NOT = { has_global_variable = oe_sy_work_trebuchet }
-		NOT = { global_var:oe_sy_work_current ?= flag:trebuchet }
-		has_global_variable = oe_sy_stage_months
-		global_var:oe_sy_stage_months >= 24
-	}
-
-	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_request_trebuchet_decision_ready_tt
-			has_global_variable = oe_sy_stage_months
-			has_global_variable = oe_sy_encircle
-			OR = {
-				global_var:oe_sy_stage_months >= 48
-				AND = {
-					global_var:oe_sy_stage_months >= 36
-					global_var:oe_sy_encircle >= 75
+					add = 30
 				}
 			}
 		}
-		custom_tooltip = {
-			text = oe_sy_decision_no_other_work_tt
-			NOT = { has_global_variable = oe_sy_work_current }
+		item = {
+			value = oe_sy_option_navy
+			localization = oe_sy_option_navy
+			current_description = {
+				first_valid = {
+					triggered_desc = {
+						trigger = {
+							has_global_variable = oe_sy_liu_zheng_defected
+							exists = character:oe1260_liu_zheng
+							character:oe1260_liu_zheng = {
+								is_alive = yes
+								oe_sy_yuan_side_trigger = yes
+							}
+						}
+						desc = oe_sy_option_navy_desc_liu_zheng
+					}
+					desc = oe_sy_option_navy_desc
+				}
+			}
+			icon = "gfx/interface/icons/message_feed/travel_mixed.dds"
+			is_shown = {
+				oe_sy_work_open_trigger = { WORK = navy }
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_sy_work_open_trigger = { WORK = navy }
+						treasury_or_gold >= major_treasury_or_gold_value
+					}
+					add = 20
+				}
+			}
+		}
+		item = {
+			value = oe_sy_option_trebuchet
+			localization = oe_sy_option_trebuchet
+			current_description = oe_sy_option_trebuchet_desc
+			icon = "gfx/interface/icons/court_position_types/siege_engineer_court_position.dds"
+			is_shown = { oe_sy_work_trebuchet_listed_trigger = yes }
+			is_valid = {
+				custom_tooltip = {
+					text = oe_sy_option_trebuchet_ready_tt
+					oe_sy_work_trebuchet_ready_trigger = yes
+				}
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_sy_work_trebuchet_listed_trigger = yes
+						oe_sy_work_trebuchet_ready_trigger = yes
+					}
+					add = 50
+				}
+			}
 		}
 	}
 
-	is_valid_showing_failures_only = {
-		is_imprisoned = no
-		is_incapable = no
-	}
-
-	cost = {
-		treasury_or_gold = medium_treasury_or_gold_value
-	}
-
 	effect = {
-		oe_sy_start_work_effect = { WORK = trebuchet }
+		if = {
+			limit = { scope:oe_sy_option_lumen ?= yes }
+			oe_sy_start_work_effect = { WORK = lumen }
+		}
+		else_if = {
+			limit = { scope:oe_sy_option_wanshan ?= yes }
+			oe_sy_start_work_effect = { WORK = wanshan }
+		}
+		else_if = {
+			limit = { scope:oe_sy_option_navy ?= yes }
+			oe_sy_start_work_effect = { WORK = navy }
+		}
+		else_if = {
+			limit = { scope:oe_sy_option_trebuchet ?= yes }
+			oe_sy_start_work_effect = { WORK = trebuchet }
+		}
 	}
 
 	ai_check_interval = 0
+
 	ai_potential = {
 		always = no
 	}
+
 	ai_will_do = {
 		base = 0
 	}
@@ -292,6 +259,7 @@ oe_sy_assault_decision = {
 		reference = "gfx/interface/illustrations/decisions/decision_siege_warfare.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 90
 
 	is_shown = {
@@ -345,6 +313,7 @@ oe_sy_early_conquest_decision = {
 		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 100
 
 	is_shown = {
@@ -399,13 +368,18 @@ oe_sy_early_conquest_decision = {
 # 宋帝、首相、京湖帅
 ############################################
 
-# 遣将援襄：每年一次，胜负由 oe_sy_send_relief_effect 结算
-# 花费随师臣专权与援襄号令增减（oe_sy_relief_cost_mult_value）：专权重则筹款快；专任一帅须另筹客军粮饷，诸军分领则由各军自带军资
-oe_sy_send_relief_decision = {
+# 救援襄阳：三项里选一项办理，各有间隔
+#   遣将援襄：每年一次，胜负由 oe_sy_send_relief_effect 结算。花费随师臣专权与援襄号令增减（oe_sy_relief_cost_mult_value）：专权重则筹款快；专任一帅须另筹客军粮饷，诸军分领则由各军自带军资
+#   犒师运粮：每年一次。宋史卷四六逐年记犒赏襄郢戍军；咸淳五年夏贵乘水涨送衣粮至襄阳城下。花费随师臣专权增减（oe_sy_supply_cost_mult_value）
+#   募死士入援：张顺、张贵事（宋史卷四五〇、齐东野语卷一八），一局一次。花费同上
+# 天子动用国库；首相、京湖帅具奏请行，花的是威望，钱粮仍由天子的国库支出（oe_sy_aid_state_cost_effect）
+oe_sy_aid_xiangyang_decision = {
 	picture = {
 		reference = "gfx/interface/illustrations/event_scenes/tgp_camp_asia.dds"
 	}
+
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 100
 
 	is_shown = {
@@ -419,275 +393,179 @@ oe_sy_send_relief_decision = {
 		}
 	}
 
-	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_send_relief_decision_cooldown_tt
-			NOT = { has_global_variable = oe_sy_relief_cooldown }
-		}
-		trigger_if = {
-			limit = { oe_sy_is_song_ruler_trigger = no }
-			custom_tooltip = {
-				text = oe_sy_decision_state_treasury_tt
-				title:h_china.holder ?= {
-					treasury_or_gold >= {
-						value = medium_treasury_or_gold_value
-						multiply = oe_sy_relief_cost_mult_value
-					}
-				}
-			}
-		}
-	}
-
 	is_valid_showing_failures_only = {
 		is_imprisoned = no
 		is_incapable = no
+		custom_tooltip = {
+			text = oe_sy_aid_xiangyang_any_tt
+			oe_sy_aid_any_available_trigger = yes
+		}
 	}
 
-	# 天子动用国库；首相、京湖帅具奏请行，花的是威望，钱粮仍由天子的国库支出（见效果）
 	cost = {
 		treasury_or_gold = {
-			value = medium_treasury_or_gold_value
-			multiply = oe_sy_relief_cost_mult_value
 			if = {
 				limit = { oe_sy_is_song_ruler_trigger = no }
-				multiply = 0
+				value = 0
+			}
+			else_if = {
+				limit = { scope:oe_sy_option_relief ?= yes }
+				value = medium_treasury_or_gold_value
+				multiply = oe_sy_relief_cost_mult_value
+			}
+			else = {
+				value = minor_treasury_or_gold_value
+				multiply = oe_sy_supply_cost_mult_value
 			}
 		}
 		prestige = {
-			value = 0
 			if = {
-				limit = { oe_sy_is_song_ruler_trigger = no }
-				add = medium_prestige_value
+				limit = { oe_sy_is_song_ruler_trigger = yes }
+				value = 0
+			}
+			else_if = {
+				limit = { scope:oe_sy_option_relief ?= yes }
+				value = medium_prestige_value
+			}
+			else = {
+				value = minor_prestige_value
+			}
+		}
+	}
+
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
+
+		item = {
+			value = oe_sy_option_relief
+			localization = oe_sy_option_relief
+			current_description = oe_sy_option_relief_desc
+			icon = "gfx/interface/icons/message_feed/soldier.dds"
+			is_valid = {
+				custom_tooltip = {
+					text = oe_sy_option_relief_cooldown_tt
+					NOT = { has_global_variable = oe_sy_relief_cooldown }
+				}
+				oe_sy_aid_state_treasury_trigger = { COST = medium_treasury_or_gold_value MULT = oe_sy_relief_cost_mult_value }
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						NOT = { has_global_variable = oe_sy_relief_cooldown }
+						oe_sy_aid_payable_trigger = { COST = medium_treasury_or_gold_value MULT = oe_sy_relief_cost_mult_value PRESTIGE = medium_prestige_value }
+					}
+					add = 30
+				}
+			}
+		}
+		item = {
+			value = oe_sy_option_grain
+			localization = oe_sy_option_grain
+			current_description = oe_sy_option_grain_desc
+			icon = "gfx/interface/icons/icon_supplies.dds"
+			is_valid = {
+				custom_tooltip = {
+					text = oe_sy_option_grain_cooldown_tt
+					NOT = { has_global_variable = oe_sy_panel_grain_cooldown }
+				}
+				oe_sy_aid_state_treasury_trigger = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value }
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						NOT = { has_global_variable = oe_sy_panel_grain_cooldown }
+						oe_sy_aid_payable_trigger = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value PRESTIGE = minor_prestige_value }
+					}
+					add = 20
+				}
+			}
+		}
+		item = {
+			value = oe_sy_option_volunteers
+			localization = oe_sy_option_volunteers
+			current_description = oe_sy_option_volunteers_desc
+			icon = "gfx/interface/icons/message_feed/knight.dds"
+			is_shown = {
+				NOT = { has_global_variable = oe_sy_ev_volunteers }
+			}
+			is_valid = {
+				custom_tooltip = {
+					text = oe_sy_option_volunteers_encircle_tt
+					has_global_variable = oe_sy_encircle
+					global_var:oe_sy_encircle >= 45
+				}
+				oe_sy_aid_state_treasury_trigger = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value }
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						NOT = { has_global_variable = oe_sy_ev_volunteers }
+						has_global_variable = oe_sy_encircle
+						global_var:oe_sy_encircle >= 45
+						oe_sy_aid_payable_trigger = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value PRESTIGE = minor_prestige_value }
+					}
+					add = 25
+				}
 			}
 		}
 	}
 
 	effect = {
 		if = {
-			limit = {
-				oe_sy_is_song_ruler_trigger = no
-				exists = title:h_china.holder
-			}
-			title:h_china.holder = {
-				remove_treasury_or_gold = {
-					value = medium_treasury_or_gold_value
-					multiply = oe_sy_relief_cost_mult_value
-				}
-			}
-		}
-		if = {
-			limit = { global_var:oe_sy_relief_command ?= flag:divided }
-			custom_tooltip = oe_sy_send_relief_decision_divided_tt
-		}
-		else_if = {
-			limit = { global_var:oe_sy_relief_command ?= flag:unified }
-			custom_tooltip = oe_sy_send_relief_decision_unified_tt
-		}
-		else_if = {
-			limit = { global_var:oe_sy_relief_command ?= flag:veteran }
-			custom_tooltip = oe_sy_send_relief_decision_veteran_tt
-		}
-		else_if = {
-			limit = { global_var:oe_sy_relief_command ?= flag:minister }
-			custom_tooltip = oe_sy_send_relief_decision_minister_tt
-		}
-		else = {
-			custom_tooltip = oe_sy_send_relief_decision_divided_tt
-		}
-		custom_tooltip = oe_sy_send_relief_decision_effect_tt
-		oe_sy_send_relief_effect = yes
-	}
-
-	ai_check_interval = 0
-	ai_potential = {
-		always = no
-	}
-	ai_will_do = {
-		base = 0
-	}
-}
-
-# 犒师运粮：宋史卷四六逐年记犒赏襄郢戍军；咸淳五年夏贵乘水涨送衣粮至襄阳城下。花费随师臣专权增减（oe_sy_supply_cost_mult_value）
-oe_sy_send_grain_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/event_scenes/tgp_overflowing_river.dds"
-	}
-	decision_group_type = oe_song_yuan
-	sort_order = 98
-
-	is_shown = {
-		is_ai = no
-		has_global_variable = oe_sy_active
-		oe_sy_stage_trigger = { STAGE = 2 }
-		OR = {
-			oe_sy_is_song_ruler_trigger = yes
-			oe_sy_chief_minister_trigger = yes
-			oe_sy_jinghu_commander_trigger = yes
-		}
-	}
-
-	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_send_grain_decision_cooldown_tt
-			NOT = { has_global_variable = oe_sy_panel_grain_cooldown }
-		}
-		trigger_if = {
-			limit = { oe_sy_is_song_ruler_trigger = no }
-			custom_tooltip = {
-				text = oe_sy_decision_state_treasury_tt
-				title:h_china.holder ?= {
-					treasury_or_gold >= {
-						value = minor_treasury_or_gold_value
-						multiply = oe_sy_supply_cost_mult_value
-					}
-				}
-			}
-		}
-	}
-
-	is_valid_showing_failures_only = {
-		is_imprisoned = no
-		is_incapable = no
-	}
-
-	# 天子动用国库；首相、京湖帅具奏请行，花的是威望，钱粮仍由天子的国库支出（见效果）
-	cost = {
-		treasury_or_gold = {
-			value = minor_treasury_or_gold_value
-			multiply = oe_sy_supply_cost_mult_value
+			limit = { scope:oe_sy_option_relief ?= yes }
+			oe_sy_aid_state_cost_effect = { COST = medium_treasury_or_gold_value MULT = oe_sy_relief_cost_mult_value }
 			if = {
-				limit = { oe_sy_is_song_ruler_trigger = no }
-				multiply = 0
+				limit = { global_var:oe_sy_relief_command ?= flag:unified }
+				custom_tooltip = oe_sy_option_relief_unified_tt
 			}
+			else_if = {
+				limit = { global_var:oe_sy_relief_command ?= flag:veteran }
+				custom_tooltip = oe_sy_option_relief_veteran_tt
+			}
+			else_if = {
+				limit = { global_var:oe_sy_relief_command ?= flag:minister }
+				custom_tooltip = oe_sy_option_relief_minister_tt
+			}
+			else = {
+				custom_tooltip = oe_sy_option_relief_divided_tt
+			}
+			custom_tooltip = oe_sy_option_relief_effect_tt
+			oe_sy_send_relief_effect = yes
 		}
-		prestige = {
-			value = 0
-			if = {
-				limit = { oe_sy_is_song_ruler_trigger = no }
-				add = minor_prestige_value
-			}
-		}
-	}
-
-	effect = {
-		if = {
-			limit = {
-				oe_sy_is_song_ruler_trigger = no
-				exists = title:h_china.holder
-			}
-			title:h_china.holder = {
-				remove_treasury_or_gold = {
-					value = minor_treasury_or_gold_value
-					multiply = oe_sy_supply_cost_mult_value
+		else_if = {
+			limit = { scope:oe_sy_option_grain ?= yes }
+			oe_sy_aid_state_cost_effect = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value }
+			oe_sy_send_grain_effect = yes
+			custom_tooltip = oe_sy_option_grain_effect_tt
+			hidden_effect = {
+				set_global_variable = {
+					name = oe_sy_panel_grain_cooldown
+					value = yes
+					days = oe_gdays_365
 				}
+				oe_sy_refresh_panels_effect = yes
 			}
 		}
-		oe_sy_send_grain_effect = yes
-		custom_tooltip = oe_sy_send_grain_decision_effect_tt
-		hidden_effect = {
-			set_global_variable = {
-				name = oe_sy_panel_grain_cooldown
-				value = yes
-				days = oe_gdays_365
-			}
-			oe_sy_refresh_panels_effect = yes
+		else_if = {
+			limit = { scope:oe_sy_option_volunteers ?= yes }
+			oe_sy_aid_state_cost_effect = { COST = minor_treasury_or_gold_value MULT = oe_sy_supply_cost_mult_value }
+			oe_sy_send_volunteers_effect = yes
+			hidden_effect = { oe_sy_refresh_panels_effect = yes }
 		}
 	}
 
 	ai_check_interval = 0
+
 	ai_potential = {
 		always = no
 	}
-	ai_will_do = {
-		base = 0
-	}
-}
 
-# 募死士入援：张顺、张贵事（宋史卷四五〇、齐东野语卷一八），一局一次。花费同上
-oe_sy_send_volunteers_decision = {
-	picture = {
-		reference = "gfx/interface/illustrations/event_scenes/tgp_chinese_corridor_night.dds"
-	}
-	decision_group_type = oe_song_yuan
-	sort_order = 97
-
-	is_shown = {
-		is_ai = no
-		has_global_variable = oe_sy_active
-		oe_sy_stage_trigger = { STAGE = 2 }
-		NOT = { has_global_variable = oe_sy_ev_volunteers }
-		OR = {
-			oe_sy_is_song_ruler_trigger = yes
-			oe_sy_chief_minister_trigger = yes
-			oe_sy_jinghu_commander_trigger = yes
-		}
-	}
-
-	is_valid = {
-		custom_tooltip = {
-			text = oe_sy_send_volunteers_decision_encircle_tt
-			has_global_variable = oe_sy_encircle
-			global_var:oe_sy_encircle >= 45
-		}
-		trigger_if = {
-			limit = { oe_sy_is_song_ruler_trigger = no }
-			custom_tooltip = {
-				text = oe_sy_decision_state_treasury_tt
-				title:h_china.holder ?= {
-					treasury_or_gold >= {
-						value = minor_treasury_or_gold_value
-						multiply = oe_sy_supply_cost_mult_value
-					}
-				}
-			}
-		}
-	}
-
-	is_valid_showing_failures_only = {
-		is_imprisoned = no
-		is_incapable = no
-	}
-
-	# 天子动用国库；首相、京湖帅具奏请行，花的是威望，钱粮仍由天子的国库支出（见效果）
-	cost = {
-		treasury_or_gold = {
-			value = minor_treasury_or_gold_value
-			multiply = oe_sy_supply_cost_mult_value
-			if = {
-				limit = { oe_sy_is_song_ruler_trigger = no }
-				multiply = 0
-			}
-		}
-		prestige = {
-			value = 0
-			if = {
-				limit = { oe_sy_is_song_ruler_trigger = no }
-				add = minor_prestige_value
-			}
-		}
-	}
-
-	effect = {
-		if = {
-			limit = {
-				oe_sy_is_song_ruler_trigger = no
-				exists = title:h_china.holder
-			}
-			title:h_china.holder = {
-				remove_treasury_or_gold = {
-					value = minor_treasury_or_gold_value
-					multiply = oe_sy_supply_cost_mult_value
-				}
-			}
-		}
-		oe_sy_send_volunteers_effect = yes
-		hidden_effect = { oe_sy_refresh_panels_effect = yes }
-	}
-
-	ai_check_interval = 0
-	ai_potential = {
-		always = no
-	}
 	ai_will_do = {
 		base = 0
 	}
@@ -700,6 +578,7 @@ oe_sy_change_command_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_kowtow.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 94
 	cooldown = { years = 2 }
 
@@ -765,6 +644,7 @@ oe_sy_curb_minister_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_debate.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 80
 	cooldown = { years = 2 }
 
@@ -856,6 +736,7 @@ oe_sy_impeach_minister_decision = {
 		reference = "gfx/interface/illustrations/decisions/tgp_retire.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 80
 	cooldown = { years = 3 }
 
@@ -976,6 +857,7 @@ oe_sy_wax_letter_decision = {
 		reference = "gfx/interface/illustrations/event_scenes/tgp_chinese_corridor_night.dds"
 	}
 	decision_group_type = oe_song_yuan
+	is_invisible = yes
 	sort_order = 96
 	cooldown = { years = 1 }
 
@@ -989,7 +871,7 @@ oe_sy_wax_letter_decision = {
 
 	is_valid = {
 		custom_tooltip = {
-			text = oe_sy_send_relief_decision_cooldown_tt
+			text = oe_sy_option_relief_cooldown_tt
 			NOT = { has_global_variable = oe_sy_relief_cooldown }
 		}
 	}

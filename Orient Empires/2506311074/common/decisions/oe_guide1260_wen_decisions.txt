@@ -1,10 +1,11 @@
 ﻿# [OE] 《指南录》 文天祥。《文山集》卷二十一、《宋史》卷四一八。清望、乡里可用之兵及官职分歧为推演。
 
-oe_gd_letters_decision = {
+# 联络江西士民：通书郡学以积清望，或点检乡兵以聚勤王力量。两项各隔三年一次，积满 100 的不再列出
+oe_gd_wen_prepare_decision = {
 	picture = { reference = "gfx/interface/illustrations/decisions/tgp_debate.dds" }
 	decision_group_type = oe_guide1260
+	is_invisible = yes
 	sort_order = 100
-	cooldown = { years = 3 }
 	is_shown = {
 		is_ai = no
 		game_start_date = 1260.6.1
@@ -19,60 +20,124 @@ oe_gd_letters_decision = {
 		}
 		current_date < 1280.1.1
 		NOT = { has_global_variable = oe_gd_wen_ended }
-		global_var:oe_gd_repute < 100
-	}
-	is_valid = {
-		prestige >= 50
+		OR = {
+			global_var:oe_gd_repute < 100
+			global_var:oe_gd_muster < 100
+		}
 	}
 	is_valid_showing_failures_only = {
 		is_imprisoned = no
 		is_incapable = no
+		custom_tooltip = {
+			text = oe_gd_wen_prepare_any_tt
+			OR = {
+				AND = {
+					global_var:oe_gd_repute < 100
+					NOT = { has_variable = oe_gd_letters_cooldown }
+					prestige >= 50
+				}
+				AND = {
+					global_var:oe_gd_muster < 100
+					NOT = { has_variable = oe_gd_drill_cooldown }
+					gold >= 20
+				}
+			}
+		}
+	}
+	cost = {
+		prestige = {
+			value = 0
+			if = {
+				limit = { scope:oe_gd_option_letters ?= yes }
+				add = 50
+			}
+		}
+		gold = {
+			value = 0
+			if = {
+				limit = { scope:oe_gd_option_drill ?= yes }
+				add = 20
+			}
+		}
+	}
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
+		item = {
+			value = oe_gd_option_letters
+			localization = oe_gd_option_letters
+			current_description = oe_gd_option_letters_desc
+			icon = "gfx/interface/icons/message_feed/learning.dds"
+			is_shown = { global_var:oe_gd_repute < 100 }
+			is_valid = {
+				custom_tooltip = {
+					text = oe_gd_option_letters_cooldown_tt
+					NOT = { has_variable = oe_gd_letters_cooldown }
+				}
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						global_var:oe_gd_repute < 100
+						NOT = { has_variable = oe_gd_letters_cooldown }
+						prestige >= 50
+					}
+					add = 20
+				}
+			}
+		}
+		item = {
+			value = oe_gd_option_drill
+			localization = oe_gd_option_drill
+			current_description = oe_gd_option_drill_desc
+			icon = "gfx/interface/icons/message_feed/soldier.dds"
+			is_shown = { global_var:oe_gd_muster < 100 }
+			is_valid = {
+				custom_tooltip = {
+					text = oe_gd_option_drill_cooldown_tt
+					NOT = { has_variable = oe_gd_drill_cooldown }
+				}
+			}
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						global_var:oe_gd_muster < 100
+						NOT = { has_variable = oe_gd_drill_cooldown }
+						gold >= 20
+					}
+					add = 15
+				}
+			}
+		}
 	}
 	effect = {
-		add_prestige = -50
-		custom_tooltip = oe_gd_letters_decision_tooltip
-		hidden_effect = {
-			oe_gd_score_effect = { TRACK = oe_gd_repute ADD = 10 }
+		if = {
+			limit = { scope:oe_gd_option_letters ?= yes }
+			custom_tooltip = oe_gd_option_letters_effect_tt
+			hidden_effect = {
+				set_variable = {
+					name = oe_gd_letters_cooldown
+					value = yes
+					years = 3
+				}
+				oe_gd_score_effect = { TRACK = oe_gd_repute ADD = 10 }
+			}
 		}
-	}
-	ai_check_interval = 0
-	ai_potential = { always = no }
-	ai_will_do = { base = 0 }
-}
-
-oe_gd_drill_village_decision = {
-	picture = { reference = "gfx/interface/illustrations/decisions/decision_levy_outcasts.dds" }
-	decision_group_type = oe_guide1260
-	sort_order = 100
-	cooldown = { years = 3 }
-	is_shown = {
-		is_ai = no
-		game_start_date = 1260.6.1
-		has_global_variable = oe_gd_started
-		this = character:oe1260_wen_tianxiang
-		title:h_china.holder ?= {
-			dynasty ?= dynasty:zhuojun_zhao_dyn
-		}
-		oe_sy_song_side_trigger = yes
-		NOT = {
-			has_title = title:h_china
-		}
-		current_date < 1280.1.1
-		NOT = { has_global_variable = oe_gd_wen_ended }
-		global_var:oe_gd_muster < 100
-	}
-	is_valid = {
-		gold >= 20
-	}
-	is_valid_showing_failures_only = {
-		is_imprisoned = no
-		is_incapable = no
-	}
-	effect = {
-		remove_short_term_gold = 20
-		custom_tooltip = oe_gd_drill_village_decision_tooltip
-		hidden_effect = {
-			oe_gd_score_effect = { TRACK = oe_gd_muster ADD = 15 }
+		else_if = {
+			limit = { scope:oe_gd_option_drill ?= yes }
+			custom_tooltip = oe_gd_option_drill_effect_tt
+			hidden_effect = {
+				set_variable = {
+					name = oe_gd_drill_cooldown
+					value = yes
+					years = 3
+				}
+				oe_gd_score_effect = { TRACK = oe_gd_muster ADD = 15 }
+			}
 		}
 	}
 	ai_check_interval = 0
