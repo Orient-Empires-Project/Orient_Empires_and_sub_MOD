@@ -1,0 +1,97 @@
+﻿# 蒙古是否崛起（游戏规则 oe_mongol_rise）。原版不论草原局面，1180 至 1250 年每年掷一次；这里让草原局面影响概率。
+#
+# 原版 common/on_action/yearly_on_actions.txt:164-216 以 temujin_appearance_base_chance 为底，再按年份与铁木真是否在世加数。
+# 覆盖这个底值，返回“想要的总概率减去原版随后要加的数”，掷骰、设变量、派生事件仍由原版做。
+# 不预设 mongols_have_appeared：那会连“复兴罗马后蒙古来袭”（ep3_roman_restoration.0520）一并永久关掉。
+# 底值会是负数，原版加完才是最终概率；概率为零时另有一道闸，见 oe_mongol_rise_hold_effect
+
+# 原版随后要加的数，条件与 yearly_on_actions.txt:187-205 逐条相同，原版更新后要对
+oe_mongol_rise_vanilla_add_value = {
+	value = 0
+	if = {
+		limit = { current_date > 1200.1.1 }
+		add = 9
+	}
+	if = {
+		limit = { current_date > 1220.1.1 }
+		add = 10
+	}
+	if = {
+		limit = { current_date > 1235.1.1 }
+		add = 20
+	}
+	if = {
+		limit = {
+			exists = character:125501
+			character:125501 = { is_physically_able_ai_adult = yes }
+		}
+		add = 30
+	}
+}
+
+# 覆盖原版 common/script_values/00_mongol_values.txt:11
+temujin_appearance_base_chance = {
+	value = 1
+	# 原版：玩家扮演铁木真时更早成事
+	if = {
+		limit = {
+			exists = character:125501
+			character:125501 = {
+				is_ai = no
+				is_physically_able_ai_adult = yes
+			}
+			current_date > 1190.1.1
+		}
+		add = 30
+	}
+	if = {
+		limit = { oe_mongol_rise_steppe_matters_trigger = yes }
+		add = oe_mongol_rise_vanilla_add_value
+		multiply = oe_mongol_rise_factor_value
+		subtract = oe_mongol_rise_vanilla_add_value
+	}
+}
+
+# 草原局面对概率的倍数，从上往下取第一条。
+# 只减不为零的，多半只推迟十来年：倍数 0.25 时，铁木真在世的情况下到 1206 年仍有约五成半、到 1249 年九成九
+oe_mongol_rise_factor_value = {
+	value = 1
+	# 漠北八成以上归一位外力：不起。默认只认玩家，“AI 也能阻止”时 AI 也算
+	if = {
+		limit = { oe_mongol_rise_blocked_trigger = yes }
+		multiply = 0
+	}
+	else_if = {
+		limit = { oe_mongol_rise_held_by_outsider_trigger = { SHARE = oe_tartaria_steppe_win_share_value } }
+		multiply = 0.25
+	}
+	else_if = {
+		limit = { oe_mongol_rise_held_by_outsider_trigger = { SHARE = oe_tartaria_hegemon_share_value } }
+		multiply = 0.5
+	}
+	# 中原羁縻漠北三分之一以上
+	else_if = {
+		limit = {
+			title:h_china.holder ?= { oe_tartaria_mobei_share_value >= oe_tartaria_share_third_value }
+		}
+		multiply = 0.5
+	}
+	# 草原久无共主，诸部相攻
+	else_if = {
+		limit = {
+			has_global_variable = oe_tartaria_scattered_since
+			current_year >= oe_mongol_rise_scattered_year_value
+			OR = {
+				oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_opportunity }
+				oe_struggle_tartaria_phase_trigger = { PHASE = struggle_tartaria_phase_hostility }
+			}
+		}
+		multiply = 1.5
+	}
+}
+
+# 草原无主满十年的年份（需先有 oe_tartaria_scattered_since）
+oe_mongol_rise_scattered_year_value = {
+	value = global_var:oe_tartaria_scattered_since
+	add = oe_tartaria_scattered_years_value
+}

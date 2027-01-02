@@ -1,0 +1,66 @@
+﻿# 蒙古是否崛起（游戏规则 oe_mongol_rise）
+
+# 年度脉冲。草原受制期间的第二道闸：借原版“铁木真早逝”的变量 temujin_failed 挡住掷骰。
+# 第一道闸是概率归零（temujin_appearance_base_chance），要靠底值为负、原版加完得零，引擎怎样处理负的底值没有先例可查；
+# “复兴罗马后蒙古来袭”也不经那个底值，但同样读 temujin_failed，受制期间一并不发生，失控后照常。
+# oe_mongol_rise_held 标明这个变量是本 MOD 设的；失控、过了窗口即撤去，之后各年照常掷
+oe_mongol_rise_hold_effect = {
+	oe_mongol_rise_already_risen_effect = yes
+	if = {
+		limit = {
+			NOT = { has_global_variable = oe_mongol_rise_held }
+			NOT = { has_global_variable = temujin_failed }
+			oe_mongol_rise_should_hold_trigger = yes
+		}
+		set_global_variable = {
+			name = temujin_failed
+			value = yes
+		}
+		if = {
+			limit = { has_global_variable = genghis_died }
+			set_global_variable = {
+				name = oe_mongol_rise_held
+				value = flag:after_death
+			}
+		}
+		else = {
+			set_global_variable = {
+				name = oe_mongol_rise_held
+				value = flag:before_death
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			has_global_variable = oe_mongol_rise_held
+			oe_mongol_rise_should_hold_trigger = no
+		}
+		# 其间铁木真身故而未成事的，原版另记了五十年不再出现（on_action/death.txt:1782-1798），留给原版
+		if = {
+			limit = {
+				has_global_variable = temujin_failed
+				OR = {
+					NOT = { has_global_variable = genghis_died }
+					global_var:oe_mongol_rise_held = flag:after_death
+				}
+			}
+			remove_global_variable = temujin_failed
+		}
+		remove_global_variable = oe_mongol_rise_held
+	}
+}
+
+# 开局与旧存档：大蒙古国早已有主（1234、1337 年开局），与其兴起有关的掷骰不再进行，否则 1235 年起每年约四成会再生一个成吉思汗。
+# 不论选哪一档规则；1260 年开局另有设定（oe_start_1260_global_variables_effect）
+oe_mongol_rise_already_risen_effect = {
+	if = {
+		limit = {
+			exists = title:e_mongol_empire.holder
+			NOT = { has_global_variable = mongols_have_appeared }
+		}
+		set_global_variable = {
+			name = mongols_have_appeared
+			value = yes
+		}
+	}
+}

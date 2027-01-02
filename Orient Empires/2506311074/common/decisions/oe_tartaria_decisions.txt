@@ -1,0 +1,387 @@
+﻿# 塞上局势的决议（四个结局在 03_east_struggle_decisions.txt；“收回燕云”是“边地改隶”的一项，在 oe_protectorate_decisions.txt）。
+# 说明里引的史事须早于开局，否则在早期剧本里成了后事，所以按 game_start_date 分写，_early 为早期所用
+
+# 北面受援：塞上军镇向北方强权称臣或许以州郡，换援兵与声势。敌对、鼎革、天骄阶段可用
+oe_tartaria_northern_aid_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { game_start_date >= 937.1.1 }
+				desc = oe_tartaria_northern_aid_decision_desc
+			}
+			triggered_desc = {
+				trigger = { game_start_date >= 629.1.1 }
+				desc = oe_tartaria_northern_aid_decision_desc_tang
+			}
+			desc = oe_tartaria_northern_aid_decision_desc_early
+		}
+	}
+	decision_group_type = struggle
+	sort_order = 60
+
+	is_shown = {
+		oe_tartaria_aid_phase_trigger = yes
+		oe_tartaria_aid_asker_trigger = yes
+	}
+
+	is_valid = {
+		custom_tooltip = {
+			text = oe_tartaria_aid_cooldown_tt
+			NOT = { has_variable = oe_tartaria_aid_cooldown }
+		}
+		custom_tooltip = {
+			text = oe_tartaria_aid_lord_war_tt
+			oe_tartaria_aid_at_war_with_lord_trigger = no
+		}
+		custom_tooltip = {
+			text = oe_tartaria_aid_giver_tt
+			oe_tartaria_aid_available_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+		is_imprisoned = no
+	}
+
+	effect = {
+		custom_tooltip = oe_tartaria_northern_aid_effect_tt
+		hidden_effect = {
+			oe_tartaria_aid_scopes_effect = yes
+			if = {
+				limit = { exists = scope:oe_aid_giver }
+				trigger_event = oe_struggle.0960
+			}
+		}
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 24
+		kingdom = 24
+		empire = 0
+		hegemony = 0
+	}
+
+	# 封臣：旧主失德或王朝已衰才起异心；已自立的，有战事才求援。宋金、宋元的故事进行中，边将去就由故事决定。
+	# 先查阶段与身份：查故事要遍历独立君主，放在最后
+	ai_potential = {
+		oe_tartaria_aid_phase_trigger = yes
+		oe_tartaria_aid_asker_trigger = yes
+		NOT = { has_trait = loyal }
+		trigger_if = {
+			limit = { is_independent_ruler = yes }
+			is_at_war = yes
+		}
+		trigger_else = {
+			NOT = { dynasty ?= top_liege.dynasty }
+			OR = {
+				opinion = {
+					target = top_liege
+					value <= -30
+				}
+				situation:dynastic_cycle ?= {
+					OR = {
+						situation_current_phase = situation_dynastic_cycle_phase_instability
+						situation_current_phase = situation_dynastic_cycle_phase_instability_conquest
+						situation_current_phase = situation_dynastic_cycle_phase_chaos
+					}
+				}
+			}
+		}
+		oe_tartaria_treaty_story_trigger = no
+	}
+
+	ai_will_do = {
+		base = 5
+		modifier = {
+			add = 10
+			is_independent_ruler = no
+			opinion = {
+				target = top_liege
+				value <= -30
+			}
+		}
+		modifier = {
+			factor = 0.25
+			ai_honor >= 50
+		}
+	}
+}
+
+# ---- 天骄阶段各方选项 ----
+# 草原诸部归附大汗沿用原版“臣服大汗”（submit_to_the_great_khan_decision）；公国级以下的游牧、部落君主联合抵抗沿用原版部落联盟（call_for_confederation_decision）。
+# 1234、1260 年开局有意不设 mongol_empire_has_spawned，原版归附决议不出现。
+# 王国级以上、未附大汗的独立君主用下面的“应对大汗”。各项何时列出、何时可以施行、AI 何时才用，见 oe_tartaria_frontier_triggers.txt 的 oe_tianjiao_*_listed / _ready / _wanted_trigger
+
+# 应对大汗（玩家或 AI）：三项里择一
+#   遣使大汗：纳币缓兵，双方停战五年（1214 年金宣宗以岐国公主与金帛请和）。和亲走原有的联姻。十年一次
+#   迁都避兵：都城在塞上的皇帝迁到内地（1214 年金自中都迁汴）
+#   诸部合纵：草原上的君主与邻近诸君结盟自保（1204 年乃蛮太阳汗遣使约汪古而不得，与蔑儿乞等部共拒铁木真）。公国级以下用原版部落联盟。十年一次
+oe_tianjiao_response_decision = {
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/mpo_decision_great_khan.dds"
+	}
+	decision_group_type = major
+	sort_order = 60
+
+	is_shown = {
+		oe_tianjiao_options_trigger = yes
+		oe_tianjiao_outsider_trigger = yes
+		highest_held_title_tier >= tier_kingdom
+		OR = {
+			oe_tianjiao_tribute_listed_trigger = yes
+			oe_tianjiao_move_listed_trigger = yes
+			oe_tianjiao_league_listed_trigger = yes
+		}
+	}
+
+	is_valid_showing_failures_only = {
+		is_capable_adult = yes
+		is_imprisoned = no
+		custom_tooltip = {
+			text = oe_tianjiao_response_any_tt
+			OR = {
+				AND = {
+					oe_tianjiao_tribute_listed_trigger = yes
+					oe_tianjiao_tribute_ready_trigger = yes
+				}
+				AND = {
+					oe_tianjiao_move_listed_trigger = yes
+					oe_tianjiao_move_ready_trigger = yes
+				}
+				AND = {
+					oe_tianjiao_league_listed_trigger = yes
+					oe_tianjiao_league_ready_trigger = yes
+				}
+			}
+		}
+	}
+
+	# ai_chance 只取最高的一项，不随机：可以施行的各得十分上下，供玩家打开时默认选中；AI 有意施行的另加分，次序同 oe_tianjiao_ai_*_trigger
+	widget = {
+		gui = "decision_view_widget_generic_multichoice_with_effects"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "SELECT_ACTION"
+		show_from_start = yes
+
+		item = {
+			value = oe_tianjiao_option_tribute
+			localization = oe_tianjiao_option_tribute
+			current_description = {
+				first_valid = {
+					triggered_desc = {
+						trigger = { game_start_date >= 1215.1.1 }
+						desc = oe_tianjiao_option_tribute_desc
+					}
+					desc = oe_tianjiao_option_tribute_desc_early
+				}
+			}
+			icon = "gfx/interface/icons/message_feed/money.dds"
+			is_shown = { oe_tianjiao_tribute_listed_trigger = yes }
+			is_valid = { oe_tianjiao_tribute_ready_trigger = yes }
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_tianjiao_tribute_listed_trigger = yes
+						oe_tianjiao_tribute_ready_trigger = yes
+					}
+					add = 12
+				}
+				if = {
+					limit = { oe_tianjiao_tribute_wanted_trigger = yes }
+					add = 100
+				}
+			}
+		}
+		item = {
+			value = oe_tianjiao_option_move
+			localization = oe_tianjiao_option_move
+			current_description = {
+				first_valid = {
+					triggered_desc = {
+						trigger = { game_start_date >= 1215.1.1 }
+						desc = oe_tianjiao_option_move_desc
+					}
+					desc = oe_tianjiao_option_move_desc_early
+				}
+			}
+			icon = "gfx/interface/icons/message_feed/move_domicile.dds"
+			is_shown = { oe_tianjiao_move_listed_trigger = yes }
+			is_valid = { oe_tianjiao_move_ready_trigger = yes }
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_tianjiao_move_listed_trigger = yes
+						oe_tianjiao_move_ready_trigger = yes
+					}
+					add = 10
+				}
+				if = {
+					limit = { oe_tianjiao_move_wanted_trigger = yes }
+					add = 200
+				}
+			}
+		}
+		item = {
+			value = oe_tianjiao_option_league
+			localization = oe_tianjiao_option_league
+			current_description = {
+				first_valid = {
+					triggered_desc = {
+						trigger = { game_start_date >= 1206.1.1 }
+						desc = oe_tianjiao_option_league_desc
+					}
+					desc = oe_tianjiao_option_league_desc_early
+				}
+			}
+			icon = "gfx/interface/icons/message_feed/alliance.dds"
+			is_shown = { oe_tianjiao_league_listed_trigger = yes }
+			is_valid = { oe_tianjiao_league_ready_trigger = yes }
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_tianjiao_league_listed_trigger = yes
+						oe_tianjiao_league_ready_trigger = yes
+					}
+					add = 11
+				}
+				if = {
+					limit = { oe_tianjiao_league_wanted_trigger = yes }
+					add = 90
+				}
+				if = {
+					limit = {
+						oe_tianjiao_league_wanted_trigger = yes
+						has_trait = brave
+					}
+					add = 40
+				}
+			}
+		}
+	}
+
+	effect = {
+		if = {
+			limit = { scope:oe_tianjiao_option_tribute ?= yes }
+			# 大汗是玩家的由其作答（oe_struggle.0962），AI 一律收下
+			save_scope_as = oe_khan_payer
+			global_var:oe_tartaria_tianjiao_title.holder = { save_scope_as = oe_khan }
+			custom_tooltip = oe_tianjiao_tribute_effect_tt
+			custom_tooltip = oe_tianjiao_tribute_heqin_tt
+			hidden_effect = {
+				set_variable = {
+					name = oe_tianjiao_tribute_cooldown
+					value = yes
+					years = 10
+				}
+				if = {
+					limit = {
+						scope:oe_khan = { is_ai = yes }
+					}
+					oe_tianjiao_tribute_accept_effect = yes
+				}
+				else = {
+					scope:oe_khan = { trigger_event = oe_struggle.0962 }
+				}
+			}
+		}
+		else_if = {
+			limit = { scope:oe_tianjiao_option_move ?= yes }
+			# 收取新都与定都沿用宋金故事的迁都效果，它认 scope:oe_sj_moving_emperor
+			save_scope_as = oe_sj_moving_emperor
+			oe_tianjiao_pick_refuge_effect = yes
+			custom_tooltip = oe_tianjiao_move_capital_effect_tt
+			hidden_effect = {
+				if = {
+					limit = { exists = scope:oe_refuge_capital }
+					oe_sj_take_capital_effect = { COUNTY = scope:oe_refuge_capital }
+					domicile ?= { move_domicile = scope:oe_refuge_capital.title_province }
+				}
+			}
+			add_prestige = medium_prestige_loss
+		}
+		else_if = {
+			limit = { scope:oe_tianjiao_option_league ?= yes }
+			custom_tooltip = oe_tianjiao_league_effect_tt
+			hidden_effect = {
+				set_variable = {
+					name = oe_tianjiao_league_cooldown
+					value = yes
+					years = 10
+				}
+				oe_tianjiao_league_effect = yes
+			}
+		}
+	}
+
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 12
+		empire = 6
+		hegemony = 6
+	}
+
+	ai_potential = {
+		oe_tianjiao_options_trigger = yes
+		oe_tianjiao_outsider_trigger = yes
+		OR = {
+			oe_tianjiao_move_wanted_trigger = yes
+			oe_tianjiao_tribute_wanted_trigger = yes
+			oe_tianjiao_league_wanted_trigger = yes
+		}
+	}
+
+	# 概率按一年一查折算：遣使原为两年一查 40、怯懦者 80，合纵原为一年一查 30、勇敢者 70。帝国级以上半年一查，减半；与大汗交战而兵力不及的必迁都
+	ai_will_do = {
+		base = 0
+		modifier = {
+			add = 23
+			oe_tianjiao_ai_tribute_trigger = yes
+		}
+		modifier = {
+			add = 32
+			oe_tianjiao_ai_tribute_trigger = yes
+			has_trait = craven
+		}
+		modifier = {
+			add = -17
+			oe_tianjiao_ai_tribute_trigger = yes
+			OR = {
+				has_trait = brave
+				has_trait = arrogant
+			}
+		}
+		modifier = {
+			add = 30
+			oe_tianjiao_ai_league_trigger = yes
+		}
+		modifier = {
+			add = 40
+			oe_tianjiao_ai_league_trigger = yes
+			has_trait = brave
+		}
+		modifier = {
+			add = -22
+			oe_tianjiao_ai_league_trigger = yes
+			has_trait = craven
+		}
+		modifier = {
+			factor = 0.5
+			highest_held_title_tier >= tier_empire
+		}
+		modifier = {
+			add = 100
+			oe_tianjiao_move_wanted_trigger = yes
+		}
+	}
+}

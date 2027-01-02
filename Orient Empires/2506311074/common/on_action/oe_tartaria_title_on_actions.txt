@@ -1,0 +1,132 @@
+﻿# 塞上局势：法理与帝号的触发处。效果见 oe_tartaria_title_effects.txt
+
+# 同一文件里同名的 on_action 只写一块
+on_title_gain = {
+	on_actions = {
+		oe_tartaria_new_empire_succession
+		oe_tartaria_throne_seized
+		oe_tartaria_honorary_on_title_gain
+	}
+}
+
+on_title_lost = {
+	on_actions = {
+		oe_tartaria_new_empire_lost
+		oe_tartaria_honorary_on_title_lost
+	}
+}
+
+# ---- 建国补偿随帝国头衔传给嗣君 ----
+
+oe_tartaria_new_empire_succession = {
+	trigger = {
+		scope:title = {
+			tier = tier_empire
+			has_variable = oe_tartaria_new_empire
+		}
+		current_year < scope:title.var:oe_tartaria_new_empire
+		exists = scope:previous_holder.dynasty
+		dynasty ?= scope:previous_holder.dynasty
+		NOT = { has_character_modifier = oe_tartaria_new_empire_modifier }
+	}
+	effect = {
+		add_character_modifier = {
+			modifier = oe_tartaria_new_empire_modifier
+			years = oe_tartaria_new_empire_left_years_value
+		}
+	}
+}
+
+# 帝国头衔失于他人，补偿随之停止
+oe_tartaria_new_empire_lost = {
+	trigger = {
+		has_character_modifier = oe_tartaria_new_empire_modifier
+		scope:title = { has_variable = oe_tartaria_new_empire }
+	}
+	effect = {
+		remove_character_modifier = oe_tartaria_new_empire_modifier
+	}
+}
+
+# ---- 失去天下与荣誉帝号 ----
+
+# 当日只记名，次日由 oe_struggle.0940 统一结算
+oe_tartaria_throne_seized = {
+	trigger = {
+		has_global_variable = oe_tartaria_ready
+		oe_tartaria_loss_story_trigger = no
+		oe_tartaria_throne_seized_trigger = yes
+	}
+	effect = {
+		if = {
+			limit = {
+				scope:previous_holder = { is_alive = yes }
+			}
+			scope:previous_holder = { save_scope_as = oe_tt_loser }
+		}
+		# 旧主战死当日由子继位的，算在嗣君身上
+		else_if = {
+			limit = {
+				exists = scope:previous_holder.primary_heir
+				NOT = { this = scope:previous_holder.primary_heir }
+			}
+			scope:previous_holder.primary_heir = { save_scope_as = oe_tt_loser }
+		}
+		scope:oe_tt_loser ?= {
+			oe_tartaria_note_loss_effect = { TITLE = scope:title }
+		}
+	}
+}
+
+# 天下头衔被销毁（乱世崩解）。root 为原持有者。崩解时旧主已得沿用国号的帝国，这里只补宣称与塞外王国
+on_title_destroyed = {
+	on_actions = { oe_tartaria_china_destroyed }
+}
+
+oe_tartaria_china_destroyed = {
+	trigger = {
+		scope:landed_title = title:h_china
+	}
+	effect = {
+		set_global_variable = {
+			name = oe_tartaria_china_vacant
+			value = yes
+		}
+		if = {
+			limit = {
+				has_global_variable = oe_tartaria_ready
+				oe_tartaria_loss_story_trigger = no
+				is_alive = yes
+			}
+			oe_tartaria_note_loss_effect = { TITLE = title:h_china }
+		}
+	}
+}
+
+# 荣誉帝号的取消：称臣、失地、另得帝国。朝贡见 TributeSystem_effects.txt、TributeSystem_cb.txt，年度检查兜底
+on_vassal_change = {
+	on_actions = { oe_tartaria_honorary_on_vassal_change }
+}
+
+oe_tartaria_honorary_on_vassal_change = {
+	trigger = { is_independent_ruler = no }
+	effect = { oe_tartaria_honorary_schedule_check_effect = yes }
+}
+
+oe_tartaria_honorary_on_title_lost = {
+	trigger = {
+		is_alive = yes
+		is_landed = no
+	}
+	effect = { oe_tartaria_honorary_schedule_check_effect = yes }
+}
+
+oe_tartaria_honorary_on_title_gain = {
+	trigger = {
+		scope:title = {
+			tier >= tier_empire
+			NOT = { has_variable = oe_tartaria_honorary }
+		}
+	}
+	effect = { oe_tartaria_honorary_schedule_check_effect = yes }
+}

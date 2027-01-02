@@ -5,115 +5,244 @@
 	}
 }
 
+# 塞上局势催化剂的触发处。只计塞上大势：和（互市、朝贡、羁縻、和亲、立约、相持罢兵）、战、乱、散；
+# 朝贡、互市记在 TributeSystem_*，岁贡与立约、毁约记在 03_oe_struggle_effects.txt，公用效果见 oe_tartaria_order_effects.txt
+
+# 开局授头衔也会执行 on_title_gain，开局后才设守门变量，此前一律不计
+on_game_start_after_lobby = {
+	on_actions = { oe_tartaria_after_lobby }
+}
+
+oe_tartaria_after_lobby = {
+	effect = {
+		set_global_variable = {
+			name = oe_tartaria_ready
+			value = yes
+		}
+		# 新开局不必迁移；开局时已有的大汗只记下，不算草原再起
+		set_global_variable = {
+			name = oe_tartaria_migrated
+			value = yes
+		}
+		oe_tianjiao_record_present_khan_effect = yes
+		oe_tartaria_china_vacancy_sync_effect = yes
+	}
+}
+
+yearly_global_pulse = {
+	on_actions = { oe_tartaria_yearly_pulse }
+}
+
+oe_tartaria_yearly_pulse = {
+	effect = {
+		oe_tartaria_yearly_effect = yes
+	}
+}
+
 on_title_gain = {
 	on_actions = {
 		oe_struggle_on_title_gain_effects
 	}
 }
 
-
+# root 新持有者，scope:title 所得头衔，scope:previous_holder 原持有者（可能已故）
 oe_struggle_on_title_gain_effects = {
+	trigger = {
+		has_global_variable = oe_tartaria_ready
+		exists = struggle:tartaria_struggle
+		scope:title.tier >= tier_duchy
+	}
 	effect = {
-		#Struggle Catalyst
+		# 天下易主：换了王朝。乱世之后重建天下不计：崩解时头衔销毁已记过一次。
+		# 不能凭转移方式 created 分辨，原版受命于天的战争夺天下用的也是它
 		if = {
 			limit = {
-				# We are only interested in the title within the Struggle Region
-				title:h_china = {
-					any_in_de_jure_hierarchy = {
-						this = scope:title
-					}
+				scope:title = title:h_china
+				exists = scope:previous_holder
+				NOT = { has_global_variable = oe_tartaria_china_vacant }
+				trigger_if = {
+					limit = { exists = scope:previous_holder.dynasty }
+					NOT = { dynasty ?= scope:previous_holder.dynasty }
 				}
-				# Only for usurpation
+			}
+			oe_tartaria_catalyst_effect = { CATALYST = catalyst_oe_throne_falls CHAR = root }
+		}
+		# 篡夺：王国级以上，属天下法理或首府在塞上。本 MOD 的退位也写成 usurped，所以排除同一王朝
+		if = {
+			limit = {
+				scope:title.tier >= tier_kingdom
 				scope:transfer_type = flag:usurped
-
-				root = {
-					any_character_struggle = {
-						involvement = involved
-						activate_struggle_catalyst_secondary_character_involvement_involved_trigger = {
-							CATALYST = catalyst_usurp_title_tartaria
-							CHAR = root
-						}
+				exists = scope:previous_holder
+				trigger_if = {
+					limit = { exists = scope:previous_holder.dynasty }
+					NOT = { dynasty ?= scope:previous_holder.dynasty }
+				}
+				scope:title = {
+					OR = {
+						target_is_de_jure_liege_or_above = title:h_china
+						title_capital_county.title_province ?= { geographical_region = world_struggle_tartaria }
 					}
 				}
 			}
-			root = {
-				every_character_struggle = {
-					involvement = involved
-					limit = {
-						activate_struggle_catalyst_secondary_character_involvement_involved_trigger = {
-							CATALYST = catalyst_usurp_title_tartaria
-							CHAR = root
-						}
-					}
-					activate_struggle_catalyst = {
-						catalyst = catalyst_usurp_title_tartaria
-						character = root
-					}
-				}
-			}
+			oe_tartaria_catalyst_capped_effect = { CATALYST = catalyst_usurp_title_tartaria CHAR = root }
 		}
-		# 藩镇因子
+		# 藩镇坐大：军镇得塞上公国级以上头衔，父死子继不计
 		if = {
 			limit = {
-				# We are only interested in the title within the Struggle Region_
 				is_legion_government_trigger = yes
-				root = {
-					any_character_struggle = {
-						involvement = involved
-						activate_struggle_catalyst_secondary_character_involvement_involved_trigger = {
-							CATALYST = catalyst_fanzhen
-							CHAR = root
-						}
-					}
-				}
+				NOT = { scope:transfer_type = flag:inheritance }
+				scope:title.title_capital_county.title_province ?= { geographical_region = world_struggle_tartaria }
 			}
-			root = {
-				every_character_struggle = {
-					involvement = involved
-					limit = {
-						activate_struggle_catalyst_secondary_character_involvement_involved_trigger = {
-							CATALYST = catalyst_fanzhen
-							CHAR = root
-						}
-					}
-					activate_struggle_catalyst = {
-						catalyst = catalyst_fanzhen
-						character = root
-					}
-				}
-			}
+			oe_tartaria_catalyst_capped_effect = { CATALYST = catalyst_fanzhen CHAR = root }
 		}
-		# 羁縻因子
+	}
+}
+
+# 天下头衔被销毁（乱世崩解）也算天下易主
+on_title_destroyed = {
+	on_actions = { oe_struggle_on_title_destroyed }
+}
+
+oe_struggle_on_title_destroyed = {
+	trigger = {
+		scope:landed_title = title:h_china
+	}
+	effect = {
+		oe_tartaria_catalyst_plain_effect = { CATALYST = catalyst_oe_throne_falls }
+	}
+}
+
+on_war_started = {
+	on_actions = { oe_struggle_on_war_started }
+}
+
+oe_struggle_on_war_started = {
+	trigger = {
+		has_global_variable = oe_tartaria_ready
+		exists = struggle:tartaria_struggle
+		exists = scope:attacker
+		exists = scope:defender
+	}
+	effect = {
+		# 南北开战
 		if = {
 			limit = {
-				# We are only interested in the title within the Struggle Region_
-				top_liege = this
-				top_liege = { government_has_flag = government_has_influence }
-				NOT = { government_has_flag = government_has_influence }
-				root = {
-					any_character_struggle = {
-						involvement = involved
-						activate_struggle_catalyst_secondary_character_involvement_involved_trigger = {
-							CATALYST = catalyst_jimi
-							CHAR = root
-						}
+				oe_tartaria_pair_trigger = { A = scope:attacker B = scope:defender }
+			}
+			oe_tartaria_catalyst_capped_effect = { CATALYST = catalyst_oe_frontier_war CHAR = scope:attacker }
+		}
+		# 边镇倒戈：塞上的军镇封臣攻打自己的上级。军镇之间互攻不算
+		if = {
+			limit = {
+				scope:attacker = {
+					is_independent_ruler = no
+					is_legion_government_trigger = yes
+					OR = {
+						liege = scope:defender
+						top_liege = scope:defender
+					}
+					any_sub_realm_county = {
+						title_province = { geographical_region = world_struggle_tartaria }
 					}
 				}
 			}
-			root = {
-				every_character_struggle = {
-					involvement = involved
-					limit = {
-						activate_struggle_catalyst_secondary_character_involvement_involved_trigger = {
-							CATALYST = catalyst_jimi
-							CHAR = root
-						}
-					}
-					activate_struggle_catalyst = {
-						catalyst = catalyst_jimi
-						character = root
-					}
-				}
+			oe_tartaria_fanzhen_revolt_effect = { CHAR = scope:attacker }
+		}
+	}
+}
+
+# 同一文件里同名的 on_action 只写一块
+on_war_white_peace = {
+	on_actions = {
+		oe_struggle_on_war_white_peace
+		oe_struggle_on_yanyun_war_failed
+	}
+}
+
+# 南北大战相持三年以上而罢兵：谁也吃不下谁，转而议和（979 至 1004 年宋辽）
+oe_struggle_on_war_white_peace = {
+	trigger = {
+		exists = struggle:tartaria_struggle
+		exists = scope:attacker
+		exists = scope:defender
+		exists = scope:war
+		scope:war = { war_days >= oe_tartaria_stalemate_days_value }
+		oe_tartaria_great_war_pair_trigger = { A = scope:attacker B = scope:defender }
+	}
+	effect = {
+		oe_tartaria_catalyst_effect = { CATALYST = catalyst_oe_stalemate CHAR = scope:attacker }
+	}
+}
+
+on_marriage = {
+	on_actions = { oe_struggle_on_marriage }
+}
+
+# 历史婚姻不触发 on_marriage
+oe_struggle_on_marriage = {
+	trigger = {
+		has_global_variable = oe_tartaria_ready
+		exists = struggle:tartaria_struggle
+		struggle:tartaria_struggle = { phase_has_catalyst = catalyst_oe_heqin }
+		# 今年已记过的不必再查亲属
+		NOT = {
+			AND = {
+				has_global_variable = oe_tt_cap_catalyst_oe_heqin
+				current_year = global_var:oe_tt_cap_catalyst_oe_heqin
+			}
+		}
+		oe_tartaria_heqin_trigger = yes
+	}
+	effect = {
+		oe_tartaria_catalyst_capped_effect = { CATALYST = catalyst_oe_heqin CHAR = root }
+	}
+}
+
+on_county_occupied = {
+	on_actions = { oe_struggle_on_county_occupied }
+}
+
+# 天子失都：天子都城所在郡被外人攻占（安史陷长安、靖康）。都城反复易手时十年只计一次。root 为占领者
+oe_struggle_on_county_occupied = {
+	trigger = {
+		has_global_variable = oe_tartaria_ready
+		exists = struggle:tartaria_struggle
+		exists = title:h_china.holder
+		title:h_china.holder.capital_county ?= scope:county
+		NOT = { top_liege = title:h_china.holder }
+		struggle:tartaria_struggle = { phase_has_catalyst = catalyst_oe_capital_falls }
+		trigger_if = {
+			limit = { has_global_variable = oe_tartaria_china_capital_lost_year }
+			current_year >= oe_tartaria_capital_falls_next_year_value
+		}
+	}
+	effect = {
+		set_global_variable = {
+			name = oe_tartaria_china_capital_lost_year
+			value = { value = current_year }
+		}
+		oe_tartaria_catalyst_effect = { CATALYST = catalyst_oe_capital_falls CHAR = root }
+	}
+}
+
+# 天子攻占有燕云的北方皇帝而不胜（战败或罢兵）：十年内 AI 天子肯划界而治。罢兵一路挂在上面的 on_war_white_peace
+on_war_won_defender = {
+	on_actions = { oe_struggle_on_yanyun_war_failed }
+}
+
+oe_struggle_on_yanyun_war_failed = {
+	trigger = {
+		exists = scope:attacker
+		exists = scope:defender
+		scope:attacker = { has_title = title:h_china }
+		scope:defender = { oe_tartaria_treaty_yanyun_trigger = yes }
+	}
+	effect = {
+		scope:attacker = {
+			set_variable = {
+				name = oe_tt_yanyun_failed
+				value = yes
+				years = 10
 			}
 		}
 	}

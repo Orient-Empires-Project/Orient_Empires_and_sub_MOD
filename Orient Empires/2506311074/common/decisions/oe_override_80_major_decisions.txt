@@ -177,3 +177,283 @@ convert_to_tribalism_decision = {
 	}
 	sort_order = 40
 }
+
+##################################################
+# [OE] 建立帝国：覆盖原版 common/decisions/80_major_decisions.txt 的 found_empire_decision，只改 is_shown 里标 [OE] 的两段
+##################################################
+
+found_empire_decision = {
+	picture = {
+		trigger = {
+			government_is_japanese_trigger = yes
+		}
+		reference = "gfx/interface/illustrations/event_story/tgp_japanese_shogunate.dds"
+	}
+	picture = {
+		trigger = { culture = { has_graphical_east_asia_culture_group_trigger = yes } }
+		reference = "gfx/interface/illustrations/event_story/tgp_dynastic_cycle_stability.dds"
+	}
+	picture = {
+		trigger = { culture = { has_graphical_india_culture_group_trigger = yes } }
+		reference = "gfx/interface/illustrations/decisions/tgp_decision_mandala.dds"
+	}
+	picture = {
+		reference = "gfx/interface/illustrations/decisions/decision_dynasty_house.dds"
+	}
+	decision_group_type = realm
+	sort_order = 50
+	ai_check_interval_by_tier = {
+		barony = 0
+		county = 0
+		duchy = 0
+		kingdom = 60
+		empire = 0
+		hegemony = 0
+	}
+	desc = found_empire_decision_desc
+	sort_order = 75
+
+    #Titles outside your realm that you can choose to add
+    widget = {
+		gui = "decision_view_widget_option_list_generic"
+		controller = decision_option_list_controller
+		decision_to_second_step_button = "CHOOSE_ADDITIONAL_KINGDOMS_DECISION_NEXT_STEP_BUTTON"
+
+		item = { # Newly-exclaved kingdoms
+			value = newly_exclaved_kingdoms
+			is_valid = {
+            	custom_tooltip = {
+					text = consecrate_kingdom_exclave_kingdoms_available_tt
+            		any_sub_realm_county = {
+        				empire = {
+        					any_direct_de_jure_vassal_title = {
+                	   			pam_custom_empire_can_claim_kingdom_exclave_trigger = { NEW_EMPEROR = root }
+                	   		}
+        				}
+                	}
+                }
+			}
+			current_description = newly_exclaved_kingdoms_decision
+			localization = newly_exclaved_kingdoms_decision
+			ai_chance = {
+				value = 100
+			}
+		} 
+		item = { # Only Sub-Realm Kingdoms
+			value = only_sub_realm_kingdoms
+			is_valid = {
+				always = yes
+			}
+			current_description = only_sub_realm_kingdoms_decision
+			localization = only_sub_realm_kingdoms_decision
+			ai_chance = {
+				value = 0
+			}
+		}
+	}
+
+	is_shown = {
+		# [OE] 只有荣誉帝号的不算已有帝国，仍可正式建国
+		OR = {
+			highest_held_title_tier = tier_kingdom
+			oe_tartaria_honorary_only_trigger = yes
+		}
+		# [OE] 都城在塞上或天下之内的北族君主不用这一条：它把所持王国全数划归新帝国，
+		# 又把新帝国整个挂到境内郡数最多的霸权之下，草原因此并入天下。北族建国走 found_steppe_chinese_empire_decision 等
+		NOT = {
+			AND = {
+				culture = { NOT = { has_cultural_pillar = heritage_chinese } }
+				OR = {
+					capital_province ?= { geographical_region = world_struggle_tartaria }
+					capital_county ?= { target_is_de_jure_liege_or_above = title:h_china }
+				}
+			}
+		}
+		OR = {
+			top_liege ?= this
+			any_held_title = {
+				count >= 3
+				title_tier = kingdom
+			}
+		}
+		NOT = {
+			has_game_rule = off_custom_kingdoms
+		}
+		is_landed_or_landless_administrative = yes
+		NOT = { government_has_flag = government_is_republic }
+		is_confederation_member = no
+	}
+
+	is_valid = {
+		prestige_level >= 4
+		trigger_if = {
+			limit = {
+				government_has_flag = government_is_nomadic
+			}
+			OR = {
+				sub_realm_size >= 60
+				AND = {
+					custom_description = {
+						text = found_empire_decision_three_kingdoms_held
+						any_held_title = {
+							count >= 2
+							title_tier = kingdom
+						}
+					}
+					sub_realm_size >= 40
+				}
+			}
+		}
+		trigger_else = {
+			OR = {
+				sub_realm_size >= 120
+				AND = {
+					custom_description = {
+						text = found_empire_decision_three_kingdoms_held
+						any_held_title = {
+							count >= 3
+							title_tier = kingdom
+						}
+					}
+					sub_realm_size >= 80
+				}
+			}
+		}
+
+		trigger_if = {
+			limit = {
+				government_has_flag = government_is_nomadic
+			}
+			OR = {
+				has_realm_law = nomadic_authority_5
+				has_realm_law = nomadic_authority_4
+			}
+		}
+
+		trigger_if = {
+			limit = {
+				exists = struggle:iberian_struggle
+				# only display the condition for people from relevant faiths and cultures
+				struggle:iberian_struggle = {
+					OR = {
+						is_culture_involved_in_struggle = root.culture
+						is_faith_involved_in_struggle = root.faith
+					}
+				}
+				# and living nearby
+				any_realm_county = {
+ 					title_province = {
+ 						OR = {
+ 							geographical_region = ghw_region_north_africa
+ 							geographical_region = world_europe_west
+ 							geographical_region = world_europe_south
+					 	}
+ 					}
+ 				}
+			}
+			custom_description = {
+				text = found_empire_decision_not_part_of_iberian_struggle
+				NOT = {
+					any_character_struggle = {
+						is_struggle_type = iberian_struggle
+					}
+				}
+			}
+		}
+
+		rule_title_creation_imperial_power_projection_title_creation_trigger = yes
+        trigger_if = {
+    		limit = {
+    			any_held_title = {
+    				tier = tier_kingdom
+    				is_landless_type_title = yes
+    			}
+    		}
+    		custom_tooltip = {
+    			text = any_landed_duchy_title_tt
+    			any_held_title = {
+    				tier = tier_kingdom
+    				is_landless_type_title = no
+    			}
+    		}
+    	}
+	}
+
+	is_valid_showing_failures_only = {
+		top_liege = this
+		is_available_adult = yes
+		is_at_war = no
+	}
+
+	cost = {
+		gold = {
+			value = 1200
+			if = {
+				limit = {
+					OR = {
+						government_has_flag = government_is_nomadic
+						has_treasury = yes
+					}
+				}
+				multiply = 0
+			}
+		}
+		treasury = {
+			value = 1200
+			if = {
+				limit = {
+					has_treasury = no
+				}
+				multiply = 0
+			}
+		}
+		prestige = 2500
+		piety = {
+			value = 600
+			if = {
+				limit = {
+					government_has_flag = government_is_nomadic
+				}
+				multiply = 0
+			}
+		}
+	}
+
+	effect = {
+		if = {
+			limit = {
+				NOT = { government_has_flag = government_is_nomadic }
+			}
+			create_custom_empire_effect = yes
+			gain_heroic_legend_seed_tooltip_effect = yes
+			hidden_effect = {
+				legend_seed_new_title_effect = yes
+			}
+		}
+		else = {
+			create_custom_empire_effect = yes
+		}
+		if = {
+			limit = {
+				is_ai = no
+				NOT = { exists = global_var:found_empire_decision  }
+			}
+			set_global_variable = {
+				name = found_empire_decision
+				value = root
+			}
+			set_global_variable = {
+				name = found_empire_decision_empire
+				value = root.primary_title
+			}
+		}
+	}
+
+	ai_potential = {
+		always = yes
+	}
+
+	ai_will_do = {
+		base = 100
+	}
+}
