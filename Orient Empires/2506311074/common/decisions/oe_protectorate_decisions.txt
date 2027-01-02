@@ -4,10 +4,15 @@
 #   安东内附：e_andong 整个挂到天下之下。原版成吉思汗霸权有整帝国改挂的先例（09_mpo_greatest_of_khans_effects.txt）。
 #     其余四个都护府帝国不开放：e_mongolia 含西伯利亚南部，e_kambuja、e_persia、e_byzantium 离天下太远。
 #   于阗改隶雍凉：k_khotan 从图兰 e_turan 改挂雍凉 e_yongliang。单个王国只走手写白名单，不按相邻自动判断。
+#   收回燕云：k_youji 改归中原 e_zhongyuan，d_yunshuo 改归河东 k_hedong。条件与出处见 oe_tartaria_frontier_triggers.txt。
 # 内附基本单向（原版没有把帝国挂回“不属于任何霸权”的先例），所以门槛从严。
 
 # 边地改隶（天子，玩家或 AI）。选项的 ai_chance：条件具备的才有分，AI 与默认选中的都是条件具备的一处
 oe_borderland_decision = {
+	picture = {
+		trigger = { oe_borderland_yanyun_listed_trigger = yes }
+		reference = "gfx/interface/illustrations/decisions/oe_decision_reclaim_yanyun.dds"
+	}
 	picture = {
 		reference = "gfx/interface/illustrations/decisions/decision_destiny_goal.dds"
 	}
@@ -16,6 +21,7 @@ oe_borderland_decision = {
 	is_shown = {
 		has_title = title:h_china
 		OR = {
+			oe_borderland_yanyun_listed_trigger = yes
 			oe_borderland_andong_listed_trigger = yes
 			oe_borderland_khotan_listed_trigger = yes
 		}
@@ -26,6 +32,10 @@ oe_borderland_decision = {
 		custom_tooltip = {
 			text = oe_borderland_decision_any_tt
 			OR = {
+				AND = {
+					oe_borderland_yanyun_listed_trigger = yes
+					oe_borderland_yanyun_ready_trigger = yes
+				}
 				AND = {
 					oe_borderland_andong_listed_trigger = yes
 					oe_borderland_andong_ready_trigger = yes
@@ -44,6 +54,32 @@ oe_borderland_decision = {
 		decision_to_second_step_button = "SELECT_ACTION"
 		show_from_start = yes
 
+		item = {
+			value = oe_borderland_yanyun
+			localization = oe_borderland_yanyun
+			current_description = {
+				first_valid = {
+					triggered_desc = {
+						trigger = { game_start_date >= 937.1.1 }
+						desc = oe_borderland_yanyun_desc
+					}
+					desc = oe_borderland_yanyun_desc_early
+				}
+			}
+			icon = "gfx/interface/icons/message_feed/building.dds"
+			is_shown = { oe_borderland_yanyun_listed_trigger = yes }
+			is_valid = { oe_borderland_yanyun_ready_trigger = yes }
+			ai_chance = {
+				value = 0
+				if = {
+					limit = {
+						oe_borderland_yanyun_listed_trigger = yes
+						oe_borderland_yanyun_ready_trigger = yes
+					}
+					add = 30
+				}
+			}
+		}
 		item = {
 			value = oe_borderland_andong
 			localization = oe_borderland_andong
@@ -84,6 +120,36 @@ oe_borderland_decision = {
 
 	effect = {
 		if = {
+			limit = { scope:oe_borderland_yanyun ?= yes }
+			if = {
+				limit = {
+					title:k_youji = {
+						NOT = { target_is_de_jure_liege_or_above = title:h_china }
+					}
+				}
+				custom_tooltip = oe_tartaria_reclaim_youji_tt
+				hidden_effect = {
+					title:k_youji = { set_de_jure_liege_title = title:e_zhongyuan }
+					set_global_variable = {
+						name = oe_tartaria_youji_reclaimed
+						value = yes
+					}
+				}
+			}
+			if = {
+				limit = {
+					completely_controls = title:d_yunshuo
+					title:d_yunshuo = {
+						NOT = { target_is_de_jure_liege_or_above = title:h_china }
+					}
+				}
+				custom_tooltip = oe_tartaria_reclaim_yunshuo_tt
+				hidden_effect = {
+					title:d_yunshuo = { set_de_jure_liege_title = title:k_hedong }
+				}
+			}
+		}
+		else_if = {
 			limit = { scope:oe_borderland_andong ?= yes }
 			custom_tooltip = oe_borderland_andong_effect_tt
 			hidden_effect = {
