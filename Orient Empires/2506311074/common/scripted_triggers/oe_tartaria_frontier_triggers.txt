@@ -198,3 +198,114 @@ oe_tianjiao_league_available_trigger = {
 	save_temporary_scope_as = oe_league_leader
 	any_neighboring_top_liege_realm_owner = { oe_tianjiao_league_candidate_trigger = yes }
 }
+
+# ---- 决议“应对大汗”（oe_tartaria_decisions.txt）各选项。作用域：人物 ----
+# _listed 何时列出，_ready 何时可以施行（带提示），_wanted AI 何时才用。
+# _listed 都先查 oe_tianjiao_options_trigger，照原版归附决议：不能指望引擎先算决议的 is_shown，大汗的头衔变量可能不存在
+
+# 遣使大汗
+oe_tianjiao_tribute_listed_trigger = {
+	oe_tianjiao_options_trigger = yes
+	oe_tianjiao_borders_khan_trigger = yes
+}
+
+oe_tianjiao_tribute_ready_trigger = {
+	custom_tooltip = {
+		text = oe_tianjiao_tribute_war_tt
+		NOT = { is_at_war_with = global_var:oe_tartaria_tianjiao_title.holder }
+	}
+	custom_tooltip = {
+		text = oe_tianjiao_tribute_truce_tt
+		NOT = { has_truce = global_var:oe_tartaria_tianjiao_title.holder }
+	}
+	custom_tooltip = {
+		text = oe_tianjiao_tribute_cooldown_tt
+		NOT = { has_variable = oe_tianjiao_tribute_cooldown }
+	}
+	treasury_or_gold >= major_treasury_or_gold_value
+}
+
+# 兵力不及大汗之半
+oe_tianjiao_tribute_wanted_trigger = {
+	oe_tianjiao_tribute_listed_trigger = yes
+	max_military_strength < oe_tianjiao_khan_half_strength_value
+	oe_tianjiao_tribute_ready_trigger = yes
+}
+
+# 迁都避兵：都城在塞上的皇帝，游牧者不列
+oe_tianjiao_move_listed_trigger = {
+	oe_tianjiao_options_trigger = yes
+	highest_held_title_tier >= tier_empire
+	NOT = { government_has_flag = government_is_nomadic }
+	capital_province ?= { geographical_region = world_struggle_tartaria }
+}
+
+oe_tianjiao_move_ready_trigger = {
+	custom_tooltip = {
+		text = oe_tianjiao_move_capital_threat_tt
+		OR = {
+			is_at_war_with = global_var:oe_tartaria_tianjiao_title.holder
+			oe_tianjiao_borders_khan_trigger = yes
+		}
+	}
+	custom_tooltip = {
+		text = oe_tianjiao_move_capital_refuge_tt
+		oe_tianjiao_has_refuge_trigger = yes
+	}
+}
+
+# 与大汗交战而兵力不及
+oe_tianjiao_move_wanted_trigger = {
+	oe_tianjiao_move_listed_trigger = yes
+	is_at_war_with = global_var:oe_tartaria_tianjiao_title.holder
+	max_military_strength < global_var:oe_tartaria_tianjiao_title.holder.max_military_strength
+	oe_tianjiao_move_ready_trigger = yes
+}
+
+# 诸部合纵：都城在草原的君主
+oe_tianjiao_league_listed_trigger = {
+	oe_tianjiao_options_trigger = yes
+	oe_tartaria_north_ruler_trigger = yes
+}
+
+oe_tianjiao_league_ready_trigger = {
+	custom_tooltip = {
+		text = oe_tianjiao_league_khan_tt
+		NOT = { is_allied_to = global_var:oe_tartaria_tianjiao_title.holder }
+	}
+	custom_tooltip = {
+		text = oe_tianjiao_league_cooldown_tt
+		NOT = { has_variable = oe_tianjiao_league_cooldown }
+	}
+	custom_tooltip = {
+		text = oe_tianjiao_league_candidate_tt
+		oe_tianjiao_league_available_trigger = yes
+	}
+}
+
+# 与大汗接壤；霸权级不用
+oe_tianjiao_league_wanted_trigger = {
+	oe_tianjiao_league_listed_trigger = yes
+	highest_held_title_tier <= tier_empire
+	oe_tianjiao_borders_khan_trigger = yes
+	oe_tianjiao_league_ready_trigger = yes
+}
+
+# AI 取哪一项，与决议里选项的 ai_chance 次序一致：该迁都的先迁都；其余的勇敢者先合纵，旁人先遣使
+oe_tianjiao_ai_tribute_trigger = {
+	oe_tianjiao_move_wanted_trigger = no
+	oe_tianjiao_tribute_wanted_trigger = yes
+	NAND = {
+		has_trait = brave
+		oe_tianjiao_league_wanted_trigger = yes
+	}
+}
+
+oe_tianjiao_ai_league_trigger = {
+	oe_tianjiao_move_wanted_trigger = no
+	oe_tianjiao_league_wanted_trigger = yes
+	OR = {
+		has_trait = brave
+		oe_tianjiao_tribute_wanted_trigger = no
+	}
+}
