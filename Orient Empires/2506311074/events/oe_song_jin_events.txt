@@ -310,6 +310,210 @@ oe_song_jin.0103 = {
 	}
 }
 
+# 移跸之议（天子，玩家）：都城失守（靖康）或中原大半已失之后，议是否把都城迁到江南；AI 天子不议，由每月结算代办。由 oe_sj_nandu_check_effect 触发，半年一问。
+# 建炎元年李纲请驻襄、邓，黄潜善、汪伯彦主巡幸东南（宋史卷三五八）。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler（即 root）
+oe_song_jin.0104 = {
+	type = character_event
+	title = oe_song_jin.0104.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { has_global_variable = oe_sj_jingkang_done }
+				desc = oe_song_jin.0104.desc_fallen
+			}
+			desc = oe_song_jin.0104.desc_threatened
+		}
+		desc = oe_song_jin.0104.desc
+	}
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	right_portrait = {
+		character = scope:oe_sj_chancellor
+		trigger = { exists = scope:oe_sj_chancellor }
+		animation = debating
+	}
+
+	# 送达时与作答时都重新核验：其间已迁都、已易主的作罢
+	trigger = {
+		exists = scope:oe_sj_jin_ruler
+		exists = scope:oe_sj_song_ruler
+		oe_sj_nandu_debate_trigger = yes
+	}
+
+	immediate = {
+		if = {
+			limit = {
+				title:e_minister_chancellor.holder ?= {
+					is_alive = yes
+					top_liege = root
+					NOT = { this = root }
+				}
+			}
+			title:e_minister_chancellor.holder = { save_scope_as = oe_sj_chancellor }
+		}
+	}
+
+	option = { # 移跸江南
+		name = oe_song_jin.0104.a
+		if = {
+			limit = { oe_sj_nandu_debate_trigger = yes }
+			custom_tooltip = oe_sj_move_south_effect_tt
+			if = {
+				limit = { has_global_variable = oe_sj_jingkang_recent }
+				custom_tooltip = oe_sj_move_south_relief_tt
+			}
+			hidden_effect = { oe_sj_move_capital_south_effect = yes }
+		}
+		else = {
+			custom_tooltip = oe_sj_debate_expired_tt
+		}
+		custom_tooltip = oe_song_jin.0104.a.hist
+		stress_impact = {
+			brave = minor_stress_impact_gain
+			wrathful = minor_stress_impact_gain
+			craven = minor_stress_impact_loss
+			content = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 100
+		}
+	}
+
+	option = { # 半年后再议
+		name = oe_song_jin.0104.b
+		custom_tooltip = oe_sj_nandu_later_tt
+		if = {
+			limit = { has_global_variable = oe_sj_jingkang_recent }
+			custom_tooltip = oe_sj_nandu_later_relief_tt
+		}
+		ai_chance = {
+			base = 0
+		}
+	}
+
+	option = { # 誓复中原，不再议迁
+		name = oe_song_jin.0104.c
+		custom_tooltip = oe_sj_debate_closed_tt
+		custom_tooltip = oe_song_jin.0104.c.tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sj_nandu_refused
+				value = yes
+			}
+			oe_sj_court_change_effect = { SIDE = song VALUE = 10 }
+		}
+		custom_tooltip = oe_song_jin.0104.c.hist
+		stress_impact = {
+			craven = medium_stress_impact_gain
+			content = minor_stress_impact_gain
+			brave = minor_stress_impact_loss
+			wrathful = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 0
+		}
+	}
+}
+
+# 还都之议（天子，玩家或 AI）：汴州失而复得、两国不在交战时，议是否还都东京。由 oe_sj_return_dongjing_check_effect 触发，一年一问，每局一次。
+# 宗泽留守东京，前后请还京二十余奏（宋史卷三六〇）。天命的积分在收复汴州时已给过，还都不再给。需要 scope:oe_sj_jin_ruler、scope:oe_sj_song_ruler（即 root）
+oe_song_jin.0105 = {
+	type = character_event
+	title = oe_song_jin.0105.t
+	desc = oe_song_jin.0105.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_bianzhou_keeper
+		trigger = { exists = scope:oe_sj_bianzhou_keeper }
+		animation = beg
+	}
+
+	trigger = {
+		exists = scope:oe_sj_jin_ruler
+		exists = scope:oe_sj_song_ruler
+		oe_sj_return_dongjing_debate_trigger = yes
+	}
+
+	immediate = {
+		if = {
+			limit = {
+				title:c_bianzhou.holder ?= {
+					NOT = { this = root }
+				}
+			}
+			title:c_bianzhou.holder = { save_scope_as = oe_sj_bianzhou_keeper }
+		}
+	}
+
+	option = { # 还都
+		name = oe_song_jin.0105.a
+		if = {
+			limit = { oe_sj_return_dongjing_debate_trigger = yes }
+			custom_tooltip = oe_sj_return_dongjing_effect_tt
+			hidden_effect = { oe_sj_return_dongjing_effect = yes }
+		}
+		else = {
+			custom_tooltip = oe_sj_debate_expired_tt
+		}
+		custom_tooltip = oe_song_jin.0105.a.hist
+		stress_impact = {
+			craven = medium_stress_impact_gain
+			brave = minor_stress_impact_loss
+			just = minor_stress_impact_loss
+		}
+		# 朝中主和一侧占上风时不还都
+		ai_chance = {
+			base = 100
+			modifier = {
+				factor = 0
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+			}
+		}
+	}
+
+	option = { # 来年再议
+		name = oe_song_jin.0105.b
+		custom_tooltip = oe_sj_debate_next_year_tt
+		ai_chance = {
+			base = 0
+			modifier = {
+				add = 100
+				oe_sj_court_at_most_trigger = { SIDE = song VALUE = oe_sj_court_dove_leaning_value }
+			}
+		}
+	}
+
+	option = { # 不再还都
+		name = oe_song_jin.0105.c
+		custom_tooltip = oe_sj_debate_closed_tt
+		custom_tooltip = oe_song_jin.0105.c.tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sj_return_refused
+				value = yes
+			}
+			oe_sj_court_change_effect = { SIDE = song VALUE = -10 }
+		}
+		custom_tooltip = oe_song_jin.0105.c.hist
+		stress_impact = {
+			brave = minor_stress_impact_gain
+			just = minor_stress_impact_gain
+			craven = minor_stress_impact_loss
+			content = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 0
+		}
+	}
+}
+
 # 救回被俘君臣：宋方攻占金帝都城，天子（玩家）得报。上皇在其中时显示在右侧
 oe_song_jin.0110 = {
 	type = character_event
@@ -1089,7 +1293,7 @@ oe_song_jin.0223 = {
 	}
 }
 
-# 收兵权（设计 7.4 G3）：天子收兵权的诏书到了参与过北伐的将帅（玩家或 AI）手里。由决议 oe_sj_strip_command_decision 触发；需要 scope:oe_sj_song_ruler
+# 收兵权（设计 7.4 G3）：天子收兵权的诏书到了参与过北伐的将帅（玩家或 AI）手里。由收兵权之议（oe_song_jin.0225）触发；需要 scope:oe_sj_song_ruler
 oe_song_jin.0224 = {
 	type = character_event
 	title = oe_song_jin.0224.t
@@ -1200,6 +1404,126 @@ oe_song_jin.0224 = {
 					this = character:tangyin_yue_014
 				}
 			}
+		}
+	}
+}
+
+# 收兵权之议（天子，玩家或 AI；设计 7.2 E5）：与金议和后的五年内，议是否收回参与过北伐的将帅的兵权，各将在事件 oe_song_jin.0224 里作答。由 oe_sj_strip_command_check_effect 触发，一年一问，每局一次。
+# 绍兴十一年四月用范同之策，召韩世忠、张俊、岳飞入朝，罢三宣抚司（宋史卷二九、卷三八〇）。需要 scope:oe_sj_song_ruler（即 root）
+oe_song_jin.0225 = {
+	type = character_event
+	title = oe_song_jin.0225.t
+	desc = oe_song_jin.0225.desc
+	theme = realm
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:oe_sj_strip_general
+		trigger = { exists = scope:oe_sj_strip_general }
+		animation = marshal
+	}
+
+	trigger = {
+		exists = scope:oe_sj_song_ruler
+		oe_sj_strip_command_debate_trigger = yes
+	}
+
+	immediate = {
+		ordered_vassal = {
+			limit = { has_character_flag = oe_sj_expedition_general }
+			order_by = max_military_strength
+			save_scope_as = oe_sj_strip_general
+		}
+	}
+
+	option = { # 收其兵柄
+		name = oe_song_jin.0225.a
+		if = {
+			limit = { oe_sj_strip_command_debate_trigger = yes }
+			custom_tooltip = oe_sj_strip_command_effect_tt
+			hidden_effect = {
+				set_global_variable = {
+					name = oe_sj_strip_done
+					value = yes
+				}
+				every_vassal = {
+					limit = { has_character_flag = oe_sj_expedition_general }
+					trigger_event = oe_song_jin.0224
+				}
+			}
+		}
+		else = {
+			custom_tooltip = oe_sj_debate_expired_tt
+		}
+		custom_tooltip = oe_song_jin.0225.a.hist
+		stress_impact = {
+			trusting = minor_stress_impact_gain
+			paranoid = minor_stress_impact_loss
+		}
+		# AI：多疑、怯懦者收；史实偏向赵构
+		ai_chance = {
+			base = 0
+			modifier = {
+				add = 50
+				has_trait = paranoid
+			}
+			modifier = {
+				add = 30
+				has_trait = craven
+			}
+			modifier = {
+				add = 100
+				this = character:han_11145
+			}
+		}
+	}
+
+	option = { # 来年再议
+		name = oe_song_jin.0225.b
+		custom_tooltip = oe_sj_strip_later_tt
+		ai_chance = {
+			base = 100
+			modifier = {
+				add = -50
+				has_trait = paranoid
+			}
+			modifier = {
+				add = -30
+				has_trait = craven
+			}
+			modifier = {
+				factor = 0
+				this = character:han_11145
+			}
+		}
+	}
+
+	option = { # 不收
+		name = oe_song_jin.0225.c
+		custom_tooltip = oe_sj_debate_closed_tt
+		custom_tooltip = oe_song_jin.0225.c.tt
+		hidden_effect = {
+			set_global_variable = {
+				name = oe_sj_strip_done
+				value = yes
+			}
+			every_vassal = {
+				limit = { has_character_flag = oe_sj_expedition_general }
+				add_opinion = {
+					target = root
+					modifier = pleased_opinion
+					opinion = 10
+				}
+			}
+		}
+		stress_impact = {
+			paranoid = medium_stress_impact_gain
+			trusting = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 0
 		}
 	}
 }
