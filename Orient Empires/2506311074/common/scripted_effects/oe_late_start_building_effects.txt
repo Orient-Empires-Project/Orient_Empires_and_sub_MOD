@@ -1,0 +1,1129 @@
+﻿# [OE] 1234、1260、1337 三个开局的建筑。由生成脚本写出，不要手改
+# 原版与作者的建筑数据写到 1178 年为止，晚期开局沿用的是 1178 年的城池：中原、河中屠过的城完好无损，承平百年的地方也没有增建
+# 本文件在开局时逐个据点定一个目标：原有建筑等级和 × 保留比例（受过战祸的县）+ 繁荣度 × K。低于现状就拆降，高于现状就加盖
+# 游牧、部落、畜牧据点不动。盖什么由引擎按营造规则随机挑；领主文化没有的革新盖不出来，所以不能先拆光再重建
+
+# 据点作用域。随机拆去一座附属建筑。各区的主建筑（村落、坊市之类的等级）不拆：引擎降它要重过一遍营造条件，领主文化不合就报错
+oe_late_building_raze_effect = {
+	random_built_regular_district = {
+		limit = {
+			any_district_building = { is_primary_building = no }
+		}
+		random_district_building = {
+			limit = { is_primary_building = no }
+			remove_this_building = yes
+		}
+	}
+}
+
+# 据点作用域。加盖一级：三成五起新屋、辟新街区，其余升旧屋；没有可升的就起新屋
+oe_late_building_step_effect = {
+	random_list = {
+		35 = { generate_building = yes }
+		65 = {
+			if = {
+				limit = {
+					any_built_regular_district = {
+						any_district_building = { can_building_be_upgraded = yes }
+					}
+				}
+				random_built_regular_district = {
+					limit = {
+						any_district_building = { can_building_be_upgraded = yes }
+					}
+					random_district_building = {
+						limit = { can_building_be_upgraded = yes }
+						upgrade_this_building = yes
+					}
+				}
+			}
+			else = { generate_building = yes }
+		}
+	}
+}
+
+# 据点作用域。K 为每点繁荣度折合的等级数；繁荣度到 LOW 的把二级以下的主建筑升一级，到 HIGH 的把三级升到四级
+# 县头衔上的 oe_late_keep 是受战祸后保留的比例，没有就是没受兵
+oe_late_province_building_effect = {
+	set_local_variable = {
+		name = oe_building_goal
+		value = {
+			value = combined_building_level
+			if = {
+				limit = {
+					county = { has_variable = oe_late_keep }
+				}
+				multiply = county.var:oe_late_keep
+			}
+			add = {
+				value = county.prosperity_level
+				multiply = $K$
+			}
+			round = yes
+		}
+	}
+	if = {
+		limit = { combined_building_level > local_var:oe_building_goal }
+		while = {
+			limit = {
+				combined_building_level > local_var:oe_building_goal
+				any_built_regular_district = {
+					any_district_building = { is_primary_building = no }
+				}
+			}
+			count = 40
+			oe_late_building_raze_effect = yes
+		}
+	}
+	else = {
+		if = {
+			limit = {
+				holding_primary_building_can_be_upgraded_trigger = yes
+				OR = {
+					county.prosperity_level >= $HIGH$
+					AND = {
+						county.prosperity_level >= $LOW$
+						NOT = { oe_late_main_building_3_trigger = yes }
+					}
+				}
+			}
+			upgrade_holding_primary_building_effect = yes
+		}
+		while = {
+			limit = { combined_building_level < local_var:oe_building_goal }
+			count = 30
+			oe_late_building_step_effect = yes
+		}
+	}
+}
+
+
+# 1234 年：战祸与萧条，共 218 县。繁荣度跌到 1178 年的几成，建筑就按比例折去；依据同繁荣度
+oe_late_start_ruins_1234_effect = {
+	# 河北山东山西
+	title:c_beizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 贝州
+	title:c_bozhou_1 = { set_variable = { name = oe_late_keep value = 0.73 } } # 博州
+	title:c_cangzhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 沧州
+	title:c_caozhou = { set_variable = { name = oe_late_keep value = 0.65 } } # 曹州
+	title:c_cizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 慈州
+	title:c_daizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 代州
+	title:c_datong_2 = { set_variable = { name = oe_late_keep value = 0.75 } } # 大同
+	title:c_dengzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 登州
+	title:c_dezhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 德州
+	title:c_dingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 定州
+	title:c_dizhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 棣州
+	title:c_fenzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 汾州
+	title:c_fuzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 府州
+	title:c_haizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 海州
+	title:c_hejian = { set_variable = { name = oe_late_keep value = 0.74 } } # 瀛州
+	title:c_hezhong = { set_variable = { name = oe_late_keep value = 0.75 } } # 蒲州
+	title:c_hongzhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 弘州
+	title:c_huaian = { set_variable = { name = oe_late_keep value = 0.75 } } # 柔玄
+	title:c_huaizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 怀州
+	title:c_huazhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 滑州
+	title:c_jiangzhou_2 = { set_variable = { name = oe_late_keep value = 0.75 } } # 绛州
+	title:c_jizhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 冀州
+	title:c_jizhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 蓟州
+	title:c_laizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 莱州
+	title:c_langya = { set_variable = { name = oe_late_keep value = 0.75 } } # 沂州
+	title:c_lanzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 岚州
+	title:c_liaozhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 仪州
+	title:c_linzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 麟州
+	title:c_longde = { set_variable = { name = oe_late_keep value = 0.71 } } # 潞州
+	title:c_mingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 洺州
+	title:c_mizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 密州
+	title:c_mozhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 莫州
+	title:c_pingyang = { set_variable = { name = oe_late_keep value = 0.75 } } # 晋州
+	title:c_pinzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 平州
+	title:c_puzhou_2 = { set_variable = { name = oe_late_keep value = 0.69 } } # 濮州
+	title:c_qingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 青州
+	title:c_qizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 齐州
+	title:c_shanzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 单州
+	title:c_shenzhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 深州
+	title:c_shizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 石州
+	title:c_shuozhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 朔州
+	title:c_taiyuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 太原
+	title:c_tanzhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 檀州
+	title:c_weizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 魏州
+	title:c_weizhou_1 = { set_variable = { name = oe_late_keep value = 0.73 } } # 卫州
+	title:c_weizhou_4 = { set_variable = { name = oe_late_keep value = 0.75 } } # 潍州
+	title:c_xiangzhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 相州
+	title:c_xingzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 邢州
+	title:c_xinzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 忻州
+	title:c_xizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 隰州
+	title:c_yangcheng = { set_variable = { name = oe_late_keep value = 0.75 } } # 沁州
+	title:c_yanzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 兖州
+	title:c_yingzhou_5 = { set_variable = { name = oe_late_keep value = 0.75 } } # 应州
+	title:c_yizhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 易州
+	title:c_yunzhou = { set_variable = { name = oe_late_keep value = 0.65 } } # 郓州
+	title:c_yuzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 蔚州
+	title:c_zezhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 泽州
+	title:c_zhaozhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 赵州
+	title:c_zhenzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 镇州
+	title:c_zhuozhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 涿州
+	title:c_zichuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 淄州
+	# 大都
+	title:c_youzhou = { set_variable = { name = oe_late_keep value = 0.77 } } # 幽州
+	# 河南
+	title:c_bozhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 亳州
+	title:c_caizhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 蔡州
+	title:c_guozhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 虢州
+	title:c_henan = { set_variable = { name = oe_late_keep value = 0.47 } } # 河南
+	title:c_huaining = { set_variable = { name = oe_late_keep value = 0.46 } } # 陈州
+	title:c_ruzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 汝州
+	title:c_shanzhou_2 = { set_variable = { name = oe_late_keep value = 0.46 } } # 陕州
+	title:c_songzhou = { set_variable = { name = oe_late_keep value = 0.43 } } # 宋州
+	title:c_yingchuan = { set_variable = { name = oe_late_keep value = 0.46 } } # 许州
+	title:c_yingzhou = { set_variable = { name = oe_late_keep value = 0.45 } } # 颍州
+	title:c_zhengzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 郑州
+	# 关中
+	title:c_binzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 邠州
+	title:c_danzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 丹州
+	title:c_fangzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 坊州
+	title:c_fengxiang = { set_variable = { name = oe_late_keep value = 0.47 } } # 岐州
+	title:c_fuzhou_5 = { set_variable = { name = oe_late_keep value = 0.49 } } # 鄜州
+	title:c_huanzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 环州
+	title:c_huayin = { set_variable = { name = oe_late_keep value = 0.49 } } # 华州
+	title:c_jingzhao = { set_variable = { name = oe_late_keep value = 0.49 } } # 京兆
+	title:c_jingzhou = { set_variable = { name = oe_late_keep value = 0.45 } } # 泾州
+	title:c_jinzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 宁州
+	title:c_longzhou_2 = { set_variable = { name = oe_late_keep value = 0.47 } } # 陇州
+	title:c_qingyang = { set_variable = { name = oe_late_keep value = 0.49 } } # 庆州
+	title:c_tongzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 同州
+	title:c_xiaoguan = { set_variable = { name = oe_late_keep value = 0.48 } } # 萧关
+	title:c_yan_an = { set_variable = { name = oe_late_keep value = 0.49 } } # 延州
+	title:c_yaozhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 耀州
+	title:c_yuanzhou_2 = { set_variable = { name = oe_late_keep value = 0.45 } } # 原州
+	# 徐宿邳泗
+	title:c_huaiyang = { set_variable = { name = oe_late_keep value = 0.52 } } # 淮阳
+	title:c_sizhou_2 = { set_variable = { name = oe_late_keep value = 0.52 } } # 泗州
+	title:c_suzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 宿州
+	title:c_xuzhou_1 = { set_variable = { name = oe_late_keep value = 0.5 } } # 徐州
+	# 汴州
+	title:c_bianzhou = { set_variable = { name = oe_late_keep value = 0.31 } } # 汴州
+	# 唐邓
+	title:c_dengzhou_1 = { set_variable = { name = oe_late_keep value = 0.46 } } # 邓州
+	title:c_tangzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 唐州
+	# 代北宣德云内
+	title:c_guizhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 妫州
+	title:c_jiushijiuquan = { set_variable = { name = oe_late_keep value = 0.71 } } # 敕勒
+	title:c_lxj_yunneizhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 云内州
+	title:c_qingshan = { set_variable = { name = oe_late_keep value = 0.71 } } # 武川
+	title:c_shengzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 胜州
+	title:c_yongxing = { set_variable = { name = oe_late_keep value = 0.74 } } # 武州
+	# 上都
+	title:c_lxj_huanzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 桓州
+	# 桓抚
+	title:c_lxj_yangchengzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 御夷
+	title:c_rouyuan = { set_variable = { name = oe_late_keep value = 0.71 } } # 怀荒
+	# 辽东
+	title:c_BAL_changchun = { set_variable = { name = oe_late_keep value = 0.55 } } # 黄龙
+	title:c_BAL_east_amnok = { set_variable = { name = oe_late_keep value = 0.53 } } # 东鸭渌
+	title:c_BAL_east_jangryeong = { set_variable = { name = oe_late_keep value = 0.53 } } # 东长岭
+	title:c_BAL_fuzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 扶州
+	title:c_BAL_sokju = { set_variable = { name = oe_late_keep value = 0.55 } } # 辰州
+	title:c_BAL_west_amnok = { set_variable = { name = oe_late_keep value = 0.53 } } # 西鸭渌
+	title:c_BAL_west_jangryeong = { set_variable = { name = oe_late_keep value = 0.53 } } # 西长岭
+	title:c_BAL_west_makhil = { set_variable = { name = oe_late_keep value = 0.55 } } # 西鄚颉
+	title:c_BAL_xinzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 新州
+	title:c_BAL_yizhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 伊州
+	title:c_LIAO_diezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 叠州
+	title:c_LIAO_guidezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 贵德州
+	title:c_LIAO_liaozhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 懿州
+	title:c_LIAO_shenyang = { set_variable = { name = oe_late_keep value = 0.53 } } # 沈州
+	title:c_LIAO_xianzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 显州
+	title:c_LIAO_yinzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 银州
+	title:c_LIAO_zhenzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 镇州
+	# 辽西临潢
+	title:c_LIAO_chaoyang = { set_variable = { name = oe_late_keep value = 0.66 } } # 营州
+	title:c_LIAO_dading = { set_variable = { name = oe_late_keep value = 0.7 } } # 大定
+	title:c_LIAO_dalian = { set_variable = { name = oe_late_keep value = 0.74 } } # 达里岸
+	title:c_LIAO_heicaoan = { set_variable = { name = oe_late_keep value = 0.69 } } # 黑草岸
+	title:c_LIAO_jinzhou = { set_variable = { name = oe_late_keep value = 0.66 } } # 锦州
+	title:c_LIAO_linhuang = { set_variable = { name = oe_late_keep value = 0.66 } } # 临潢
+	title:c_LIAO_longhuazhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 龙化州
+	title:c_LIAO_raozhou = { set_variable = { name = oe_late_keep value = 0.69 } } # 饶州
+	title:c_LIAO_ulagaian = { set_variable = { name = oe_late_keep value = 0.69 } } # 兀鲁回
+	title:c_lnj_liaoxi = { set_variable = { name = oe_late_keep value = 0.66 } } # 辽西
+	title:c_lnj_liaoxibei = { set_variable = { name = oe_late_keep value = 0.66 } } # 白狼
+	title:c_lxj_yuyidong = { set_variable = { name = oe_late_keep value = 0.7 } } # 松州
+	title:c_lzj_chengde = { set_variable = { name = oe_late_keep value = 0.68 } } # 泽州
+	title:c_lzj_chengdexi = { set_variable = { name = oe_late_keep value = 0.7 } } # 北安
+	# 甘凉
+	title:c_baishan = { set_variable = { name = oe_late_keep value = 0.72 } } # 白山
+	title:c_fanhe = { set_variable = { name = oe_late_keep value = 0.72 } } # 番禾
+	title:c_ganzhou = { set_variable = { name = oe_late_keep value = 0.72 } } # 甘州
+	title:c_guangwu = { set_variable = { name = oe_late_keep value = 0.72 } } # 广武
+	title:c_jiankang = { set_variable = { name = oe_late_keep value = 0.72 } } # 建康
+	title:c_jiuquan = { set_variable = { name = oe_late_keep value = 0.72 } } # 肃州
+	title:c_liangzhou = { set_variable = { name = oe_late_keep value = 0.6 } } # 凉州
+	title:c_liaoquan = { set_variable = { name = oe_late_keep value = 0.72 } } # 蓼泉
+	title:c_yumen = { set_variable = { name = oe_late_keep value = 0.72 } } # 玉门
+	title:c_zhanyin = { set_variable = { name = oe_late_keep value = 0.72 } } # 鹯阴
+	title:c_zhenwu_1 = { set_variable = { name = oe_late_keep value = 0.72 } } # 表氏
+	# 宁夏
+	title:c_huaiyuan = { set_variable = { name = oe_late_keep value = 0.6 } } # 怀远
+	title:c_huizhou = { set_variable = { name = oe_late_keep value = 0.47 } } # 会州
+	title:c_lingzhou = { set_variable = { name = oe_late_keep value = 0.47 } } # 灵州
+	title:c_weizhou_3 = { set_variable = { name = oe_late_keep value = 0.47 } } # 威州
+	title:c_wulan = { set_variable = { name = oe_late_keep value = 0.47 } } # 乌兰
+	title:c_xiongzhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 雄州
+	# 宥州屈野
+	title:c_quye = { set_variable = { name = oe_late_keep value = 0.6 } } # 屈野
+	title:c_youzhou_2 = { set_variable = { name = oe_late_keep value = 0.55 } } # 宥州
+	# 夏绥银盐
+	title:c_suizhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 绥州
+	title:c_wuyuan = { set_variable = { name = oe_late_keep value = 0.55 } } # 盐州
+	title:c_xiazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 夏州
+	title:c_yinzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 银州
+	# 兀剌海黑水
+	title:c_heihe = { set_variable = { name = oe_late_keep value = 0.6 } } # 弱水
+	title:c_hequ = { set_variable = { name = oe_late_keep value = 0.66 } } # 河曲
+	title:c_keyimen = { set_variable = { name = oe_late_keep value = 0.66 } } # 娄博贝
+	title:c_langshan = { set_variable = { name = oe_late_keep value = 0.66 } } # 兀剌海
+	title:c_mazongshan = { set_variable = { name = oe_late_keep value = 0.6 } } # 豹文山
+	title:c_tongcheng = { set_variable = { name = oe_late_keep value = 0.6 } } # 黑水
+	title:c_wentugaole = { set_variable = { name = oe_late_keep value = 0.6 } } # 乖咱河
+	# 鄯廓祁连
+	title:c_kuozhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 廓州
+	title:c_qilin = { set_variable = { name = oe_late_keep value = 0.55 } } # 祁连
+	title:c_xiningzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 鄯州
+	title:c_yalong = { set_variable = { name = oe_late_keep value = 0.55 } } # 羌谷
+	# 沙州
+	title:c_shazhou = { set_variable = { name = oe_late_keep value = 0.58 } } # 沙州
+	# 瓜州
+	title:c_guazhou = { set_variable = { name = oe_late_keep value = 0.27 } } # 瓜州
+	# 沙州属地
+	title:c_hehe = { set_variable = { name = oe_late_keep value = 0.57 } } # 合河
+	title:c_shouchang = { set_variable = { name = oe_late_keep value = 0.57 } } # 寿昌
+	title:c_xincheng = { set_variable = { name = oe_late_keep value = 0.57 } } # 新城
+	# 兴元洋州
+	title:c_xingyuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 南郑
+	title:c_yangzhou_1 = { set_variable = { name = oe_late_keep value = 0.76 } } # 洋州
+	# 关外四州
+	title:c_chengzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 成州
+	title:c_fengzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 凤州
+	title:c_jiezhou = { set_variable = { name = oe_late_keep value = 0.78 } } # 阶州
+	title:c_xingqing = { set_variable = { name = oe_late_keep value = 0.74 } } # 兴州
+	# 呼罗珊其余
+	title:c_amol = { set_variable = { name = oe_late_keep value = 0.8 } } # 阿模勒
+	title:c_damghan = { set_variable = { name = oe_late_keep value = 0.79 } } # 檐寒
+	title:c_darmashan = { set_variable = { name = oe_late_keep value = 0.8 } } # 达摩萨傥那
+	title:c_east-tokharestan = { set_variable = { name = oe_late_keep value = 0.81 } } # 月氏
+	title:c_ghur = { set_variable = { name = oe_late_keep value = 0.81 } } # 古尔
+	title:c_guzgan = { set_variable = { name = oe_late_keep value = 0.8 } } # 胡实健
+	title:c_juwain = { set_variable = { name = oe_late_keep value = 0.79 } } # 志费因
+	title:c_marvarrud = { set_variable = { name = oe_late_keep value = 0.79 } } # 马鲁阿鲁得
+	title:c_rivsharan = { set_variable = { name = oe_late_keep value = 0.8 } } # 里夫沙兰
+	title:c_sabzevar = { set_variable = { name = oe_late_keep value = 0.84 } } # 萨卜泽瓦尔
+	title:c_samaiqan = { set_variable = { name = oe_late_keep value = 0.79 } } # 萨马勒甘
+	title:c_sarakhs = { set_variable = { name = oe_late_keep value = 0.8 } } # 撒剌哈夕
+	title:c_tus = { set_variable = { name = oe_late_keep value = 0.79 } } # 途思
+	title:c_upper_ghur = { set_variable = { name = oe_late_keep value = 0.8 } } # 上古尔
+	title:c_zamm = { set_variable = { name = oe_late_keep value = 0.8 } } # 乌拉喝
+	# 木鹿
+	title:c_merv = { set_variable = { name = oe_late_keep value = 0.39 } } # 木鹿
+	# 你沙不儿
+	title:c_nishapur = { set_variable = { name = oe_late_keep value = 0.39 } } # 你沙不儿
+	# 巴尔赫
+	title:c_balkh = { set_variable = { name = oe_late_keep value = 0.31 } } # 巴尔赫
+	# 也里
+	title:c_herat = { set_variable = { name = oe_late_keep value = 0.44 } } # 也里
+	# 范延
+	title:c_bamian = { set_variable = { name = oe_late_keep value = 0.27 } } # 梵衍那
+	# 哥疾宁
+	title:c_ghazna = { set_variable = { name = oe_late_keep value = 0.34 } } # 谢䫻
+	# 撒马尔罕
+	title:c_samarkand = { set_variable = { name = oe_late_keep value = 0.77 } } # 飒秣建
+	# 玉龙杰赤
+	title:c_gurganj = { set_variable = { name = oe_late_keep value = 0.47 } } # 玉龙杰赤
+	# 讹答剌
+	title:c_otrar = { set_variable = { name = oe_late_keep value = 0.49 } } # 恭御
+	# 伊剌克阿塞拜疆
+	title:c_ardabil = { set_variable = { name = oe_late_keep value = 0.83 } } # 阿尔达比勒
+	title:c_bailaqan = { set_variable = { name = oe_late_keep value = 0.83 } } # 贝拉甘
+	title:c_dinawar = { set_variable = { name = oe_late_keep value = 0.8 } } # 的纳瓦儿
+	title:c_hamadan = { set_variable = { name = oe_late_keep value = 0.79 } } # 哈马丹
+	title:c_khuwar = { set_variable = { name = oe_late_keep value = 0.81 } } # 胡瓦耳
+	title:c_maragha = { set_variable = { name = oe_late_keep value = 0.83 } } # 蔑剌哈
+	title:c_nihawand = { set_variable = { name = oe_late_keep value = 0.84 } } # 你诃温多
+	title:c_qazwin = { set_variable = { name = oe_late_keep value = 0.83 } } # 可疾云
+	title:c_qom = { set_variable = { name = oe_late_keep value = 0.81 } } # 库姆
+	# 苏丹尼耶
+	title:c_zanjan = { set_variable = { name = oe_late_keep value = 0.81 } } # 赞詹
+	# 剌夷
+	title:c_rayy = { set_variable = { name = oe_late_keep value = 0.53 } } # 剌夷
+	# 君士坦丁堡
+	title:c_byzantion = { set_variable = { name = oe_late_keep value = 0.83 } } # 拜占庭
+}
+
+oe_late_start_buildings_1234_effect = {
+	oe_late_start_ruins_1234_effect = yes
+	every_province = {
+		limit = { oe_late_building_province_trigger = yes }
+		oe_late_province_building_effect = { K = 0.12 LOW = 45 HIGH = 101 }
+	}
+	# 用完撤去
+	every_province = {
+		limit = {
+			is_county_capital = yes
+			county = { has_variable = oe_late_keep }
+		}
+		county = { remove_variable = oe_late_keep }
+	}
+	oe_late_start_landmarks_1234_effect = yes
+}
+
+# 1260 年：战祸与萧条，共 294 县。繁荣度跌到 1178 年的几成，建筑就按比例折去；依据同繁荣度
+oe_late_start_ruins_1260_effect = {
+	# 河北山东山西
+	title:c_beizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 贝州
+	title:c_bozhou_1 = { set_variable = { name = oe_late_keep value = 0.73 } } # 博州
+	title:c_cangzhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 沧州
+	title:c_caozhou = { set_variable = { name = oe_late_keep value = 0.65 } } # 曹州
+	title:c_cizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 慈州
+	title:c_daizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 代州
+	title:c_datong_2 = { set_variable = { name = oe_late_keep value = 0.75 } } # 大同
+	title:c_dengzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 登州
+	title:c_dezhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 德州
+	title:c_dingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 定州
+	title:c_dizhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 棣州
+	title:c_fenzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 汾州
+	title:c_fuzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 府州
+	title:c_haizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 海州
+	title:c_hejian = { set_variable = { name = oe_late_keep value = 0.74 } } # 瀛州
+	title:c_hezhong = { set_variable = { name = oe_late_keep value = 0.75 } } # 蒲州
+	title:c_hongzhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 弘州
+	title:c_huaian = { set_variable = { name = oe_late_keep value = 0.75 } } # 柔玄
+	title:c_huaizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 怀州
+	title:c_huazhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 滑州
+	title:c_jiangzhou_2 = { set_variable = { name = oe_late_keep value = 0.75 } } # 绛州
+	title:c_jizhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 冀州
+	title:c_jizhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 蓟州
+	title:c_laizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 莱州
+	title:c_langya = { set_variable = { name = oe_late_keep value = 0.75 } } # 沂州
+	title:c_lanzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 岚州
+	title:c_liaozhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 仪州
+	title:c_linzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 麟州
+	title:c_longde = { set_variable = { name = oe_late_keep value = 0.71 } } # 潞州
+	title:c_mingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 洺州
+	title:c_mizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 密州
+	title:c_mozhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 莫州
+	title:c_pingyang = { set_variable = { name = oe_late_keep value = 0.75 } } # 晋州
+	title:c_pinzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 平州
+	title:c_puzhou_2 = { set_variable = { name = oe_late_keep value = 0.69 } } # 濮州
+	title:c_qingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 青州
+	title:c_qizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 齐州
+	title:c_shanzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 单州
+	title:c_shenzhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 深州
+	title:c_shizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 石州
+	title:c_shuozhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 朔州
+	title:c_taiyuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 太原
+	title:c_tanzhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 檀州
+	title:c_weizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 魏州
+	title:c_weizhou_1 = { set_variable = { name = oe_late_keep value = 0.73 } } # 卫州
+	title:c_weizhou_4 = { set_variable = { name = oe_late_keep value = 0.75 } } # 潍州
+	title:c_xiangzhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 相州
+	title:c_xingzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 邢州
+	title:c_xinzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 忻州
+	title:c_xizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 隰州
+	title:c_yangcheng = { set_variable = { name = oe_late_keep value = 0.75 } } # 沁州
+	title:c_yanzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 兖州
+	title:c_yingzhou_5 = { set_variable = { name = oe_late_keep value = 0.75 } } # 应州
+	title:c_yizhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 易州
+	title:c_yunzhou = { set_variable = { name = oe_late_keep value = 0.65 } } # 郓州
+	title:c_yuzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 蔚州
+	title:c_zezhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 泽州
+	title:c_zhaozhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 赵州
+	title:c_zhenzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 镇州
+	title:c_zhuozhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 涿州
+	title:c_zichuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 淄州
+	# 大都
+	title:c_youzhou = { set_variable = { name = oe_late_keep value = 0.77 } } # 幽州
+	# 河南
+	title:c_bozhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 亳州
+	title:c_caizhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 蔡州
+	title:c_guozhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 虢州
+	title:c_henan = { set_variable = { name = oe_late_keep value = 0.47 } } # 河南
+	title:c_huaining = { set_variable = { name = oe_late_keep value = 0.46 } } # 陈州
+	title:c_ruzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 汝州
+	title:c_shanzhou_2 = { set_variable = { name = oe_late_keep value = 0.46 } } # 陕州
+	title:c_songzhou = { set_variable = { name = oe_late_keep value = 0.43 } } # 宋州
+	title:c_yingchuan = { set_variable = { name = oe_late_keep value = 0.46 } } # 许州
+	title:c_yingzhou = { set_variable = { name = oe_late_keep value = 0.45 } } # 颍州
+	title:c_zhengzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 郑州
+	# 关中
+	title:c_binzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 邠州
+	title:c_danzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 丹州
+	title:c_fangzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 坊州
+	title:c_fengxiang = { set_variable = { name = oe_late_keep value = 0.47 } } # 岐州
+	title:c_fuzhou_5 = { set_variable = { name = oe_late_keep value = 0.49 } } # 鄜州
+	title:c_huanzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 环州
+	title:c_huayin = { set_variable = { name = oe_late_keep value = 0.49 } } # 华州
+	title:c_jingzhao = { set_variable = { name = oe_late_keep value = 0.49 } } # 京兆
+	title:c_jingzhou = { set_variable = { name = oe_late_keep value = 0.45 } } # 泾州
+	title:c_jinzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 宁州
+	title:c_longzhou_2 = { set_variable = { name = oe_late_keep value = 0.47 } } # 陇州
+	title:c_qingyang = { set_variable = { name = oe_late_keep value = 0.49 } } # 庆州
+	title:c_tongzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 同州
+	title:c_xiaoguan = { set_variable = { name = oe_late_keep value = 0.48 } } # 萧关
+	title:c_yan_an = { set_variable = { name = oe_late_keep value = 0.49 } } # 延州
+	title:c_yaozhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 耀州
+	title:c_yuanzhou_2 = { set_variable = { name = oe_late_keep value = 0.45 } } # 原州
+	# 徐宿邳泗
+	title:c_huaiyang = { set_variable = { name = oe_late_keep value = 0.52 } } # 淮阳
+	title:c_sizhou_2 = { set_variable = { name = oe_late_keep value = 0.52 } } # 泗州
+	title:c_suzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 宿州
+	title:c_xuzhou_1 = { set_variable = { name = oe_late_keep value = 0.5 } } # 徐州
+	# 申州
+	title:c_shenzhou = { set_variable = { name = oe_late_keep value = 0.41 } } # 申州
+	# 汴州
+	title:c_bianzhou = { set_variable = { name = oe_late_keep value = 0.31 } } # 汴州
+	# 唐邓
+	title:c_dengzhou_1 = { set_variable = { name = oe_late_keep value = 0.41 } } # 邓州
+	title:c_tangzhou = { set_variable = { name = oe_late_keep value = 0.41 } } # 唐州
+	# 襄阳郢随均房
+	title:c_fangzhou_1 = { set_variable = { name = oe_late_keep value = 0.51 } } # 房州
+	title:c_junzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 均州
+	title:c_suizhou_1 = { set_variable = { name = oe_late_keep value = 0.51 } } # 隋州
+	title:c_xiangyang = { set_variable = { name = oe_late_keep value = 0.51 } } # 襄阳
+	title:c_yingzhou_2 = { set_variable = { name = oe_late_keep value = 0.51 } } # 郢州
+	# 代北宣德云内
+	title:c_guizhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 妫州
+	title:c_jiushijiuquan = { set_variable = { name = oe_late_keep value = 0.71 } } # 敕勒
+	title:c_lxj_yunneizhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 云内州
+	title:c_qingshan = { set_variable = { name = oe_late_keep value = 0.71 } } # 武川
+	title:c_shengzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 胜州
+	title:c_yongxing = { set_variable = { name = oe_late_keep value = 0.74 } } # 武州
+	# 上都
+	title:c_lxj_huanzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 桓州
+	# 桓抚
+	title:c_lxj_yangchengzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 御夷
+	title:c_rouyuan = { set_variable = { name = oe_late_keep value = 0.71 } } # 怀荒
+	# 辽东
+	title:c_BAL_changchun = { set_variable = { name = oe_late_keep value = 0.55 } } # 黄龙
+	title:c_BAL_east_amnok = { set_variable = { name = oe_late_keep value = 0.53 } } # 东鸭渌
+	title:c_BAL_east_jangryeong = { set_variable = { name = oe_late_keep value = 0.53 } } # 东长岭
+	title:c_BAL_fuzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 扶州
+	title:c_BAL_sokju = { set_variable = { name = oe_late_keep value = 0.55 } } # 辰州
+	title:c_BAL_west_amnok = { set_variable = { name = oe_late_keep value = 0.53 } } # 西鸭渌
+	title:c_BAL_west_jangryeong = { set_variable = { name = oe_late_keep value = 0.53 } } # 西长岭
+	title:c_BAL_west_makhil = { set_variable = { name = oe_late_keep value = 0.55 } } # 西鄚颉
+	title:c_BAL_xinzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 新州
+	title:c_BAL_yizhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 伊州
+	title:c_LIAO_diezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 叠州
+	title:c_LIAO_guidezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 贵德州
+	title:c_LIAO_liaozhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 懿州
+	title:c_LIAO_shenyang = { set_variable = { name = oe_late_keep value = 0.53 } } # 沈州
+	title:c_LIAO_xianzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 显州
+	title:c_LIAO_yinzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 银州
+	title:c_LIAO_zhenzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 镇州
+	# 辽西临潢
+	title:c_LIAO_chaoyang = { set_variable = { name = oe_late_keep value = 0.66 } } # 营州
+	title:c_LIAO_dading = { set_variable = { name = oe_late_keep value = 0.7 } } # 大定
+	title:c_LIAO_dalian = { set_variable = { name = oe_late_keep value = 0.74 } } # 达里岸
+	title:c_LIAO_heicaoan = { set_variable = { name = oe_late_keep value = 0.69 } } # 黑草岸
+	title:c_LIAO_jinzhou = { set_variable = { name = oe_late_keep value = 0.66 } } # 锦州
+	title:c_LIAO_linhuang = { set_variable = { name = oe_late_keep value = 0.66 } } # 临潢
+	title:c_LIAO_longhuazhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 龙化州
+	title:c_LIAO_raozhou = { set_variable = { name = oe_late_keep value = 0.69 } } # 饶州
+	title:c_LIAO_ulagaian = { set_variable = { name = oe_late_keep value = 0.69 } } # 兀鲁回
+	title:c_lnj_liaoxi = { set_variable = { name = oe_late_keep value = 0.66 } } # 辽西
+	title:c_lnj_liaoxibei = { set_variable = { name = oe_late_keep value = 0.66 } } # 白狼
+	title:c_lxj_yuyidong = { set_variable = { name = oe_late_keep value = 0.7 } } # 松州
+	title:c_lzj_chengde = { set_variable = { name = oe_late_keep value = 0.68 } } # 泽州
+	title:c_lzj_chengdexi = { set_variable = { name = oe_late_keep value = 0.7 } } # 北安
+	# 甘凉
+	title:c_baishan = { set_variable = { name = oe_late_keep value = 0.72 } } # 白山
+	title:c_fanhe = { set_variable = { name = oe_late_keep value = 0.72 } } # 番禾
+	title:c_ganzhou = { set_variable = { name = oe_late_keep value = 0.72 } } # 甘州
+	title:c_guangwu = { set_variable = { name = oe_late_keep value = 0.72 } } # 广武
+	title:c_jiankang = { set_variable = { name = oe_late_keep value = 0.72 } } # 建康
+	title:c_jiuquan = { set_variable = { name = oe_late_keep value = 0.72 } } # 肃州
+	title:c_liangzhou = { set_variable = { name = oe_late_keep value = 0.6 } } # 凉州
+	title:c_liaoquan = { set_variable = { name = oe_late_keep value = 0.72 } } # 蓼泉
+	title:c_yumen = { set_variable = { name = oe_late_keep value = 0.72 } } # 玉门
+	title:c_zhanyin = { set_variable = { name = oe_late_keep value = 0.72 } } # 鹯阴
+	title:c_zhenwu_1 = { set_variable = { name = oe_late_keep value = 0.72 } } # 表氏
+	# 宁夏
+	title:c_huaiyuan = { set_variable = { name = oe_late_keep value = 0.6 } } # 怀远
+	title:c_huizhou = { set_variable = { name = oe_late_keep value = 0.47 } } # 会州
+	title:c_lingzhou = { set_variable = { name = oe_late_keep value = 0.47 } } # 灵州
+	title:c_weizhou_3 = { set_variable = { name = oe_late_keep value = 0.47 } } # 威州
+	title:c_wulan = { set_variable = { name = oe_late_keep value = 0.47 } } # 乌兰
+	title:c_xiongzhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 雄州
+	# 宥州屈野
+	title:c_quye = { set_variable = { name = oe_late_keep value = 0.6 } } # 屈野
+	title:c_youzhou_2 = { set_variable = { name = oe_late_keep value = 0.55 } } # 宥州
+	# 夏绥银盐
+	title:c_suizhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 绥州
+	title:c_wuyuan = { set_variable = { name = oe_late_keep value = 0.55 } } # 盐州
+	title:c_xiazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 夏州
+	title:c_yinzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 银州
+	# 兀剌海黑水
+	title:c_heihe = { set_variable = { name = oe_late_keep value = 0.6 } } # 弱水
+	title:c_hequ = { set_variable = { name = oe_late_keep value = 0.66 } } # 河曲
+	title:c_keyimen = { set_variable = { name = oe_late_keep value = 0.66 } } # 娄博贝
+	title:c_langshan = { set_variable = { name = oe_late_keep value = 0.66 } } # 兀剌海
+	title:c_mazongshan = { set_variable = { name = oe_late_keep value = 0.6 } } # 豹文山
+	title:c_tongcheng = { set_variable = { name = oe_late_keep value = 0.6 } } # 黑水
+	title:c_wentugaole = { set_variable = { name = oe_late_keep value = 0.6 } } # 乖咱河
+	# 鄯廓祁连
+	title:c_kuozhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 廓州
+	title:c_qilin = { set_variable = { name = oe_late_keep value = 0.55 } } # 祁连
+	title:c_xiningzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 鄯州
+	title:c_yalong = { set_variable = { name = oe_late_keep value = 0.55 } } # 羌谷
+	# 沙州
+	title:c_shazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 沙州
+	# 瓜州
+	title:c_guazhou = { set_variable = { name = oe_late_keep value = 0.27 } } # 瓜州
+	# 沙州属地
+	title:c_hehe = { set_variable = { name = oe_late_keep value = 0.57 } } # 合河
+	title:c_shouchang = { set_variable = { name = oe_late_keep value = 0.57 } } # 寿昌
+	title:c_xincheng = { set_variable = { name = oe_late_keep value = 0.57 } } # 新城
+	# 四川盆地
+	title:c_bazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 巴州
+	title:c_changzhou_1 = { set_variable = { name = oe_late_keep value = 0.54 } } # 昌州
+	title:c_guozhou_1 = { set_variable = { name = oe_late_keep value = 0.53 } } # 果州
+	title:c_hanyuan = { set_variable = { name = oe_late_keep value = 0.46 } } # 黎州
+	title:c_hanzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 汉州
+	title:c_jianyang = { set_variable = { name = oe_late_keep value = 0.52 } } # 简州
+	title:c_jianzhou_1 = { set_variable = { name = oe_late_keep value = 0.55 } } # 剑州
+	title:c_jiazhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 嘉州
+	title:c_langzhou_1 = { set_variable = { name = oe_late_keep value = 0.53 } } # 阆州
+	title:c_lingzhou_1 = { set_variable = { name = oe_late_keep value = 0.52 } } # 陵州
+	title:c_lizhou_2 = { set_variable = { name = oe_late_keep value = 0.52 } } # 利州
+	title:c_longzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 龙州
+	title:c_maozhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 茂州
+	title:c_meizhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 眉州
+	title:c_mianzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 绵州
+	title:c_nanxi = { set_variable = { name = oe_late_keep value = 0.51 } } # 戎州
+	title:c_pengzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 彭州
+	title:c_pengzhou_2 = { set_variable = { name = oe_late_keep value = 0.53 } } # 蓬州
+	title:c_puzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 普州
+	title:c_qiongbu = { set_variable = { name = oe_late_keep value = 0.49 } } # 邛部
+	title:c_qiongzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 邛州
+	title:c_rongzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 荣州
+	title:c_suining = { set_variable = { name = oe_late_keep value = 0.52 } } # 遂州
+	title:c_tongchuan = { set_variable = { name = oe_late_keep value = 0.52 } } # 潼川
+	title:c_wenzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 文州
+	title:c_yazhou_2 = { set_variable = { name = oe_late_keep value = 0.49 } } # 雅州
+	title:c_zizhou_2 = { set_variable = { name = oe_late_keep value = 0.55 } } # 资州
+	# 成都
+	title:c_chengdu = { set_variable = { name = oe_late_keep value = 0.52 } } # 成都
+	# 兴元洋州
+	title:c_xingyuan = { set_variable = { name = oe_late_keep value = 0.43 } } # 南郑
+	title:c_yangzhou_1 = { set_variable = { name = oe_late_keep value = 0.43 } } # 洋州
+	# 壁州集州
+	title:c_bizhou = { set_variable = { name = oe_late_keep value = 0.43 } } # 壁州
+	title:c_jizhou_2 = { set_variable = { name = oe_late_keep value = 0.43 } } # 集州
+	# 关外四州
+	title:c_chengzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 成州
+	title:c_fengzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 凤州
+	title:c_jiezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 阶州
+	title:c_xingqing = { set_variable = { name = oe_late_keep value = 0.51 } } # 兴州
+	# 升龙
+	title:c_thang_long = { set_variable = { name = oe_late_keep value = 0.8 } } # 升龙
+	# 真腊吴哥
+	title:c_angkor = { set_variable = { name = oe_late_keep value = 0.36 } } # 无毁
+	# 真腊外府
+	title:c_pleiku = { set_variable = { name = oe_late_keep value = 0.39 } } # 波来古
+	title:c_ratanakiri = { set_variable = { name = oe_late_keep value = 0.39 } } # 剌那耆厘
+	title:c_stung_treng = { set_variable = { name = oe_late_keep value = 0.39 } } # 上丁
+	title:c_vyadhapura = { set_variable = { name = oe_late_keep value = 0.39 } } # 特牧
+	# 呼罗珊其余
+	title:c_amol = { set_variable = { name = oe_late_keep value = 0.8 } } # 阿模勒
+	title:c_damghan = { set_variable = { name = oe_late_keep value = 0.79 } } # 檐寒
+	title:c_darmashan = { set_variable = { name = oe_late_keep value = 0.8 } } # 达摩萨傥那
+	title:c_east-tokharestan = { set_variable = { name = oe_late_keep value = 0.81 } } # 月氏
+	title:c_ghur = { set_variable = { name = oe_late_keep value = 0.81 } } # 古尔
+	title:c_guzgan = { set_variable = { name = oe_late_keep value = 0.8 } } # 胡实健
+	title:c_juwain = { set_variable = { name = oe_late_keep value = 0.79 } } # 志费因
+	title:c_marvarrud = { set_variable = { name = oe_late_keep value = 0.79 } } # 马鲁阿鲁得
+	title:c_rivsharan = { set_variable = { name = oe_late_keep value = 0.8 } } # 里夫沙兰
+	title:c_sabzevar = { set_variable = { name = oe_late_keep value = 0.84 } } # 萨卜泽瓦尔
+	title:c_samaiqan = { set_variable = { name = oe_late_keep value = 0.79 } } # 萨马勒甘
+	title:c_sarakhs = { set_variable = { name = oe_late_keep value = 0.8 } } # 撒剌哈夕
+	title:c_tus = { set_variable = { name = oe_late_keep value = 0.79 } } # 途思
+	title:c_upper_ghur = { set_variable = { name = oe_late_keep value = 0.8 } } # 上古尔
+	title:c_zamm = { set_variable = { name = oe_late_keep value = 0.8 } } # 乌拉喝
+	# 木鹿
+	title:c_merv = { set_variable = { name = oe_late_keep value = 0.39 } } # 木鹿
+	# 你沙不儿
+	title:c_nishapur = { set_variable = { name = oe_late_keep value = 0.39 } } # 你沙不儿
+	# 巴尔赫
+	title:c_balkh = { set_variable = { name = oe_late_keep value = 0.31 } } # 巴尔赫
+	# 也里
+	title:c_herat = { set_variable = { name = oe_late_keep value = 0.44 } } # 也里
+	# 范延
+	title:c_bamian = { set_variable = { name = oe_late_keep value = 0.27 } } # 梵衍那
+	# 哥疾宁
+	title:c_ghazna = { set_variable = { name = oe_late_keep value = 0.34 } } # 谢䫻
+	# 撒马尔罕
+	title:c_samarkand = { set_variable = { name = oe_late_keep value = 0.77 } } # 飒秣建
+	# 玉龙杰赤
+	title:c_gurganj = { set_variable = { name = oe_late_keep value = 0.47 } } # 玉龙杰赤
+	# 讹答剌
+	title:c_otrar = { set_variable = { name = oe_late_keep value = 0.49 } } # 恭御
+	# 伊剌克阿塞拜疆
+	title:c_ardabil = { set_variable = { name = oe_late_keep value = 0.83 } } # 阿尔达比勒
+	title:c_bailaqan = { set_variable = { name = oe_late_keep value = 0.83 } } # 贝拉甘
+	title:c_dinawar = { set_variable = { name = oe_late_keep value = 0.8 } } # 的纳瓦儿
+	title:c_hamadan = { set_variable = { name = oe_late_keep value = 0.79 } } # 哈马丹
+	title:c_khuwar = { set_variable = { name = oe_late_keep value = 0.81 } } # 胡瓦耳
+	title:c_maragha = { set_variable = { name = oe_late_keep value = 0.83 } } # 蔑剌哈
+	title:c_nihawand = { set_variable = { name = oe_late_keep value = 0.84 } } # 你诃温多
+	title:c_qazwin = { set_variable = { name = oe_late_keep value = 0.83 } } # 可疾云
+	title:c_qom = { set_variable = { name = oe_late_keep value = 0.81 } } # 库姆
+	# 苏丹尼耶
+	title:c_zanjan = { set_variable = { name = oe_late_keep value = 0.81 } } # 赞詹
+	# 剌夷
+	title:c_rayy = { set_variable = { name = oe_late_keep value = 0.53 } } # 剌夷
+	# 篾牙法里勤
+	title:c_mayyafariqin = { set_variable = { name = oe_late_keep value = 0.49 } } # 玛亚法里钦
+	# 报达
+	title:c_baghdad = { set_variable = { name = oe_late_keep value = 0.66 } } # 巴格达
+	# 阿勒颇
+	title:c_aleppo = { set_variable = { name = oe_late_keep value = 0.68 } } # 阿勒颇
+	# 南佩列亚斯拉夫尔
+	title:c_pereyaslavl = { set_variable = { name = oe_late_keep value = 0.74 } } # 佩列亚斯拉夫尔
+	# 科泽利斯克
+	title:c_kozelsk = { set_variable = { name = oe_late_keep value = 0.61 } } # 科泽利斯克
+	# 基辅
+	title:c_kiev = { set_variable = { name = oe_late_keep value = 0.81 } } # 基辅
+	# 切尔尼戈夫
+	title:c_chernigov = { set_variable = { name = oe_late_keep value = 0.55 } } # 切尔尼戈夫
+	# 漠北
+	title:c_EM_doodonon = { set_variable = { name = oe_late_keep value = 0.61 } } # 都东诺尔
+	title:c_EM_jiangbian = { set_variable = { name = oe_late_keep value = 0.61 } } # 月良兀
+	title:c_EM_khiltsaiz = { set_variable = { name = oe_late_keep value = 0.61 } } # 希尔才兹
+	title:c_EM_khoyorgol = { set_variable = { name = oe_late_keep value = 0.61 } } # 豁牙儿豁勒
+	title:c_EM_kizilkhentii = { set_variable = { name = oe_late_keep value = 0.61 } } # 克孜勒肯特
+	title:c_EM_ononum = { set_variable = { name = oe_late_keep value = 0.61 } } # 鄂努乌姆
+	title:c_EM_tsetsen = { set_variable = { name = oe_late_keep value = 0.4 } } # 彻臣
+	title:c_EM_urtolgod = { set_variable = { name = oe_late_keep value = 0.4 } } # ​乌尔陶勒盖
+	title:c_EM_yujuelu = { set_variable = { name = oe_late_keep value = 0.4 } } # 羽厥
+	# 七河、别失八里
+	title:c_almaty = { set_variable = { name = oe_late_keep value = 0.8 } } # 库私耶
+	title:c_balashagun = { set_variable = { name = oe_late_keep value = 0.5 } } # 裴罗将军城
+	title:c_chah = { set_variable = { name = oe_late_keep value = 0.48 } } # 拓折
+	title:c_chamil = { set_variable = { name = oe_late_keep value = 0.66 } } # 伊州
+	title:c_iliq = { set_variable = { name = oe_late_keep value = 0.8 } } # 伊丽
+	title:c_jimsar = { set_variable = { name = oe_late_keep value = 0.78 } } # 吉木萨尔
+	title:c_kara_khoja = { set_variable = { name = oe_late_keep value = 0.81 } } # 西州
+	title:c_maralbeshi = { set_variable = { name = oe_late_keep value = 0.74 } } # 阿图什
+	title:c_shavgar = { set_variable = { name = oe_late_keep value = 0.61 } } # 沙伽剌
+	title:c_sutkend = { set_variable = { name = oe_late_keep value = 0.61 } } # 窣建
+	# 波斯、伊拉克
+	title:c_anbar = { set_variable = { name = oe_late_keep value = 0.75 } } # 安巴尔
+	title:c_badaraya = { set_variable = { name = oe_late_keep value = 0.75 } } # 巴代拉亚
+	title:c_iskaf = { set_variable = { name = oe_late_keep value = 0.75 } } # 伊斯卡夫
+	title:c_karbala = { set_variable = { name = oe_late_keep value = 0.75 } } # 卡尔巴拉
+	# 君士坦丁堡
+	title:c_byzantion = { set_variable = { name = oe_late_keep value = 0.83 } } # 拜占庭
+	# 钦察草原
+	title:c_saqsin = { set_variable = { name = oe_late_keep value = 0.61 } } # 撒哈辛
+	title:c_ukek = { set_variable = { name = oe_late_keep value = 0.61 } } # 兀迦克
+	title:c_uzen = { set_variable = { name = oe_late_keep value = 0.61 } } # 乌津
+	# 吐蕃
+	title:c_ziting = { set_variable = { name = oe_late_keep value = 0.85 } } # 紫亭
+}
+
+oe_late_start_buildings_1260_effect = {
+	oe_late_start_ruins_1260_effect = yes
+	every_province = {
+		limit = { oe_late_building_province_trigger = yes }
+		oe_late_province_building_effect = { K = 0.177 LOW = 35 HIGH = 70 }
+	}
+	# 用完撤去
+	every_province = {
+		limit = {
+			is_county_capital = yes
+			county = { has_variable = oe_late_keep }
+		}
+		county = { remove_variable = oe_late_keep }
+	}
+	oe_late_start_landmarks_1260_effect = yes
+}
+
+# 1337 年：战祸与萧条，共 299 县。繁荣度跌到 1178 年的几成，建筑就按比例折去；依据同繁荣度
+oe_late_start_ruins_1337_effect = {
+	# 河北山东山西
+	title:c_beizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 贝州
+	title:c_bozhou_1 = { set_variable = { name = oe_late_keep value = 0.73 } } # 博州
+	title:c_cangzhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 沧州
+	title:c_caozhou = { set_variable = { name = oe_late_keep value = 0.65 } } # 曹州
+	title:c_cizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 慈州
+	title:c_daizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 代州
+	title:c_datong_2 = { set_variable = { name = oe_late_keep value = 0.75 } } # 大同
+	title:c_dengzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 登州
+	title:c_dezhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 德州
+	title:c_dingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 定州
+	title:c_dizhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 棣州
+	title:c_fenzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 汾州
+	title:c_fuzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 府州
+	title:c_haizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 海州
+	title:c_hejian = { set_variable = { name = oe_late_keep value = 0.74 } } # 瀛州
+	title:c_hezhong = { set_variable = { name = oe_late_keep value = 0.75 } } # 蒲州
+	title:c_hongzhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 弘州
+	title:c_huaian = { set_variable = { name = oe_late_keep value = 0.75 } } # 柔玄
+	title:c_huaizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 怀州
+	title:c_huazhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 滑州
+	title:c_jiangzhou_2 = { set_variable = { name = oe_late_keep value = 0.75 } } # 绛州
+	title:c_jizhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 冀州
+	title:c_jizhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 蓟州
+	title:c_laizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 莱州
+	title:c_langya = { set_variable = { name = oe_late_keep value = 0.75 } } # 沂州
+	title:c_lanzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 岚州
+	title:c_liaozhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 仪州
+	title:c_linzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 麟州
+	title:c_longde = { set_variable = { name = oe_late_keep value = 0.71 } } # 潞州
+	title:c_mingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 洺州
+	title:c_mizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 密州
+	title:c_mozhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 莫州
+	title:c_pingyang = { set_variable = { name = oe_late_keep value = 0.75 } } # 晋州
+	title:c_pinzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 平州
+	title:c_puzhou_2 = { set_variable = { name = oe_late_keep value = 0.69 } } # 濮州
+	title:c_qingzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 青州
+	title:c_qizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 齐州
+	title:c_shanzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 单州
+	title:c_shenzhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 深州
+	title:c_shizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 石州
+	title:c_shuozhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 朔州
+	title:c_taiyuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 太原
+	title:c_tanzhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 檀州
+	title:c_weizhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 魏州
+	title:c_weizhou_1 = { set_variable = { name = oe_late_keep value = 0.73 } } # 卫州
+	title:c_weizhou_4 = { set_variable = { name = oe_late_keep value = 0.75 } } # 潍州
+	title:c_xiangzhou = { set_variable = { name = oe_late_keep value = 0.73 } } # 相州
+	title:c_xingzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 邢州
+	title:c_xinzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 忻州
+	title:c_xizhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 隰州
+	title:c_yangcheng = { set_variable = { name = oe_late_keep value = 0.75 } } # 沁州
+	title:c_yanzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 兖州
+	title:c_yingzhou_5 = { set_variable = { name = oe_late_keep value = 0.75 } } # 应州
+	title:c_yizhou_1 = { set_variable = { name = oe_late_keep value = 0.74 } } # 易州
+	title:c_yunzhou = { set_variable = { name = oe_late_keep value = 0.65 } } # 郓州
+	title:c_yuzhou = { set_variable = { name = oe_late_keep value = 0.75 } } # 蔚州
+	title:c_zezhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 泽州
+	title:c_zhaozhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 赵州
+	title:c_zhenzhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 镇州
+	title:c_zhuozhou = { set_variable = { name = oe_late_keep value = 0.74 } } # 涿州
+	title:c_zichuan = { set_variable = { name = oe_late_keep value = 0.75 } } # 淄州
+	# 大都
+	title:c_youzhou = { set_variable = { name = oe_late_keep value = 0.77 } } # 幽州
+	# 河南
+	title:c_bozhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 亳州
+	title:c_caizhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 蔡州
+	title:c_guozhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 虢州
+	title:c_henan = { set_variable = { name = oe_late_keep value = 0.47 } } # 河南
+	title:c_huaining = { set_variable = { name = oe_late_keep value = 0.46 } } # 陈州
+	title:c_ruzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 汝州
+	title:c_shanzhou_2 = { set_variable = { name = oe_late_keep value = 0.46 } } # 陕州
+	title:c_songzhou = { set_variable = { name = oe_late_keep value = 0.43 } } # 宋州
+	title:c_yingchuan = { set_variable = { name = oe_late_keep value = 0.46 } } # 许州
+	title:c_yingzhou = { set_variable = { name = oe_late_keep value = 0.45 } } # 颍州
+	title:c_zhengzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 郑州
+	# 关中
+	title:c_binzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 邠州
+	title:c_danzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 丹州
+	title:c_fangzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 坊州
+	title:c_fengxiang = { set_variable = { name = oe_late_keep value = 0.47 } } # 岐州
+	title:c_fuzhou_5 = { set_variable = { name = oe_late_keep value = 0.49 } } # 鄜州
+	title:c_huanzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 环州
+	title:c_huayin = { set_variable = { name = oe_late_keep value = 0.49 } } # 华州
+	title:c_jingzhao = { set_variable = { name = oe_late_keep value = 0.49 } } # 京兆
+	title:c_jingzhou = { set_variable = { name = oe_late_keep value = 0.45 } } # 泾州
+	title:c_jinzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 宁州
+	title:c_longzhou_2 = { set_variable = { name = oe_late_keep value = 0.47 } } # 陇州
+	title:c_qingyang = { set_variable = { name = oe_late_keep value = 0.49 } } # 庆州
+	title:c_tongzhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 同州
+	title:c_xiaoguan = { set_variable = { name = oe_late_keep value = 0.48 } } # 萧关
+	title:c_yan_an = { set_variable = { name = oe_late_keep value = 0.49 } } # 延州
+	title:c_yaozhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 耀州
+	title:c_yuanzhou_2 = { set_variable = { name = oe_late_keep value = 0.45 } } # 原州
+	# 徐宿邳泗
+	title:c_huaiyang = { set_variable = { name = oe_late_keep value = 0.52 } } # 淮阳
+	title:c_sizhou_2 = { set_variable = { name = oe_late_keep value = 0.52 } } # 泗州
+	title:c_suzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 宿州
+	title:c_xuzhou_1 = { set_variable = { name = oe_late_keep value = 0.5 } } # 徐州
+	# 申州
+	title:c_shenzhou = { set_variable = { name = oe_late_keep value = 0.41 } } # 申州
+	# 汴州
+	title:c_bianzhou = { set_variable = { name = oe_late_keep value = 0.31 } } # 汴州
+	# 唐邓
+	title:c_dengzhou_1 = { set_variable = { name = oe_late_keep value = 0.41 } } # 邓州
+	title:c_tangzhou = { set_variable = { name = oe_late_keep value = 0.41 } } # 唐州
+	# 襄阳郢随均房
+	title:c_fangzhou_1 = { set_variable = { name = oe_late_keep value = 0.51 } } # 房州
+	title:c_junzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 均州
+	title:c_suizhou_1 = { set_variable = { name = oe_late_keep value = 0.51 } } # 隋州
+	title:c_xiangyang = { set_variable = { name = oe_late_keep value = 0.51 } } # 襄阳
+	title:c_yingzhou_2 = { set_variable = { name = oe_late_keep value = 0.51 } } # 郢州
+	# 代北宣德云内
+	title:c_guizhou_2 = { set_variable = { name = oe_late_keep value = 0.74 } } # 妫州
+	title:c_jiushijiuquan = { set_variable = { name = oe_late_keep value = 0.71 } } # 敕勒
+	title:c_lxj_yunneizhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 云内州
+	title:c_qingshan = { set_variable = { name = oe_late_keep value = 0.71 } } # 武川
+	title:c_shengzhou = { set_variable = { name = oe_late_keep value = 0.71 } } # 胜州
+	title:c_yongxing = { set_variable = { name = oe_late_keep value = 0.74 } } # 武州
+	# 上都
+	title:c_lxj_huanzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 桓州
+	# 桓抚
+	title:c_lxj_yangchengzhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 御夷
+	title:c_rouyuan = { set_variable = { name = oe_late_keep value = 0.71 } } # 怀荒
+	# 辽东
+	title:c_BAL_changchun = { set_variable = { name = oe_late_keep value = 0.55 } } # 黄龙
+	title:c_BAL_east_amnok = { set_variable = { name = oe_late_keep value = 0.53 } } # 东鸭渌
+	title:c_BAL_east_jangryeong = { set_variable = { name = oe_late_keep value = 0.53 } } # 东长岭
+	title:c_BAL_fuzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 扶州
+	title:c_BAL_sokju = { set_variable = { name = oe_late_keep value = 0.55 } } # 辰州
+	title:c_BAL_west_amnok = { set_variable = { name = oe_late_keep value = 0.53 } } # 西鸭渌
+	title:c_BAL_west_jangryeong = { set_variable = { name = oe_late_keep value = 0.53 } } # 西长岭
+	title:c_BAL_west_makhil = { set_variable = { name = oe_late_keep value = 0.55 } } # 西鄚颉
+	title:c_BAL_xinzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 新州
+	title:c_BAL_yizhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 伊州
+	title:c_LIAO_diezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 叠州
+	title:c_LIAO_guidezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 贵德州
+	title:c_LIAO_liaozhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 懿州
+	title:c_LIAO_shenyang = { set_variable = { name = oe_late_keep value = 0.53 } } # 沈州
+	title:c_LIAO_xianzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 显州
+	title:c_LIAO_yinzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 银州
+	title:c_LIAO_zhenzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 镇州
+	# 辽西临潢
+	title:c_LIAO_chaoyang = { set_variable = { name = oe_late_keep value = 0.66 } } # 营州
+	title:c_LIAO_dading = { set_variable = { name = oe_late_keep value = 0.7 } } # 大定
+	title:c_LIAO_dalian = { set_variable = { name = oe_late_keep value = 0.74 } } # 达里岸
+	title:c_LIAO_heicaoan = { set_variable = { name = oe_late_keep value = 0.69 } } # 黑草岸
+	title:c_LIAO_jinzhou = { set_variable = { name = oe_late_keep value = 0.66 } } # 锦州
+	title:c_LIAO_linhuang = { set_variable = { name = oe_late_keep value = 0.66 } } # 临潢
+	title:c_LIAO_longhuazhou = { set_variable = { name = oe_late_keep value = 0.68 } } # 龙化州
+	title:c_LIAO_raozhou = { set_variable = { name = oe_late_keep value = 0.69 } } # 饶州
+	title:c_LIAO_ulagaian = { set_variable = { name = oe_late_keep value = 0.69 } } # 兀鲁回
+	title:c_lnj_liaoxi = { set_variable = { name = oe_late_keep value = 0.66 } } # 辽西
+	title:c_lnj_liaoxibei = { set_variable = { name = oe_late_keep value = 0.66 } } # 白狼
+	title:c_lxj_yuyidong = { set_variable = { name = oe_late_keep value = 0.7 } } # 松州
+	title:c_lzj_chengde = { set_variable = { name = oe_late_keep value = 0.68 } } # 泽州
+	title:c_lzj_chengdexi = { set_variable = { name = oe_late_keep value = 0.7 } } # 北安
+	# 甘凉
+	title:c_baishan = { set_variable = { name = oe_late_keep value = 0.72 } } # 白山
+	title:c_fanhe = { set_variable = { name = oe_late_keep value = 0.72 } } # 番禾
+	title:c_ganzhou = { set_variable = { name = oe_late_keep value = 0.72 } } # 甘州
+	title:c_guangwu = { set_variable = { name = oe_late_keep value = 0.72 } } # 广武
+	title:c_jiankang = { set_variable = { name = oe_late_keep value = 0.72 } } # 建康
+	title:c_jiuquan = { set_variable = { name = oe_late_keep value = 0.72 } } # 肃州
+	title:c_liangzhou = { set_variable = { name = oe_late_keep value = 0.6 } } # 凉州
+	title:c_liaoquan = { set_variable = { name = oe_late_keep value = 0.72 } } # 蓼泉
+	title:c_yumen = { set_variable = { name = oe_late_keep value = 0.72 } } # 玉门
+	title:c_zhanyin = { set_variable = { name = oe_late_keep value = 0.72 } } # 鹯阴
+	title:c_zhenwu_1 = { set_variable = { name = oe_late_keep value = 0.72 } } # 表氏
+	# 宁夏
+	title:c_huaiyuan = { set_variable = { name = oe_late_keep value = 0.6 } } # 怀远
+	title:c_huizhou = { set_variable = { name = oe_late_keep value = 0.47 } } # 会州
+	title:c_lingzhou = { set_variable = { name = oe_late_keep value = 0.47 } } # 灵州
+	title:c_weizhou_3 = { set_variable = { name = oe_late_keep value = 0.47 } } # 威州
+	title:c_wulan = { set_variable = { name = oe_late_keep value = 0.47 } } # 乌兰
+	title:c_xiongzhou = { set_variable = { name = oe_late_keep value = 0.67 } } # 雄州
+	# 宥州屈野
+	title:c_quye = { set_variable = { name = oe_late_keep value = 0.6 } } # 屈野
+	title:c_youzhou_2 = { set_variable = { name = oe_late_keep value = 0.55 } } # 宥州
+	# 夏绥银盐
+	title:c_suizhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 绥州
+	title:c_wuyuan = { set_variable = { name = oe_late_keep value = 0.55 } } # 盐州
+	title:c_xiazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 夏州
+	title:c_yinzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 银州
+	# 兀剌海黑水
+	title:c_heihe = { set_variable = { name = oe_late_keep value = 0.6 } } # 弱水
+	title:c_hequ = { set_variable = { name = oe_late_keep value = 0.66 } } # 河曲
+	title:c_keyimen = { set_variable = { name = oe_late_keep value = 0.66 } } # 娄博贝
+	title:c_langshan = { set_variable = { name = oe_late_keep value = 0.66 } } # 兀剌海
+	title:c_mazongshan = { set_variable = { name = oe_late_keep value = 0.6 } } # 豹文山
+	title:c_tongcheng = { set_variable = { name = oe_late_keep value = 0.6 } } # 黑水
+	title:c_wentugaole = { set_variable = { name = oe_late_keep value = 0.6 } } # 乖咱河
+	# 鄯廓祁连
+	title:c_kuozhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 廓州
+	title:c_qilin = { set_variable = { name = oe_late_keep value = 0.55 } } # 祁连
+	title:c_xiningzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 鄯州
+	title:c_yalong = { set_variable = { name = oe_late_keep value = 0.55 } } # 羌谷
+	# 沙州
+	title:c_shazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 沙州
+	# 瓜州
+	title:c_guazhou = { set_variable = { name = oe_late_keep value = 0.27 } } # 瓜州
+	# 沙州属地
+	title:c_hehe = { set_variable = { name = oe_late_keep value = 0.57 } } # 合河
+	title:c_shouchang = { set_variable = { name = oe_late_keep value = 0.57 } } # 寿昌
+	title:c_xincheng = { set_variable = { name = oe_late_keep value = 0.57 } } # 新城
+	# 四川盆地
+	title:c_bazhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 巴州
+	title:c_changzhou_1 = { set_variable = { name = oe_late_keep value = 0.54 } } # 昌州
+	title:c_guozhou_1 = { set_variable = { name = oe_late_keep value = 0.53 } } # 果州
+	title:c_hanyuan = { set_variable = { name = oe_late_keep value = 0.46 } } # 黎州
+	title:c_hanzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 汉州
+	title:c_jianyang = { set_variable = { name = oe_late_keep value = 0.52 } } # 简州
+	title:c_jianzhou_1 = { set_variable = { name = oe_late_keep value = 0.55 } } # 剑州
+	title:c_jiazhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 嘉州
+	title:c_langzhou_1 = { set_variable = { name = oe_late_keep value = 0.53 } } # 阆州
+	title:c_lingzhou_1 = { set_variable = { name = oe_late_keep value = 0.52 } } # 陵州
+	title:c_lizhou_2 = { set_variable = { name = oe_late_keep value = 0.52 } } # 利州
+	title:c_longzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 龙州
+	title:c_maozhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 茂州
+	title:c_meizhou = { set_variable = { name = oe_late_keep value = 0.49 } } # 眉州
+	title:c_mianzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 绵州
+	title:c_nanxi = { set_variable = { name = oe_late_keep value = 0.51 } } # 戎州
+	title:c_pengzhou = { set_variable = { name = oe_late_keep value = 0.52 } } # 彭州
+	title:c_pengzhou_2 = { set_variable = { name = oe_late_keep value = 0.53 } } # 蓬州
+	title:c_puzhou = { set_variable = { name = oe_late_keep value = 0.55 } } # 普州
+	title:c_qiongbu = { set_variable = { name = oe_late_keep value = 0.49 } } # 邛部
+	title:c_qiongzhou = { set_variable = { name = oe_late_keep value = 0.46 } } # 邛州
+	title:c_rongzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 荣州
+	title:c_suining = { set_variable = { name = oe_late_keep value = 0.52 } } # 遂州
+	title:c_tongchuan = { set_variable = { name = oe_late_keep value = 0.52 } } # 潼川
+	title:c_wenzhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 文州
+	title:c_yazhou_2 = { set_variable = { name = oe_late_keep value = 0.49 } } # 雅州
+	title:c_zizhou_2 = { set_variable = { name = oe_late_keep value = 0.55 } } # 资州
+	# 成都
+	title:c_chengdu = { set_variable = { name = oe_late_keep value = 0.52 } } # 成都
+	# 渝夔忠万涪开
+	title:c_yuzhou_2 = { set_variable = { name = oe_late_keep value = 0.84 } } # 渝州
+	# 泸州
+	title:c_luzhou_2 = { set_variable = { name = oe_late_keep value = 0.68 } } # 泸州
+	# 兴元洋州
+	title:c_xingyuan = { set_variable = { name = oe_late_keep value = 0.43 } } # 南郑
+	title:c_yangzhou_1 = { set_variable = { name = oe_late_keep value = 0.43 } } # 洋州
+	# 壁州集州
+	title:c_bizhou = { set_variable = { name = oe_late_keep value = 0.43 } } # 壁州
+	title:c_jizhou_2 = { set_variable = { name = oe_late_keep value = 0.43 } } # 集州
+	# 关外四州
+	title:c_chengzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 成州
+	title:c_fengzhou = { set_variable = { name = oe_late_keep value = 0.51 } } # 凤州
+	title:c_jiezhou = { set_variable = { name = oe_late_keep value = 0.53 } } # 阶州
+	title:c_xingqing = { set_variable = { name = oe_late_keep value = 0.51 } } # 兴州
+	# 升龙
+	title:c_thang_long = { set_variable = { name = oe_late_keep value = 0.8 } } # 升龙
+	# 真腊吴哥
+	title:c_angkor = { set_variable = { name = oe_late_keep value = 0.36 } } # 无毁
+	# 真腊外府
+	title:c_pleiku = { set_variable = { name = oe_late_keep value = 0.39 } } # 波来古
+	title:c_ratanakiri = { set_variable = { name = oe_late_keep value = 0.39 } } # 剌那耆厘
+	title:c_stung_treng = { set_variable = { name = oe_late_keep value = 0.39 } } # 上丁
+	title:c_vyadhapura = { set_variable = { name = oe_late_keep value = 0.39 } } # 特牧
+	# 呼罗珊其余
+	title:c_amol = { set_variable = { name = oe_late_keep value = 0.8 } } # 阿模勒
+	title:c_damghan = { set_variable = { name = oe_late_keep value = 0.79 } } # 檐寒
+	title:c_darmashan = { set_variable = { name = oe_late_keep value = 0.8 } } # 达摩萨傥那
+	title:c_east-tokharestan = { set_variable = { name = oe_late_keep value = 0.81 } } # 月氏
+	title:c_ghur = { set_variable = { name = oe_late_keep value = 0.81 } } # 古尔
+	title:c_guzgan = { set_variable = { name = oe_late_keep value = 0.8 } } # 胡实健
+	title:c_juwain = { set_variable = { name = oe_late_keep value = 0.79 } } # 志费因
+	title:c_marvarrud = { set_variable = { name = oe_late_keep value = 0.79 } } # 马鲁阿鲁得
+	title:c_rivsharan = { set_variable = { name = oe_late_keep value = 0.8 } } # 里夫沙兰
+	title:c_sabzevar = { set_variable = { name = oe_late_keep value = 0.84 } } # 萨卜泽瓦尔
+	title:c_samaiqan = { set_variable = { name = oe_late_keep value = 0.79 } } # 萨马勒甘
+	title:c_sarakhs = { set_variable = { name = oe_late_keep value = 0.8 } } # 撒剌哈夕
+	title:c_tus = { set_variable = { name = oe_late_keep value = 0.79 } } # 途思
+	title:c_upper_ghur = { set_variable = { name = oe_late_keep value = 0.8 } } # 上古尔
+	title:c_zamm = { set_variable = { name = oe_late_keep value = 0.8 } } # 乌拉喝
+	# 木鹿
+	title:c_merv = { set_variable = { name = oe_late_keep value = 0.39 } } # 木鹿
+	# 你沙不儿
+	title:c_nishapur = { set_variable = { name = oe_late_keep value = 0.39 } } # 你沙不儿
+	# 巴尔赫
+	title:c_balkh = { set_variable = { name = oe_late_keep value = 0.31 } } # 巴尔赫
+	# 也里
+	title:c_herat = { set_variable = { name = oe_late_keep value = 0.44 } } # 也里
+	# 范延
+	title:c_bamian = { set_variable = { name = oe_late_keep value = 0.27 } } # 梵衍那
+	# 哥疾宁
+	title:c_ghazna = { set_variable = { name = oe_late_keep value = 0.34 } } # 谢䫻
+	# 可不里
+	title:c_kabul = { set_variable = { name = oe_late_keep value = 0.61 } } # 迦布罗
+	# 撒马尔罕
+	title:c_samarkand = { set_variable = { name = oe_late_keep value = 0.6 } } # 飒秣建
+	# 不花剌
+	title:c_bukhara = { set_variable = { name = oe_late_keep value = 0.5 } } # 安息
+	# 玉龙杰赤
+	title:c_gurganj = { set_variable = { name = oe_late_keep value = 0.47 } } # 玉龙杰赤
+	# 讹答剌
+	title:c_otrar = { set_variable = { name = oe_late_keep value = 0.49 } } # 恭御
+	# 伊剌克阿塞拜疆
+	title:c_ardabil = { set_variable = { name = oe_late_keep value = 0.83 } } # 阿尔达比勒
+	title:c_bailaqan = { set_variable = { name = oe_late_keep value = 0.83 } } # 贝拉甘
+	title:c_dinawar = { set_variable = { name = oe_late_keep value = 0.8 } } # 的纳瓦儿
+	title:c_hamadan = { set_variable = { name = oe_late_keep value = 0.79 } } # 哈马丹
+	title:c_khuwar = { set_variable = { name = oe_late_keep value = 0.81 } } # 胡瓦耳
+	title:c_maragha = { set_variable = { name = oe_late_keep value = 0.83 } } # 蔑剌哈
+	title:c_nihawand = { set_variable = { name = oe_late_keep value = 0.84 } } # 你诃温多
+	title:c_qazwin = { set_variable = { name = oe_late_keep value = 0.83 } } # 可疾云
+	title:c_qom = { set_variable = { name = oe_late_keep value = 0.81 } } # 库姆
+	# 苏丹尼耶
+	title:c_zanjan = { set_variable = { name = oe_late_keep value = 0.81 } } # 赞詹
+	# 剌夷
+	title:c_rayy = { set_variable = { name = oe_late_keep value = 0.53 } } # 剌夷
+	# 篾牙法里勤
+	title:c_mayyafariqin = { set_variable = { name = oe_late_keep value = 0.49 } } # 玛亚法里钦
+	# 报达
+	title:c_baghdad = { set_variable = { name = oe_late_keep value = 0.66 } } # 巴格达
+	# 阿勒颇
+	title:c_aleppo = { set_variable = { name = oe_late_keep value = 0.68 } } # 阿勒颇
+	# 南佩列亚斯拉夫尔
+	title:c_pereyaslavl = { set_variable = { name = oe_late_keep value = 0.74 } } # 佩列亚斯拉夫尔
+	# 科泽利斯克
+	title:c_kozelsk = { set_variable = { name = oe_late_keep value = 0.61 } } # 科泽利斯克
+	# 基辅
+	title:c_kiev = { set_variable = { name = oe_late_keep value = 0.78 } } # 基辅
+	# 切尔尼戈夫
+	title:c_chernigov = { set_variable = { name = oe_late_keep value = 0.55 } } # 切尔尼戈夫
+	# 罗马
+	title:c_roma = { set_variable = { name = oe_late_keep value = 0.65 } } # 梵蒂冈
+	# 漠北
+	title:c_EM_doodonon = { set_variable = { name = oe_late_keep value = 0.61 } } # 都东诺尔
+	title:c_EM_jiangbian = { set_variable = { name = oe_late_keep value = 0.61 } } # 月良兀
+	title:c_EM_khiltsaiz = { set_variable = { name = oe_late_keep value = 0.61 } } # 希尔才兹
+	title:c_EM_khoyorgol = { set_variable = { name = oe_late_keep value = 0.61 } } # 豁牙儿豁勒
+	title:c_EM_kizilkhentii = { set_variable = { name = oe_late_keep value = 0.61 } } # 克孜勒肯特
+	title:c_EM_ononum = { set_variable = { name = oe_late_keep value = 0.61 } } # 鄂努乌姆
+	title:c_EM_tsetsen = { set_variable = { name = oe_late_keep value = 0.4 } } # 彻臣
+	title:c_EM_urtolgod = { set_variable = { name = oe_late_keep value = 0.4 } } # ​乌尔陶勒盖
+	title:c_EM_yujuelu = { set_variable = { name = oe_late_keep value = 0.4 } } # 羽厥
+	# 七河、别失八里
+	title:c_almaty = { set_variable = { name = oe_late_keep value = 0.8 } } # 库私耶
+	title:c_balashagun = { set_variable = { name = oe_late_keep value = 0.5 } } # 裴罗将军城
+	title:c_chah = { set_variable = { name = oe_late_keep value = 0.48 } } # 拓折
+	title:c_chamil = { set_variable = { name = oe_late_keep value = 0.66 } } # 伊州
+	title:c_iliq = { set_variable = { name = oe_late_keep value = 0.8 } } # 伊丽
+	title:c_jimsar = { set_variable = { name = oe_late_keep value = 0.78 } } # 吉木萨尔
+	title:c_kara_khoja = { set_variable = { name = oe_late_keep value = 0.81 } } # 西州
+	title:c_maralbeshi = { set_variable = { name = oe_late_keep value = 0.74 } } # 阿图什
+	title:c_shavgar = { set_variable = { name = oe_late_keep value = 0.61 } } # 沙伽剌
+	title:c_sutkend = { set_variable = { name = oe_late_keep value = 0.61 } } # 窣建
+	# 波斯、伊拉克
+	title:c_anbar = { set_variable = { name = oe_late_keep value = 0.75 } } # 安巴尔
+	title:c_badaraya = { set_variable = { name = oe_late_keep value = 0.75 } } # 巴代拉亚
+	title:c_iskaf = { set_variable = { name = oe_late_keep value = 0.75 } } # 伊斯卡夫
+	title:c_karbala = { set_variable = { name = oe_late_keep value = 0.75 } } # 卡尔巴拉
+	# 君士坦丁堡
+	title:c_byzantion = { set_variable = { name = oe_late_keep value = 0.83 } } # 拜占庭
+	# 钦察草原
+	title:c_saqsin = { set_variable = { name = oe_late_keep value = 0.61 } } # 撒哈辛
+	title:c_ukek = { set_variable = { name = oe_late_keep value = 0.61 } } # 兀迦克
+	title:c_uzen = { set_variable = { name = oe_late_keep value = 0.61 } } # 乌津
+	# 吐蕃
+	title:c_ziting = { set_variable = { name = oe_late_keep value = 0.85 } } # 紫亭
+}
+
+oe_late_start_buildings_1337_effect = {
+	oe_late_start_ruins_1337_effect = yes
+	every_province = {
+		limit = { oe_late_building_province_trigger = yes }
+		oe_late_province_building_effect = { K = 0.27 LOW = 25 HIGH = 45 }
+	}
+	# 用完撤去
+	every_province = {
+		limit = {
+			is_county_capital = yes
+			county = { has_variable = oe_late_keep }
+		}
+		county = { remove_variable = oe_late_keep }
+	}
+	oe_late_start_landmarks_1337_effect = yes
+}
